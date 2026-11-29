@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>File & Tugas | Patur</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <!-- HEADER -->
+    <header>
+        <nav>
+            <a href="index.html" class="logo">Patur.dev</a>
+            <a href="index.html" class="btn">← Kembali</a>
+        </nav>
+    </header>
+
+    <!-- FILE & TUGAS -->
+    <section id="tasks" class="reveal">
+
+        <div class="section-title">
+            <h2>File <span>& Tugas</span></h2>
+            <p>Tempat menyimpan tugas dan dokumen saya</p>
+        </div>
+
+        <!-- FORM TAMBAH TUGAS -->
+        <form id="taskForm" class="task-form">
+
+            <div class="form-group">
+                <label for="taskTitle">Nama Tugas</label>
+                <input
+                    type="text"
+                    id="taskTitle"
+                    placeholder="Contoh: Konfigurasi Jaringan"
+                    maxlength="100"
+                    required
+                >
+            </div>
+
+            <div class="form-group">
+                <label for="taskDescription">Deskripsi Tugas</label>
+                <textarea
+                    id="taskDescription"
+                    rows="4"
+                    maxlength="1000"
+                    placeholder="Tulis deskripsi tugas di sini..."
+                ></textarea>
+            </div>
+
+            <div class="form-group">
+                <label for="taskFile">File Tugas</label>
+                <div class="file-picker">
+                    <input type="file" id="taskFile" class="file-input-hidden">
+                    <button type="button" id="chooseFileButton" class="btn btn-outline">Cari File</button>
+                    <span id="selectedFileName" class="selected-file-name">Belum ada file dipilih</span>
+                </div>
+            </div>
+
+            <p class="task-note">
+                Maksimal 25 MB per file.
+                File disimpan di browser perangkat ini.
+            </p>
+
+            <button type="submit" class="btn">
+                + Simpan Tugas
+            </button>
+
+            <p id="taskStatus" class="task-status" role="status"></p>
+        </form>
+
+        <!-- DAFTAR TUGAS -->
+        <div id="taskList" class="task-list" aria-live="polite"></div>
+
+    </section>
+
+    <!-- FOOTER -->
+    <footer>
+        <p>© 2026 Patur.dev | Made with HTML, CSS & JavaScript</p>
+    </footer>
+
+    <script src="script.js"></script>
+
+</body>
+</html>
