@@ -111,7 +111,7 @@ function join(c, m) {
   cl.forEach(o => { if (o.uid === c.uid && o !== c) o.s.destroy(); });   // satu akun = satu sesi
   if ([...cl.values()].filter(o => o.j && o.uid !== c.uid).length >= MAXP) return tx(c, { t: 'e', m: 'Server penuh.' });
   c.n = p.n; c.j = 1;
-  tx(c, { t: 'w', id: c.id, n: c.n, me: p.me, w: world.w, s: world.s, mt: MTC });
+  tx(c, { t: 'w', id: c.id, n: c.n, me: p.me, w: world.w, s: world.s, mt: MTC, vc: [...cl.values()].filter(o => o.j && o.vc).map(o => o.id) });
   tx(c, { t: 'hi', id: c.id, n: c.n, o: [...cl.values()].filter(o => o !== c && o.j).map(o => ({ t: 'p', id: o.id, n: o.n, x: o.x, y: o.y, z: o.z, r: o.r })) });
   bc({ t: 'c', n: 'Server', m: c.n + ' bergabung.' }, c);
 }
@@ -145,6 +145,11 @@ function msg(c, t) {
       for (const k in T.dr) { const [a, b] = T.dr[k], n = a + Math.floor(Math.random() * (b - a + 1)); if (n) it[k] = n; }
       tx(c, { t: 'L', it, m: '🏆 ' + T.n + ' tumbang!' });
     }
+  } else if (m.t === 'vc') {                           // voice chat: status nyala/mati
+    c.vc = m.on ? 1 : 0; bc({ t: 'vc', id: c.id, on: c.vc }, c);
+  } else if (m.t === 'V') {                            // voice chat: relay sinyal WebRTC antar pemain
+    const o = cl.get(m.to | 0);
+    if (o && o.j && o.vc && m.d && JSON.stringify(m.d).length < 8000) tx(o, { t: 'V', from: c.id, d: m.d });
   } else if (m.t === 'W') {                            // bentuk rakit berubah (dibangun/dibongkar)
     if (m.w && Array.isArray(m.w.cells) && Array.isArray(m.w.props)) { world.w = m.w; save(); bc({ t: 'W', w: m.w }, c); }
   } else if (m.t === 'S') {                            // posisi pelayaran: hanya dari pemain tertua

@@ -644,7 +644,7 @@ function give(k,n){if(sorters.length&&sAuto){const b=sbin[CAT[k]||'d'];b[k]=(b[k
 function autoNetCollect(){const nets=props.filter(p=>p.t===15);if(!nets.length)return;for(let i=items.length-1;i>=0;i--){const it=items[i];if(it.hooked)continue;const caught=nets.some(n=>Math.hypot(it.p.x-n.x,it.p.z-n.z)<3.5);if(!caught)continue;const drops=IT[it.k]?.[1]||{};for(const k in drops){const q=drops[k],amount=Array.isArray(q)?Math.max(1,Math.round((q[0]+q[1])*.5)):q;give(k,amount)}S.remove(it.m);items.splice(i,1)}}
 function openSorter(){if(!started||paused||!sorters.length)return;if(menu&&!spOpen)closeMenu();menu=true;spOpen=true;closeDt();$('station').style.display='none';$('iv').style.display='none';$('sp').style.display='flex';document.exitPointerLock&&document.exitPointerLock();renderSp();renderHB()}
 let stationMode=0,nearStationProp=null,activeStationProp=null;
-const SMELT_RECIPES=[{name:'Ingot Logam',input:'bijihbesi',out:'ingotbesi',time:6},{name:'Ingot Tembaga',input:'bijihtembaga',out:'ingottembaga',time:7},{name:'Kaca',input:'pasir',out:'kaca',time:5},{name:'Vine Goo',input:'rumputlaut',out:'vinegoo',time:6}];
+const SMELT_RECIPES=[{name:'Ingot Logam',input:'bijihbesi',out:'ingotbesi',time:80},{name:'Ingot Tembaga',input:'bijihtembaga',out:'ingottembaga',time:80},{name:'Kaca',input:'pasir',out:'kaca',time:45},{name:'Vine Goo',input:'rumputlaut',out:'vinegoo',time:45}];
 const POT_RECIPES=[{name:'Sup Ikan',inputs:{ikan:1,kentang:1,bit:1},out:'supikan',food:1},{name:'Jus Buah',inputs:{nanas:1,semangka:1,mangga:1},out:'jusbuah',food:1}];
 function stationButton(label,detail,fn,disabled=false){const b=document.createElement('button');b.className='station-row';b.disabled=disabled;b.innerHTML='<b>'+label+'</b><small>'+detail+'</small>';b.onclick=fn;$('stationList').appendChild(b)}
 function researchItem(id){if(!(inv[id]>0)||researched[id])return;inv[id]--;researched[id]=true;toast((NM[id]||id)+' berhasil diteliti. Resep baru mungkin terbuka.');ui();renderStation()}
@@ -653,7 +653,7 @@ function renderStorage(){const L=$('stationList');L.innerHTML='';const box=activ
 function startSmelt(r){const p=activeStationProp;if(!p)return;if(p.job)return toast('Pelebur masih bekerja.');if(!(inv[r.input]>0))return toast('Butuh '+NM[r.input]+'.');if(!(inv.kayu>0))return toast('Butuh 1 Kayu sebagai bahan bakar.');inv[r.input]--;inv.kayu--;p.job={out:r.out,remaining:r.time,name:r.name};ui();renderStation();toast(r.name+' mulai diproses.')}
 function plantCrop(seed,produce){const p=activeStationProp;if(!p||p.crop)return;if(!(inv[seed]>0))return toast('Benih tidak tersedia.');inv[seed]--;p.crop={seed,produce,remaining:45,ready:false};ui();renderStation();toast('Benih ditanam. Tanaman sedang tumbuh.')}
 function harvestCrop(){const p=activeStationProp;if(!p||!p.crop||!p.crop.ready)return;const c=p.crop;inv[c.produce]=(inv[c.produce]||0)+2;inv[c.seed]=(inv[c.seed]||0)+1;p.crop=null;ui();renderStation();toast('Panen berhasil: '+NM[c.produce]+' ×2')}
-function startDryBrick(){const p=activeStationProp;if(!p)return;if(p.dryJob)return toast('Rak pengering masih digunakan.');if(!(inv.batabasah>0))return toast('Butuh 1 Bata Basah.');inv.batabasah--;p.dryJob={remaining:30};ui();renderStation();toast('Bata mulai dikeringkan · 30 detik.')}
+function startDryBrick(){const p=activeStationProp;if(!p)return;if(p.dryJob)return toast('Rak pengering masih digunakan.');if(!(inv.batabasah>0))return toast('Butuh 1 Bata Basah.');inv.batabasah--;p.dryJob={remaining:300};ui();renderStation();toast('Bata mulai dikeringkan · 5 menit.')}
 function processStations(dt){for(const p of props){if(p.t===14&&p.job){p.job.remaining-=dt;if(p.job.remaining<=0){inv[p.job.out]=(inv[p.job.out]||0)+1;toast('Peleburan selesai: '+NM[p.job.out]);p.job=null;ui()}}if(p.t===16&&p.crop&&!p.crop.ready){p.crop.remaining-=dt;if(p.crop.remaining<=0){p.crop.remaining=0;p.crop.ready=true;toast('Tanaman siap dipanen!')}}if(p.t===21&&p.dryJob){p.dryJob.remaining-=dt;if(p.dryJob.remaining<=0){inv.batakering=(inv.batakering||0)+1;p.dryJob=null;toast('Bata Kering selesai!');ui()}}}}
 function renderStation(){const t=stationMode,p=activeStationProp,L=$('stationList');L.innerHTML='';$('stationAction').style.display='none';
 const names={10:'PEMURNI AIR',11:'PANGGANGAN',12:'MEJA RISET',13:'PETI PENYIMPANAN',14:'PELEBUR',15:'JARING KOLEKSI',16:'LAHAN TANAM',19:'PANCI MASAK',20:'JUICER',21:'RAK PENGERING'};$('stationTitle').textContent=names[t]||'STASIUN';
@@ -666,7 +666,7 @@ else if(t===15){$('stationDesc').textContent='Jaring akan menangkap barang hanyu
 else if(t===16){$('stationDesc').textContent=p?.crop?(p.crop.ready?'Tanaman siap dipanen.':'Tanaman tumbuh · '+Math.ceil(p.crop.remaining)+' detik'):'Pilih benih untuk mulai menanam.';if(p?.crop){stationButton(p.crop.ready?'Panen '+NM[p.crop.produce]:'Sedang tumbuh','Hasil panen: 2 item + 1 benih',harvestCrop,!p.crop.ready)}else{[['seedkentang','kentang'],['seedbit','bit'],['seednanas','nanas'],['seedsemangka','semangka'],['seedmangga','mangga']].forEach(([a,b])=>stationButton('Tanam '+NM[b],NM[a]+' ×1 · tumbuh 45 detik',()=>plantCrop(a,b),!(inv[a]>0)))}}
 else if(t===19){$('stationDesc').textContent='Campur bahan pangan untuk membuat hidangan yang memulihkan lebih banyak status.';POT_RECIPES.filter(r=>r.out==='supikan').forEach(r=>stationButton(r.name,'Ikan ×1 + Kentang ×1 + Bit ×1 → Sup Ikan',()=>cookPot(r),!Object.entries(r.inputs).every(([k,v])=>inv[k]>=v)))}
 else if(t===20){$('stationDesc').textContent='Peras buah untuk menghasilkan minuman yang memulihkan hidrasi.';POT_RECIPES.filter(r=>r.out==='jusbuah').forEach(r=>stationButton(r.name,'Nanas ×1 + Semangka ×1 + Mangga ×1 → Jus Buah',()=>cookPot(r),!Object.entries(r.inputs).every(([k,v])=>inv[k]>=v)))}
-else if(t===21){$('stationDesc').textContent=p?.dryJob?'Bata sedang dijemur · '+Math.ceil(p.dryJob.remaining)+' detik tersisa.':'Keringkan Bata Basah di rak ini selama 30 detik untuk memperoleh Bata Kering.';stationButton(p?.dryJob?'Sedang mengeringkan…':'Keringkan Bata Basah','1 Bata Basah → 1 Bata Kering · 30 detik',startDryBrick,!!p?.dryJob||inv.batabasah<1)}
+else if(t===21){$('stationDesc').textContent=p?.dryJob?'Bata sedang dijemur · '+Math.ceil(p.dryJob.remaining)+' detik tersisa.':'Keringkan Bata Basah di rak ini selama 5 menit untuk memperoleh Bata Kering.';stationButton(p?.dryJob?'Sedang mengeringkan…':'Keringkan Bata Basah','1 Bata Basah → 1 Bata Kering · 5 menit',startDryBrick,!!p?.dryJob||inv.batabasah<1)}
 else {$('stationDesc').textContent='Stasiun siap digunakan.'}}
 function openNearStation(){if(!started||paused||!nearStationType)return;if(nearStationType===1){craftCategory='Semua';cf=null;openMenu(2);toast('Meja Kerja · menu kerajinan dibuka');return}if(nearStationType===9)return openSorter();stationMode=nearStationType;activeStationProp=nearStationProp;menu=true;spOpen=false;closeDt();$('iv').style.display='none';$('sp').style.display='none';$('station').style.display='flex';document.exitPointerLock&&document.exitPointerLock();renderStation()}
 function closeStation(){stationMode=0;activeStationProp=null;$('station').style.display='none';menu=false;spOpen=false;if(!touch&&R.domElement.requestPointerLock)R.domElement.requestPointerLock();renderHB()}
@@ -902,8 +902,8 @@ processStations(dt);autoNetCollect();
 if(started&&!menu){autoSaveTick+=dt;if(autoSaveTick>=35){autoSaveTick=0;saveGame(true)}}
 hookStep(dt,tm);
 for(let i=0;i<NP;i++){if(pl[i]>0){pl[i]-=dt*1.4;pv[i*3+1]-=12*dt;pp[i*3]+=pv[i*3]*dt;pp[i*3+1]+=pv[i*3+1]*dt;pp[i*3+2]+=pv[i*3+2]*dt}else pp[i*3+1]=-100}pg.attributes.position.needsUpdate=true}
-const PM=Math.min(devicePixelRatio,PMX);let PR=PM,fa=0,fn=0;
-function loop(now){requestAnimationFrame(loop);const dt=Math.min((now-last)/1000,.05);last=now;if((started&&!paused)||(!started&&warm++<20)){step(dt);R.render(S,C)}fa+=dt;fn++;if(fa>=1.5){const f=fn/fa;fa=fn=0;let q=PR;if(f<48&&PR>.6)q=Math.max(.6,PR-.15);else if(f>57&&PR<PM)q=Math.min(PM,PR+.1);if(q!==PR){PR=q;R.setPixelRatio(PR);R.setSize(innerWidth,innerHeight)}}}
+let PM=Math.min(devicePixelRatio,PMX);let PR=PM,fa=0,fn=0;
+function loop(now){requestAnimationFrame(loop);const dt=Math.min((now-last)/1000,.05);last=now;if((started&&!paused)||(!started&&warm++<20)){step(dt);R.render(S,C)}fa+=dt;fn++;if(fa>=1.5){const f=fn/fa;fa=fn=0;let q=PR;if(f<48&&PR>.6&&!window.GL)q=Math.max(.6,PR-.15);else if(f>57&&PR<PM)q=Math.min(PM,PR+.1);if(q!==PR){PR=q;R.setPixelRatio(PR);R.setSize(innerWidth,innerHeight)}}}
 // ===== MENU UTAMA =====
 const DIFFS=[
 {n:'Mudah',d:'Lapar dan haus menurun lebih lambat, gigitan hiu lemah, dan barang hanyut lebih banyak. Cocok untuk belajar membangun rakit.',df:.6,bd:8,ss:.85,lt:1.3,ch:15,k:0},
@@ -1046,7 +1046,7 @@ const n=M(0x66e0ff,Y(.45,.45,3.2,8),q.nx,3.2,q.nz,0x2aa8cc);n.material.transpare
 const SG=window.SGX={D:0,i:0,r:[]};window.STX=ST;window.ISX=IS;let spd=0,hold=0,lastTxt='';
 const nav=$('nav'),sailN=()=>props.filter(p=>p.t===17).length,anchored=()=>props.some(p=>p.t===18);
 const loot=j=>{const L=ST[j][5],o=[];for(const k in L){const n=Math.max(1,Math.round(L[k]*(.5+Math.random()*.8)/3));give(k,n);o.push(nm(k)+' ×'+n)}toast('Peti: '+o.join(', '));ui()};
-const end=()=>{const e=$('en');e.style.display='flex';e.innerHTML='<h1>TAMAT</h1><p>Setelah menyusuri delapan pulau, rakitmu berlabuh di Utopia. Perjalanan panjang di samudra telah selesai, tetapi lautan tetap terbuka untuk dijelajahi.</p><p>Hari ke-'+dayN+'</p><div><button>Lanjut bermain</button><button>Simpan dan ke menu</button></div>';const b=e.querySelectorAll('button');b[0].onclick=()=>e.style.display='none';b[1].onclick=()=>{saveGame(true);location.reload()}};
+const end=()=>{const e=$('en');e.style.display='flex';e.innerHTML='<h1>TAMAT</h1><p>Kubah Utopia terbuka. Di dalam ada kebun, air jernih, dan ribuan tabung tidur. Suara di radio ternyata mesin yang sama dengan rekaman Dr. Halden, terus memanggil penyintas agar Utopia tidak pernah kosong. Di dinding ada satu tuas: bangunkan semuanya, atau biarkan mereka bermimpi. Rakitmu menunggu di dermaga. Lautan masih terbuka.</p><p>Hari ke-'+dayN+'</p><div><button>Lanjut bermain</button><button>Simpan dan ke menu</button></div>';const b=e.querySelectorAll('button');b[0].onclick=()=>e.style.display='none';b[1].onclick=()=>{saveGame(true);location.reload()}};
 const note=j=>{if(SG.r[j])return;SG.r[j]=1;SG.i=Math.max(SG.i,j+1);const e=$('nt');e.innerHTML='<b>'+ST[j][0]+'</b>'+ST[j][4]+'<br><button>Tutup</button>';e.style.display='block';e.querySelector('button').onclick=()=>{e.style.display='none';if(j==7)end()};toast('Catatan ditemukan · '+ST[j][0])};
 const mod=dt=>{if(!started||paused)return;
 const j=Math.min(SG.i,7),t=ST[j],go=SG.i<8,need=go&&t[3]&&!gear[t[3]],dist=t[1]-SG.D;
@@ -1155,7 +1155,7 @@ ov.innerHTML='<div style="max-width:340px;width:100%"><div style="font-size:54px
 document.body.appendChild(ov);
 const msg=t=>{$$('mpm').textContent=t};
 function form(){const i=$$('mpi'),b=$$('mpb');i.style.display=b.style.display='block';msg('Buat nama pemainmu, lalu kamu langsung masuk ke rakit bersama.');if(!i.value)i.value=gc('rname');
- const go=()=>{const n=i.value.trim();if(n.length<2)return msg('Nama minimal 2 karakter.');document.cookie='rname='+encodeURIComponent(n)+';path=/;max-age=31536000;samesite=lax';send({t:'j',n})};
+ const go=()=>{const n=i.value.trim();if(n.length<2)return msg('Nama minimal 2 karakter.');document.cookie='rname='+encodeURIComponent(n)+';path=/;max-age=31536000;samesite=lax';window.GFS&&GFS();send({t:'j',n})};
  b.onclick=go;i.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')go()};i.onkeyup=i.onkeypress=e=>e.stopPropagation()}
 // ----- data dunia & pribadi -----
 const RG=['penerima','antena','mesin','kemudi'],rg=()=>{const o={};for(const k of RG)if(gear[k])o[k]=1;return o};
@@ -1163,11 +1163,12 @@ const hs=()=>{const d=saveData();return JSON.stringify([d.cells,d.floors,d.fence
 const wsn=()=>{const d=saveData();return{cells:d.cells,floors:d.floors,fences:d.fences,props:d.props,rg:rg()}};
 const pers=()=>{const d=saveData();return{inventory:d.inventory,gear:d.gear,researched:d.researched,status:d.status,hotbar:d.hotbar,selected:d.selected,difficulty:d.difficulty}};
 function applyWorld(w){try{w=JSON.parse(JSON.stringify(w));const loc=new Map(props.map(p=>[p.t+'|'+p.x+'|'+p.z,p]));
- for(const p of w.props||[]){const o=loc.get(p.t+'|'+p.x+'|'+p.z);if(o)for(const k of['storage','crop','job','dryJob'])if(o[k]!==undefined)p[k]=o[k]}
+ for(const p of w.props||[]){const o=loc.get(p.t+'|'+p.x+'|'+p.z);if(o)for(const k of['storage','crop','job','dryJob','res','cook'])if(o[k]!==undefined)p[k]=o[k]}
  const it=items.map(i=>({k:i.k,x:i.p.x,y:i.p.y,z:i.p.z,ry:i.m.rotation.y,ph:i.ph})),px=P.p.x,py=P.p.y,pz=P.p.z;
  restoreWorld({cells:w.cells,floors:w.floors,fences:w.fences,props:w.props,items:it,raft:{y:raft.position.y,rx:raft.rotation.x,ry:raft.rotation.y,rz:raft.rotation.z}});
  P.p.set(px,py,pz);for(const k in w.rg||{})gear[k]=true;ui();lh=hs()}catch(e){console.error(e)}}
 function applyStory(s){const G=window.SGX;if(!s||!G)return;if(Math.abs(G.D-s.D)>2)G.D=s.D;G.i=Math.max(G.i,s.i|0);(s.r||[]).forEach((v,k)=>{if(v)G.r[k]=1})}
+function welcome(m){const b=$$('mpb'),i=$$('mpi');i.style.display='none';b.style.display='block';msg('Selamat datang kembali, '+m.n+'!');b.onclick=()=>{window.GFS&&GFS();enter(m)}}
 function enter(m){mt=m.mt||mt;if(started){joined=true;return}
  const d=saveData();if(m.me)Object.assign(d,m.me);if(m.w)Object.assign(d,m.w);if(m.s)d.story=m.s;
  let bk=null;try{bk=localStorage.getItem(SAVE_KEY);localStorage.setItem(SAVE_KEY,JSON.stringify(d))}catch(_){}
@@ -1195,9 +1196,9 @@ window.MON={
  arrow(p,dmg){if(!joined||isl<0)return 0;
   for(const k in MN){const o=MN[k];if(o.hp<=0)continue;o.g.getWorldPosition(W3);W3.y+=.6;if(W3.distanceTo(p)<1.1*((mt[o.ty]||{}).sc||1)+.5){send({t:'h',i:isl,id:+k,d:dmg,rg:40});return 1}}return 0}};
 // ----- pesan dari server -----
-function onm(e){let m;try{m=JSON.parse(e.data)}catch(_){return}
+function onm(e){let m;try{m=JSON.parse(e.data)}catch(_){return}window.VCM&&VCM(m);
  switch(m.t){
- case 'w':m.need?form():enter(m);break;
+ case 'w':m.need?form():(started?enter(m):welcome(m));break;
  case 'e':msg(m.m);if(!joined)form();break;
  case 'W':if(joined)applyWorld(m.w);break;
  case 'S':if(joined)applyStory(m.s);break;
@@ -1218,6 +1219,109 @@ const _s=step;step=function(dt){_s(dt);try{if(!joined||!started||paused||!window
  a3+=dt;if(a3>3){a3=0;send({t:'S',s:{D:+SGX.D.toFixed(1),i:SGX.i,r:SGX.r}})}
  a4+=dt;if(a4>12){a4=0;send({t:'P',me:pers()})}
 }catch(e){if(!step.e3){step.e3=1;console.error(e)}}};
+})();
+</script>
+
+<script>
+// ===== v3: layar penuh, grafik, voice chat, riset & masak berwaktu (pola Raft), cerita =====
+(()=>{
+const $$=i=>document.getElementById(i),fmt=s=>s>=60?Math.floor(s/60)+' mnt '+Math.ceil(s%60)+' dtk':Math.ceil(s)+' dtk';
+// ---------- layar penuh ----------
+window.GFS=()=>{const e=document.documentElement;if(document.fullscreenElement||!e.requestFullscreen)return;e.requestFullscreen({navigationUI:'hide'}).then(()=>{try{screen.orientation.lock('landscape').catch(()=>{})}catch(_){}}).catch(()=>{})};
+const _sg=startGame;startGame=function(){try{GFS()}catch(_){}const r=_sg.apply(this,arguments);try{PRO()}catch(_){}return r};
+// ---------- grafik: Very Low ... Extreme ----------
+// nama, batas pixel ratio, ukuran shadow map (0 = mati), exposure, color grading
+const GP=[['Very Low',.5,0,1,0],['Low',.75,0,1,0],['Medium',1,1024,1,0],['High',1.5,2048,1.04,1],['Extreme',2.25,4096,1.1,2]];
+let gi=-1;try{const v=localStorage.getItem('rakit_gfx');if(v!==null)gi=+v}catch(_){}
+if(!(gi>=0&&gi<5))gi=matchMedia('(pointer:coarse)').matches?2:3;
+const vg=document.createElement('div');vg.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:5;display:none;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 58%,rgba(0,0,0,.34) 100%)';document.body.appendChild(vg);
+function gfx(i){gi=i;try{localStorage.setItem('rakit_gfx',i)}catch(_){}
+ const g=GP[i],d=devicePixelRatio||1;PM=Math.min(g[1],i==4?d*1.25:d);PR=PM;window.GL=i>=3;R.setPixelRatio(PR);R.setSize(innerWidth,innerHeight);
+ sun.castShadow=g[2]>0;if(g[2]){sun.shadow.mapSize.set(g[2],g[2]);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}sun.shadow.bias=-.0003}
+ const ty=i>=3?T.PCFSoftShadowMap:T.PCFShadowMap;if(R.shadowMap.type!==ty){R.shadowMap.type=ty;S.traverse(o=>{if(o.material)[].concat(o.material).forEach(m=>{m.needsUpdate=true})})}
+ R.shadowMap.needsUpdate=true;R.toneMappingExposure=g[3];
+ R.domElement.style.filter=g[4]==2?'contrast(1.08) saturate(1.18)':g[4]==1?'contrast(1.04) saturate(1.1)':'';vg.style.display=g[4]?'block':'none';drw()}
+// ---------- panel pengaturan (tombol ⚙ atau tekan O) ----------
+const bt=document.createElement('button');bt.textContent='⚙';bt.title='Pengaturan (O)';bt.style.cssText='position:fixed;top:10px;right:10px;z-index:60;width:40px;height:40px;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:20px';
+const pn=document.createElement('div');pn.style.cssText='position:fixed;inset:0;z-index:9000;display:none;align-items:center;justify-content:center;background:rgba(0,10,20,.6);font-family:system-ui,sans-serif;color:#fff';
+document.body.append(bt,pn);
+const BS='padding:10px 12px;margin:3px;border:0;border-radius:9px;font-size:15px;color:#fff;background:';
+let open=false;
+function drw(){pn.innerHTML='<div style="background:#0b2a3c;border-radius:16px;padding:18px;max-width:360px;width:92%;max-height:90%;overflow:auto"><h3 style="margin:0 0 8px">⚙ Pengaturan</h3><div style="opacity:.8;font-size:13px">Grafik</div>'+GP.map((g,i)=>'<button data-g="'+i+'" style="'+BS+(i==gi?'#2fb4d6':'rgba(255,255,255,.14)')+'">'+g[0]+'</button>').join('')+'<div style="margin-top:8px"><button id="gfs" style="'+BS+'rgba(255,255,255,.14)">⛶ Layar penuh</button></div>'+(window.MP?'<div><button id="gvc" style="'+BS+(VC.on?'#2fb4d6':'rgba(255,255,255,.14)')+'">🎙 Voice chat: '+(VC.on?'ON':'OFF')+' (V)</button></div>':'')+'<div style="margin-top:8px"><button id="gx" style="'+BS+'rgba(255,255,255,.14)">Tutup</button></div></div>';
+ pn.querySelectorAll('[data-g]').forEach(b=>{b.onclick=()=>gfx(+b.dataset.g)});$$('gfs').onclick=()=>{document.fullscreenElement?document.exitFullscreen():GFS()};
+ const v=$$('gvc');if(v)v.onclick=()=>{VC.on?vcOff():vcOn()};$$('gx').onclick=shut}
+function show(){if(open||menu)return;open=true;menu=true;document.exitPointerLock&&document.exitPointerLock();drw();pn.style.display='flex'}
+function shut(){if(!open)return;open=false;pn.style.display='none';menu=false;if(started&&!touch&&R.domElement.requestPointerLock)R.domElement.requestPointerLock()}
+bt.onclick=()=>open?shut():show();
+addEventListener('keydown',e=>{if(e.target&&e.target.tagName==='INPUT')return;if(e.code==='KeyO')open?shut():show();else if(e.code==='KeyV'&&window.MP&&started&&(!menu||open))VC.on?vcOff():vcOn()});
+// ---------- voice chat (WebRTC, sinyal lewat server) ----------
+const VC={on:false,st:null,pc:{},au:{},ids:[],me:0};window.VC=VC;
+const ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]};
+const snd=o=>{const w=window.WSX&&WSX();if(w&&w.readyState==1)w.send(JSON.stringify(o))};
+let bv=null;if(window.MP){bv=document.createElement('button');bv.textContent='🔇';bv.title='Voice chat (V)';bv.style.cssText='position:fixed;top:10px;right:58px;z-index:60;width:40px;height:40px;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:18px';bv.onclick=()=>{VC.on?vcOff():vcOn()};document.body.appendChild(bv)}
+const vui=()=>{if(bv){bv.textContent=VC.on?'🎙':'🔇';bv.style.background=VC.on?'#2fb4d6':'rgba(0,0,0,.45)'}drw()};
+async function vcOn(){if(!window.MP||!window.WSX||!WSX())return toast('Voice chat butuh multiplayer.');
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return toast('Voice chat butuh HTTPS (atau localhost).');
+ try{VC.st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}catch(e){return toast('Mikrofon ditolak atau tidak ditemukan.')}
+ VC.on=true;snd({t:'vc',on:1});VC.ids.forEach(id=>{if(VC.me>id)call(id)});toast('🎙 Voice chat ON');vui()}
+function vcOff(){VC.on=false;snd({t:'vc',on:0});for(const k in VC.pc)end(k);if(VC.st){VC.st.getTracks().forEach(t=>t.stop());VC.st=null}toast('🔇 Voice chat OFF');vui()}
+function mkpc(id){let p=VC.pc[id];if(p)return p;p=VC.pc[id]=new RTCPeerConnection(ICE);p.q=[];
+ VC.st.getTracks().forEach(t=>p.addTrack(t,VC.st));
+ p.onicecandidate=e=>{if(e.candidate)snd({t:'V',to:+id,d:{c:e.candidate}})};
+ p.ontrack=e=>{let a=VC.au[id];if(!a){a=VC.au[id]=new Audio();a.autoplay=true}a.srcObject=e.streams[0];a.play&&a.play().catch(()=>{})};
+ p.onconnectionstatechange=()=>{if(p.connectionState=='failed'||p.connectionState=='closed')end(id)};return p}
+function end(id){const p=VC.pc[id];if(p){p.onconnectionstatechange=null;p.close();delete VC.pc[id]}const a=VC.au[id];if(a){a.srcObject=null;delete VC.au[id]}}
+async function call(id){try{const p=mkpc(id);await p.setLocalDescription(await p.createOffer());snd({t:'V',to:+id,d:{s:p.localDescription}})}catch(e){end(id)}}
+window.VCM=async m=>{   // dipanggil oleh modul multiplayer untuk tiap pesan server
+ if(m.t=='w'){VC.me=m.id|0;VC.ids=m.vc||[]}
+ else if(m.t=='vc'){VC.ids=VC.ids.filter(x=>x!==m.id);if(m.on){VC.ids.push(m.id);if(VC.on&&VC.me>m.id)call(m.id)}else end(m.id)}
+ else if(m.t=='q'){VC.ids=VC.ids.filter(x=>x!==m.id);end(m.id)}
+ else if(m.t=='V'&&VC.on){const id=m.from,d=m.d||{};try{
+  if(d.s&&d.s.type=='offer'){const p=mkpc(id);await p.setRemoteDescription(d.s);for(const c of p.q.splice(0))await p.addIceCandidate(c);await p.setLocalDescription(await p.createAnswer());snd({t:'V',to:id,d:{s:p.localDescription}})}
+  else if(d.s&&d.s.type=='answer'){const p=VC.pc[id];if(p){await p.setRemoteDescription(d.s);for(const c of p.q.splice(0))await p.addIceCandidate(c)}}
+  else if(d.c){const p=VC.pc[id];if(p){if(p.remoteDescription)await p.addIceCandidate(d.c);else p.q.push(d.c)}}}catch(_){}}};
+// ---------- riset & masak berwaktu ----------
+// Waktu mengikuti pola Raft: pemurni ±30 dtk, Panci/Juicer 90 dtk, lebur bijih 80 dtk, Vine Goo 45 dtk, bata kering 5 menit.
+// Waktu riset (detik) per material: makin canggih makin lama. Ubah angka di sini kalau mau.
+const RT={bijihbesi:45,bijihtembaga:45,pasir:30,tanahliat:30,batu:30,rumputlaut:30,ingotbesi:90,ingottembaga:90,kaca:75,vinegoo:75,baut:100,engsel:100,papanSirkuit:150,baterai:150,bahanbakar:120},rtime=id=>RT[id]||25;
+const TC={ikanmatang:30,kentangpanggang:20,bitpanggang:20,supikan:90,jusbuah:90,air:30};
+const NO_RES=['air','airAsin','botol','cangkir','ikanmatang','jusbuah','supikan','kentangpanggang','bitpanggang','daging'];
+researchItem=function(id){const p=activeStationProp;if(!p||p.res)return toast('Meja Riset masih bekerja.');if(!(inv[id]>0)||researched[id])return;inv[id]--;p.res={id,remaining:rtime(id),total:rtime(id)};ui();renderStation();toast('🔬 Penelitian '+(NM[id]||id)+' dimulai · '+fmt(rtime(id)))};
+researchList=function(){const L=$('stationList');L.innerHTML='';const p=activeStationProp;
+ if(p&&p.res){stationButton('⏳ Meneliti '+(NM[p.res.id]||p.res.id),'Sisa '+fmt(p.res.remaining)+' · '+Math.round((1-p.res.remaining/p.res.total)*100)+'%. Penelitian lanjut walau kamu pergi.',()=>{},true);return}
+ const ids=Object.keys(NM).filter(k=>inv[k]>0&&!researched[k]&&!NO_RES.includes(k));
+ if(!ids.length){const e=document.createElement('p');e.textContent='Belum ada material baru untuk diteliti. Kumpulkan material berbeda dari barang hanyut atau pulau.';L.appendChild(e);return}
+ ids.forEach(id=>stationButton('Teliti: '+NM[id],'Memakai 1 item · waktu '+fmt(rtime(id))+' · '+inv[id]+' tersedia',()=>researchItem(id)))};
+cookAtGrill=function(i,o){const p=activeStationProp;if(!p)return;if(p.cook)return toast('Panggangan masih menyala.');if(!(inv[i]>0))return toast('Bahan tidak cukup.');if(!(inv.kayu>0))return toast('Butuh 1 Kayu sebagai bahan bakar.');inv[i]--;inv.kayu--;const t=TC[o]||30;p.cook={out:o,name:'Memasak',remaining:t,total:t};ui();renderStation();toast('Mulai memasak · '+fmt(t))};
+cookPot=function(r){const p=activeStationProp;if(!p||!r)return;if(p.cook)return toast('Sedang memasak.');if(!Object.entries(r.inputs).every(([k,v])=>inv[k]>=v))return toast('Bahan belum lengkap.');const kw=r.out=='jusbuah'?0:2;if(inv.kayu<kw)return toast('Butuh '+kw+' Kayu sebagai bahan bakar.');Object.entries(r.inputs).forEach(([k,v])=>{inv[k]-=v});inv.kayu-=kw;const t=TC[r.out]||90;p.cook={out:r.out,name:r.name,remaining:t,total:t};ui();renderStation();toast('Mulai memasak '+r.name+' · '+fmt(t))};
+useStation=function(){const p=activeStationProp;if(stationMode!==10||!p)return;if(p.cook)return toast('Pemurni masih bekerja.');if(!(inv.airAsin>0))return toast('Ambil Air Laut terlebih dahulu.');if(!(inv.kayu>0))return toast('Butuh 1 Kayu sebagai bahan bakar.');inv.airAsin--;inv.kayu--;p.cook={out:'air',name:'Pemurnian',remaining:30,total:30};ui();renderStation();toast('Pemurnian dimulai · 30 dtk')};
+const TL={'Murnikan Air Laut':[30],'Masak Ikan':[TC.ikanmatang],'Panggang Kentang':[TC.kentangpanggang],'Panggang Bit':[TC.bitpanggang],'Sup Ikan':[90,' + 2 Kayu'],'Jus Buah':[90]};
+const _rs=renderStation;renderStation=function(){_rs();const p=activeStationProp,L=$('stationList');
+ if(p&&p.cook&&[10,11,19,20].includes(stationMode)){$('stationDesc').textContent=(p.cook.name||'Memproses')+' · sisa '+fmt(p.cook.remaining)+' ('+Math.round((1-p.cook.remaining/p.cook.total)*100)+'%)';L.querySelectorAll('button').forEach(b=>{b.disabled=true})}
+ else if(p&&p.res&&stationMode===12)$('stationDesc').textContent='Meneliti '+(NM[p.res.id]||p.res.id)+' · sisa '+fmt(p.res.remaining);
+ else if([10,11,19,20].includes(stationMode))L.querySelectorAll('button').forEach(b=>{const k=TL[b.firstChild&&b.firstChild.textContent],s=b.querySelector('small');if(k&&s)s.textContent+=' · '+fmt(k[0])+(k[1]||'')})};
+const _ps=processStations;processStations=function(dt){_ps(dt);for(const p of props){
+ if(p.t===12&&p.res){p.res.remaining-=dt;if(p.res.remaining<=0){const id=p.res.id;p.res=null;researched[id]=true;toast('🔬 '+(NM[id]||id)+' selesai diteliti! Resep baru mungkin terbuka.');ui();if(stationMode===12)renderStation()}}
+ if(p.cook){p.cook.remaining-=dt;if(p.cook.remaining<=0){const c=p.cook;p.cook=null;inv[c.out]=(inv[c.out]||0)+1;toast('✅ '+c.name+' selesai: '+NM[c.out]);ui();if(stationMode===p.t)renderStation()}}}};
+setInterval(()=>{const s=$('station'),p=activeStationProp;if(s&&s.style.display==='flex'&&p&&(p.cook||p.res))renderStation()},1000);
+const _sd2=saveData;saveData=function(){const o=_sd2.apply(this,arguments);o.props.forEach((q,i)=>{const p=props[i];if(p){if(p.res)q.res=p.res;if(p.cook)q.cook=p.cook}});return o};
+// ---------- cerita ----------
+const NXT={penerima:'Penerima Radio',antena:'Antena Pemandu',mesin:'Mesin Motor',kemudi:'Roda Kemudi'};
+const STORY=[
+'Di dasar menara ada rekaman kusut. Suara seorang perempuan, berulang tiap malam: “Ini Stasiun Utopia. Penyintas, ikuti sinyalku. Jangan percaya arus, arus hanya membawa kalian berputar.” Antenanya sudah patah, tapi sisa sinyalnya masih bisa ditangkap.',
+'Kapal Vasagatan terdampar miring. Jurnal Kapten Arlen: “Hari ke-41 sejak Pasang Besar. Radio bilang Utopia punya air bersih dan kebun. Kru tidak percaya. Aku percaya. Aku salah.” Halaman terakhir hanya berisi satu kata: BALBOA.',
+'Gubuk dan dermaga kecil, lahannya ditumbuhi tanaman liar. Di dinding ada coretan arang: “Kami dijemput perahu abu-abu. Mereka berjanji kembali.” Tidak ada yang kembali. Di bawah papan lantai tersembunyi peta kasar menuju deretan karavan.',
+'Karavan tua berjajar di pasir. Satu radio masih memutar rekaman Dr. Mira Halden: “Akulah perancang Utopia. Kami membangunnya untuk menyelamatkan manusia. Tapi seseorang mengubah siarannya. Bukan aku yang memanggil kalian.” Lalu terdengar satu nama kapal: Tangaroa.',
+'Bangkai kapal kargo raksasa. Manifes di anjungan mencatat ribuan peti berlabel “U-7”, isinya tidak tertulis. Catatan Dr. Halden: “Utopia tidak mencari penyintas. Utopia mencari tangan. Jangan serahkan rakit kalian.”',
+'Mercusuar berkarat di tanjung berbatu. Lampunya menyala sendiri tiap malam, selalu mengarah ke satu titik di cakrawala. Di meja penjaga ada daftar ratusan nama yang dicoret satu per satu. Namamu belum ada. Belum.',
+'Pulau terakhir sebelum Utopia: ladang berpagar dan rak panen kosong. Di gerbang tertulis: “Yang tiba di Utopia tidak pernah keluar lagi. Tapi di luar sini air bersih sudah habis.” Dari sini kubah putih itu sudah terlihat.',
+'Kubah putih Utopia terbuka pelan. Di dalam ada kebun, air jernih, dan ribuan tabung tidur yang menyala redup. Suara di radio akhirnya bicara langsung: “Selamat datang. Kami sudah lama menunggu.”'];
+function story(){if(!window.STX)return;STX.forEach((s,j)=>{const n=STX[j+1],h=n&&n[3]?'<br><br>➡ Untuk berlayar ke pulau berikutnya, bangun <b>'+(NXT[n[3]]||NM[n[3]]||n[3])+'</b>.':'';s[4]=(STORY[j]||s[4])+h})}
+window.PRO=()=>{try{if(localStorage.getItem('rakit_pro'))return;localStorage.setItem('rakit_pro','1')}catch(_){}
+ const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:9500;background:rgba(2,8,13,.94);color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;font-family:Georgia,serif;padding:24px';
+ d.innerHTML='<div style="max-width:520px"><div style="opacity:.6;letter-spacing:3px;font-size:13px">HARI 1 · SAMUDRA TANPA TEPI</div><p style="font-size:19px;line-height:1.65;margin:16px 0">Pasang Besar menelan kota-kota dalam tiga hari. Yang tersisa: sebuah rakit kayu, kail darurat, dan haus yang tak kunjung reda.<br><br>Lalu, tengah malam, radio rusak berdesis: <i>“Ini Stasiun Utopia. Penyintas, ikuti sinyalku.”</i><br><br>Hiu itu sudah mengitari rakitmu. Kumpulkan sampah hanyut, perluas rakit, dan cari sumber suara itu.</p><button style="padding:12px 26px;font-size:18px;border:0;border-radius:10px;background:#2fb4d6;color:#fff;font-weight:700">Mulai bertahan</button></div>';
+ document.body.appendChild(d);menu=true;d.querySelector('button').onclick=()=>{d.remove();menu=false;if(!touch&&R.domElement.requestPointerLock)R.domElement.requestPointerLock()}};
+gfx(gi);story();
 })();
 </script>
 
