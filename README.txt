@@ -1,19 +1,22 @@
-LIQUID GLASS PORTFOLIO
+KIOSPANEL - NODE.JS STARTER
 
-CARA PAKAI
-1. Ekstrak folder ini.
-2. Buka index.html di browser.
-3. Edit content.js untuk mengganti nama, deskripsi, project, skill, email, dan link sosial media.
-4. Edit style.css kalau ingin mengubah warna atau tampilan.
-5. Struktur halaman ada di index.html. Interaksi/animasi ada di script.js.
+Struktur:
+- index.js: server Node.js/Express
+- package.json: dependency Express
+- public/: file website HTML/CSS/JS
 
-FILE
-- index.html  : struktur halaman website
-- style.css   : seluruh styling, tema liquid glass, responsive design, dan animasi
-- content.js  : semua teks dan data portofolio yang paling sering diedit
-- script.js   : interaksi menu, animasi reveal, kartu project, dan efek pointer
+Pengaturan panel:
+MAIN_FILE = index.js
+NODE_PACKAGES = (kosong)
+UNNODE_PACKAGES = (kosong)
 
-CATATAN
-- Tidak butuh framework atau proses build.
-- Google Fonts digunakan untuk tipografi; jika offline, website memakai font sistem sebagai cadangan.
-- Ganti URL contoh GitHub, Instagram, LinkedIn, dan email di content.js.
+Cara menjalankan:
+1. Upload/ekstrak seluruh isi ZIP ke folder /home/container.
+2. Pastikan index.js dan package.json berada langsung di /home/container.
+3. Set MAIN_FILE menjadi index.js.
+4. Jalankan server; panel akan menjalankan npm install dari package.json.
+
+Catatan:
+Ini mengaktifkan website statis melalui Node.js. Fitur tugas di file.html dari versi asal
+masih memakai penyimpanan browser (IndexedDB), belum tersimpan di server dan belum
+memiliki login server. Login dan penyimpanan server perlu ditambahkan sebagai tahap berikutnya.
