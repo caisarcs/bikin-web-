@@ -1,19 +1,29 @@
 // Server situs + multiplayer Raft.  MAIN_FILE = index.js
 // WebSocket ditulis manual (tanpa paket "ws"), jadi cukup dependency express yang sudah ada.
 const express = require('express'), path = require('path'), fs = require('fs'), crypto = require('crypto');
-const app = express(), PUB = path.join(__dirname, 'public'), DATA = path.join(__dirname, 'data');
+const app = express(), PUB = path.join(__dirname, 'public'), GAME = path.join(__dirname, 'game'), DATA = path.join(__dirname, 'data');
 const PORT = Number(process.env.PORT) || 3000, HOST = '0.0.0.0', MAXP = +process.env.MAX_PLAYERS || 8, MAXF = 1.5e6;
 
 // ===== penyimpanan (folder data/, tidak bisa diunduh dari browser) =====
 fs.mkdirSync(DATA, { recursive: true });
 const rd = (f, d) => { try { return JSON.parse(fs.readFileSync(path.join(DATA, f), 'utf8')); } catch (_) { return d; } };
-const players = rd('players.json', {}), world = rd('world.json', { w: null, s: null });
+const SCHEMA = 1;   // versi skema data/world.json: { v, w: rakit, s: pelayaran }
+const players = rd('players.json', {}), world = rd('world.json', { v: SCHEMA, w: null, s: null });
+if (!world || typeof world !== 'object') throw new Error('world.json rusak');
+world.v = SCHEMA; if (world.w === undefined) world.w = null; if (world.s === undefined) world.s = null;
 let tm = 0;
 const flush = () => { tm = 0; for (const [f, o] of [['players.json', players], ['world.json', world]]) { const p = path.join(DATA, f); fs.writeFile(p + '.tmp', JSON.stringify(o), e => { if (!e) fs.rename(p + '.tmp', p, () => {}); }); } };
 const save = () => { tm = tm || setTimeout(flush, 4000); };
 for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { flush(); setTimeout(() => process.exit(0), 400); });
 const ck = h => Object.fromEntries(String(h || '').split(';').map(s => s.trim().split('=')).filter(a => a[0]).map(a => [a[0], a.slice(1).join('=')]));
 const okId = s => /^[a-f0-9]{24}$/.test(s || '');
+// validasi bentuk rakit dari klien (batasi ukuran & tipe agar data dunia tidak bisa dirusak)
+const okRaft = w => w && typeof w === 'object' && !Array.isArray(w)
+  && Array.isArray(w.cells) && w.cells.length > 0 && w.cells.length <= 400 && w.cells.every(c => typeof c === 'string' && /^-?\d{1,3},-?\d{1,3}$/.test(c))
+  && Array.isArray(w.props) && w.props.length <= 1500 && w.props.every(p => p && typeof p === 'object' && Number.isFinite(+p.x) && Number.isFinite(+p.z))
+  && (w.floors === undefined || (Array.isArray(w.floors) && w.floors.length <= 800))
+  && (w.fences === undefined || (Array.isArray(w.fences) && w.fences.length <= 1600))
+  && JSON.stringify(w).length < 1e6;
 
 // ===== HTTP =====
 app.disable('x-powered-by');
@@ -22,10 +32,17 @@ app.use((req, res, next) => {
   if (!okId(ck(req.headers.cookie).rid)) res.cookie('rid', crypto.randomBytes(12).toString('hex'), { maxAge: 31536e6, httpOnly: true, sameSite: 'lax' });
   next();
 });
-app.get('/raft.html', (_q, res) => fs.readFile(path.join(PUB, 'raft.html'), 'utf8', (e, h) => {
+// Mini-game dipisah dari public/ agar tiap game punya folder dan aset sendiri.
+// URL lama tetap didukung sebagai alias untuk tautan/bookmark yang sudah ada.
+const sendRaft = (_req, res) => fs.readFile(path.join(GAME, 'raft', 'raft.html'), 'utf8', (e, h) => {
   if (e) return res.sendStatus(500);
   res.set('Cache-Control', 'no-cache').type('html').send(h.replace('<head>', '<head><script>window.MP=1</script>'));
-}));
+});
+app.get('/raft.html', (_req, res) => res.redirect(302, '/game/raft/raft.html'));
+app.get('/game/raft/raft.html', sendRaft);
+app.get('/catur.html', (_req, res) => res.redirect(302, '/game/catur/catur.html'));
+app.use('/game', express.static(GAME));
+app.use('/assets', express.static(path.join(PUB, 'assets')));
 app.use(express.static(PUB));
 app.get('/', (_req, res) => res.sendFile(path.join(PUB, 'index.html')));
 const server = app.listen(PORT, HOST, () => console.log(`KiosPanel + Raft multiplayer berjalan di ${HOST}:${PORT}`));
@@ -136,7 +153,7 @@ function msg(c, t) {
     if (!il || il.i !== i || now - il.t > 3000 || now - c.lh < 200) return;
     const mo = (mons[i] || []).find(q => q.id === m.id);
     if (!mo || mo.hp <= 0) return;
-    const rg = Math.min(40, Math.max(1, +m.rg || 3)), d = Math.min(40, Math.max(1, +m.d || 10));
+    const rg = Math.min(40, Math.max(1, +m.rg || 3)), d = Math.min(60, Math.max(1, +m.d || 10));   // senjata terkuat 36
     if (Math.hypot(mo.x - il.x, mo.z - il.z) > rg + 4) return;
     c.lh = now; mo.hp -= d; mo.tg = c.id;
     if (mo.hp <= 0) {
@@ -151,7 +168,7 @@ function msg(c, t) {
     const o = cl.get(m.to | 0);
     if (o && o.j && o.vc && m.d && JSON.stringify(m.d).length < 8000) tx(o, { t: 'V', from: c.id, d: m.d });
   } else if (m.t === 'W') {                            // bentuk rakit berubah (dibangun/dibongkar)
-    if (m.w && Array.isArray(m.w.cells) && Array.isArray(m.w.props)) { world.w = m.w; save(); bc({ t: 'W', w: m.w }, c); }
+    if (okRaft(m.w)) { world.w = m.w; save(); bc({ t: 'W', w: m.w }, c); }
   } else if (m.t === 'S') {                            // posisi pelayaran: hanya dari pemain tertua
     const host = [...cl.values()].find(o => o.j);
     if (host === c && m.s && typeof m.s === 'object') {

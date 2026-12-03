@@ -858,7 +858,7 @@ thS+=(PO.t-thS)*Math.min(1,dt*10);_q2.setFromAxisAngle(UP,op*.4+thS);TH.g.quater
 const hid=HB[hbA],hv=hid&&hid!='hook'&&inv[hid]>0;for(const k in held)held[k].visible=hid===k&&inv[k]>0;hk.visible=(hid=='hook'&&!bm)||H.st!=0;hdl.visible=hk.visible;arm.visible=true;glow.visible=!!hv&&!bm;if(bm)for(const k in held)held[k].visible=false;held.hammer.visible=bm;glow.material.opacity=.28+Math.sin(tm*2.4)*.08;if(hv&&held[hid]&&!bm){const hh=held[hid],u=hh.userData.h;if(u){hh.scale.setScalar(u[0]*(.5+.5*sk1));hh.rotation.set(u[1]+Math.sin(tm*1.7)*.035+ek*.4,u[2]+Math.sin(tm*1.1)*.1,u[3]+Math.sin(tm*1.4)*.03);hh.position.y=u[4]+Math.sin(tm*1.9)*.008}}}
 // air bawah
 const under=C.position.y<wh(C.position.x,C.position.z,tm);
-tod+=dt/240;if(tod>=1){tod-=1;dayN++}
+tod+=dt/1200;if(tod>=1){tod-=1;dayN++}
 const ea=(tod-.25)*6.2832,se=Math.sin(ea);sunD.set(Math.cos(ea)*.8,se,-.55).normalize();
 wtm-=dt;if(wtm<=0){let k;do k=WX[Math.random()*WX.length|0];while(k==wtgt);wtgt=k;wtm=rnd(70,130);0}
 for(const p of['cv','rn','fg','ws'])wea[p]+=(wtgt[p]-wea[p])*Math.min(1,dt*.25);WS=wea.ws;
@@ -1056,7 +1056,7 @@ SG.D+=v*dt;spd=v;
 for(let k=0;k<8;k++){const q=IS[k],z=SG.D-ST[k][1],gx=ST[k][2];q.g.position.set(gx,0,z);const vis=Math.abs(z)<420;q.g.visible=vis;if(!vis)continue;
 const d=Math.hypot(P.p.x-gx,P.p.z-z);
 if(d<q.R*1.05){const h=d<q.R*.55?1.6:1.6-(d-q.R*.55)/(q.R*.5)*4;if(P.p.y<h+.1&&P.vy<=.5){P.p.y=h;P.vy=0;P.gr=1}}
-if(d<q.R){for(const c of q.ch)if(!c.m.userData.got&&Math.hypot(P.p.x-gx-c.x,P.p.z-z-c.z)<2.4){c.m.userData.got=1;c.m.visible=false;loot(k)}
+if(d<q.R){for(const c of q.ch)if(!c.m.userData.got&&Math.hypot(P.p.x-gx-c.x,P.p.z-z-c.z)<2.8){window.CN={c,k}}
 if(!SG.r[k]&&Math.hypot(P.p.x-gx-q.nx,P.p.z-z-q.nz)<2.6)note(k)}}};
 const hud=()=>{if(!started){nav.style.display='none';return}const j=Math.min(SG.i,7),t=ST[j],go=SG.i<8,need=go&&t[3]&&!gear[t[3]];
 let s='⛵ '+spd.toFixed(1)+' m/d'+(anchored()?' · ⚓ Jangkar':'');
@@ -1078,7 +1078,7 @@ step=function(dt){_st(dt);try{mod(dt);hud()}catch(e){if(!step.err){step.err=1;co
 <div id="wp"></div><div id="cl2"></div><input id="ci" maxlength="120" placeholder="Ketik pesan lalu Enter"><button class="mb" id="ma" style="right:16px;bottom:210px">⚔️</button><button class="mb" id="mg2" style="right:104px;bottom:150px">🔁</button><button class="mb" id="mc" style="left:12px;bottom:150px;width:44px;height:44px;font-size:18px">💬</button>
 <script>
 (()=>{
-const NI={kerangbakar:['🐚','Kerang Bakar'],pepesikan:['🍲','Pepes Ikan'],supkentang:['🥣','Sup Kentang'],nasikelapa:['🍚','Nasi Kelapa'],saladbuah:['🥗','Salad Buah'],ikanasap:['🍢','Ikan Asap'],bahanbakar:['⛽','Bahan Bakar'],panah:['🏹','Anak Panah'],panahbesi:['🎯','Panah Baja'],parang:['🔪','Parang'],tombak:['🔱','Tombak'],kapak:['🪓','Kapak'],tombakbesi:['🗡️','Tombak Besi'],busur:['🏹','Busur'],zirah:['🛡️','Zirah Rakit']};
+const NI={belati:['🔪','Belati'],pedang:['🗡️','Pedang Kayu'],pedangbesi:['⚔️','Pedang Besi'],kerangbakar:['🐚','Kerang Bakar'],pepesikan:['🍲','Pepes Ikan'],supkentang:['🥣','Sup Kentang'],nasikelapa:['🍚','Nasi Kelapa'],saladbuah:['🥗','Salad Buah'],ikanasap:['🍢','Ikan Asap'],bahanbakar:['⛽','Bahan Bakar'],panah:['🏹','Anak Panah'],panahbesi:['🎯','Panah Baja'],parang:['🔪','Parang'],tombak:['🔱','Tombak'],kapak:['🪓','Kapak'],tombakbesi:['🗡️','Tombak Besi'],busur:['🏹','Busur'],zirah:['🛡️','Zirah Rakit']};
 for(const k in NI){NM[k]=NI[k][0]+' '+NI[k][1];const c=document.createElement('canvas');c.width=c.height=192;const g=c.getContext('2d');g.font='128px serif';g.textAlign='center';g.textBaseline='middle';g.fillText(NI[k][0],96,104);IC[k]=c.toDataURL()}
 Object.assign(CAT,{kerangbakar:'c',pepesikan:'c',supkentang:'c',nasikelapa:'c',saladbuah:'c',ikanasap:'c',bahanbakar:'a',panah:'d',panahbesi:'d'});
 Object.assign(FOOD,{kerangbakar:[20,0,'Kerang bakar gurih!',4],pepesikan:[48,10,'Pepes ikan harum!',14],supkentang:[38,25,'Sup kentang hangat!',8],nasikelapa:[55,30,'Nasi kelapa mengenyangkan!',12],saladbuah:[30,25,'Salad buah segar!',5],ikanasap:[26,0,'Ikan asap awet!',4]});
@@ -1094,12 +1094,12 @@ R2('panah','Anak Panah ×5','Perlengkapan','Amunisi untuk Busur.',{kayu:2,besi:1
 R2('panahbesi','Panah Baja ×4','Perlengkapan','Amunisi Busur yang lebih kuat.',{kayu:2,ingotbesi:1,bulu:2},{out:4,tb:1});
 G('parang','Parang','Senjata jarak dekat yang cepat.',{kayu:3,besi:2,tali:1});
 G('tombak','Tombak','Jangkauan panjang untuk menusuk hiu.',{kayu:4,besi:2,tali:2});
-G('kapak','Kapak','Pukulan berat, lambat.',{kayu:3,ingotbesi:2,tali:2});
+G('kapak','Kapak','Pukulan berat, lambat.',{kayu:3,ingotbesi:2,tali:2});G('belati','Belati','Cepat, damage kecil.',{kayu:2,besi:2,tali:1});G('pedang','Pedang Kayu','Seimbang, jangkauan sedang.',{kayu:5,besi:2,tali:2});G('pedangbesi','Pedang Besi','Tajam dan kuat.',{kayu:3,ingotbesi:4,tali:2});
 G('tombakbesi','Tombak Besi','Tombak terkuat dengan mata logam.',{kayu:3,ingotbesi:3,tali:2});
 G('busur','Busur','Senjata jarak jauh. Butuh Anak Panah.',{kayu:3,tali:4,daun:2});
 G('zirah','Zirah Rakit','Mengurangi 40% kerusakan gigitan hiu.',{plastik:10,besi:6,tali:4});
 // senjata: id, damage, jangkauan, jeda
-const WP=[['parang',14,3.4,.45],['tombak',20,4.6,.7],['kapak',26,3.4,.9],['tombakbesi',34,4.8,.8],['busur',0,0,.9]];
+const WP=[['parang',14,3.4,.45],['tombak',20,4.6,.7],['kapak',26,3.4,.9],['tombakbesi',34,4.8,.8],['busur',0,0,.9],['belati',10,2.8,.28],['pedang',22,3.8,.45],['pedangbesi',36,4.0,.5]];
 let cur=0,cd=0,pb=0,fT=0,sT=0,mg=null,mf=0,ws=null,ct=0,fr=0;const sh={hp:100,dead:0,flee:0},AR=[],RP={},CH=[],ci=$('ci'),touch2=document.body.classList.contains('t');
 const M=(c,g,x,y,z)=>{const m=new T.Mesh(g,new T.MeshStandardMaterial({color:c}));m.position.set(x,y,z);return m},owned=()=>WP.filter(w=>gear[w[0]]),mx=()=>80+40*(DF.k||1);
 const hit=d=>{sh.hp-=d;sh.flee=4;toast('Kena! −'+d);if(sh.hp<=0){sh.dead=75;shark.visible=false;give('ikan',3);give('kulit',1);ui();toast('🦈 Hiu tumbang! Dapat Ikan ×3 dan Kulit ×1')}};
@@ -1112,7 +1112,7 @@ const mkM=()=>{const g=new T.Group(),p=new T.Group();g.add(M(0x2b2f35,new T.BoxG
 const mtr=()=>{if(!mg)mg=mkM();if(mg.parent!==raft)raft.add(mg);let b=null;cells.forEach((_,k)=>{const[i,j]=k.split(',').map(Number);if(!b||j>b[1])b=[i,j]});if(b)mg.position.set(b[0]*TS,.2,b[1]*TS+TS/2+.35)};
 // multiplayer
 const log=m=>{CH.push(m);if(CH.length>5)CH.shift();$('cl2').textContent=CH.join('\n');clearTimeout(ct);ct=setTimeout(()=>{CH.length=0;$('cl2').textContent=''},15000)};
-const av=(id,n)=>{const g=new T.Group();g.add(M(new T.Color('hsl('+(id*47)%360+',60%,50%)'),new T.CylinderGeometry(.28,.28,1,8),0,.9,0),M(0xf1c9a0,new T.SphereGeometry(.24,8,6),0,1.62,0));const cv=document.createElement('canvas');cv.width=256;cv.height=64;const x=cv.getContext('2d');x.font='700 30px system-ui';x.textAlign='center';x.lineWidth=5;x.strokeStyle='#000';x.fillStyle='#fff';x.strokeText(n,128,42);x.fillText(n,128,42);const s=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(cv),depthTest:false}));s.scale.set(2,.5,1);s.position.y=2.2;g.add(s);S.add(g);return g};
+const av=(id,n)=>{const g=new T.Group();g.add(M(new T.Color('hsl('+(id*47)%360+',60%,50%)'),new T.CylinderGeometry(.28,.28,.8,8),0,.85,0),M(0x2b3a55,new T.CylinderGeometry(.1,.1,.45,6),-.13,.225,0),M(0x2b3a55,new T.CylinderGeometry(.1,.1,.45,6),.13,.225,0),M(0xf1c9a0,new T.SphereGeometry(.24,8,6),0,1.5,0));const cv=document.createElement('canvas');cv.width=256;cv.height=64;const x=cv.getContext('2d');x.font='700 30px system-ui';x.textAlign='center';x.lineWidth=5;x.strokeStyle='#000';x.fillStyle='#fff';x.strokeText(n,128,42);x.fillText(n,128,42);const s=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(cv),depthTest:false}));s.scale.set(2,.5,1);s.position.y=2.2;g.add(s);S.add(g);return g};
 const up=m=>{let r=RP[m.id];if(!r)r=RP[m.id]={g:av(m.id,String(m.n||'Pemain').slice(0,16))};r.x=+m.x||0;r.y=+m.y||0;r.z=+m.z||0;if(r.g.position.lengthSq()==0)r.g.position.set(r.x,r.y,r.z)};
 const drop=()=>{for(const k in RP){S.remove(RP[k].g);delete RP[k]}};
 function conn(){const u=new URLSearchParams(location.search),q=u.get('mp');if(!(window.MP||q!==null))return;
@@ -1231,9 +1231,9 @@ window.GFS=()=>{const e=document.documentElement;if(document.fullscreenElement||
 const _sg=startGame;startGame=function(){try{GFS()}catch(_){}const r=_sg.apply(this,arguments);try{PRO()}catch(_){}return r};
 // ---------- grafik: Very Low ... Extreme ----------
 // nama, batas pixel ratio, ukuran shadow map (0 = mati), exposure, color grading
-const GP=[['Very Low',.5,0,1,0],['Low',.75,0,1,0],['Medium',1,1024,1,0],['High',1.5,2048,1.04,1],['Extreme',2.25,4096,1.1,2]];
+const GP=[['Very Low',.5,0,1,0,0,0,0,0,0],['Low',.75,0,1,0,0,0,0,0,0],['Medium',1,1024,1,0,0,0,0,1,0],['High',1.5,2048,1.04,1,1,1,0,1,1],['Extreme',2.25,4096,1.1,2,2,2,1,1,1],['Kustom',1.5,2048,1.04,1,1,1,0,1,1]];
 let gi=-1;try{const v=localStorage.getItem('rakit_gfx');if(v!==null)gi=+v}catch(_){}
-if(!(gi>=0&&gi<5))gi=matchMedia('(pointer:coarse)').matches?2:3;
+if(!(gi>=0&&gi<6))gi=matchMedia('(pointer:coarse)').matches?2:3;
 const vg=document.createElement('div');vg.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:5;display:none;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 58%,rgba(0,0,0,.34) 100%)';document.body.appendChild(vg);
 function gfx(i){gi=i;try{localStorage.setItem('rakit_gfx',i)}catch(_){}
  const g=GP[i],d=devicePixelRatio||1;PM=Math.min(g[1],i==4?d*1.25:d);PR=PM;window.GL=i>=3;R.setPixelRatio(PR);R.setSize(innerWidth,innerHeight);
@@ -1325,4 +1325,73 @@ gfx(gi);story();
 })();
 </script>
 
+
+<script>
+/* PEMBARUAN RAFT: jam ala Minecraft, grafik Kustom + refleksi, pohon bisa ditebang, peti diketuk, tombol ambil/hook, ikon cadangan */
+(function(){
+const $e=id=>document.getElementById(id),tr=f=>{try{f()}catch(e){console.warn('patch raft:',e)}};
+const BX='position:fixed;z-index:60;font:600 14px system-ui;color:#fff;background:rgba(0,0,0,.55);pointer-events:none;display:none;';
+/* 1) Jam: 06:00 = matahari terbit, 1 hari = 20 menit */
+tr(()=>{const ck=document.createElement('div');ck.style.cssText=BX+'top:10px;left:50%;transform:translateX(-50%);padding:4px 12px;border-radius:14px';document.body.appendChild(ck);
+ setInterval(()=>{if(!started||typeof tod!='number'){ck.style.display='none';return}const m=Math.floor(tod*1440)%1440,h=m/60|0,n=m%60;ck.style.display='block';ck.textContent=(h>=6&&h<18?'☀️ ':'🌙 ')+String(h).padStart(2,'0')+':'+String(n).padStart(2,'0')+' · Hari '+((dayN|0)+1)},500)});
+/* 2) Efek grafik per preset + Kustom: refleksi, bloom, motion blur, lens flare, parallax (relief), shadow */
+tr(()=>{const KS={pr:1.5,sh:2048,ex:1.04,rf:1,bl:1,mb:0,lf:1,px:1};try{Object.assign(KS,JSON.parse(localStorage.getItem('rakit_k2')||'{}'))}catch(_){}
+ const sync=()=>{const g=GP[5];g[1]=KS.pr;g[2]=KS.sh;g[3]=KS.ex;g[4]=KS.pr>=1.5?1:0;g[5]=KS.rf;g[6]=KS.bl;g[7]=KS.mb;g[8]=KS.lf;g[9]=KS.px;try{localStorage.setItem('rakit_k2',JSON.stringify(KS))}catch(_){}};sync();
+ const d0=drw;drw=function(){d0();if(gi!=5)return;const d=document.createElement('div');d.style.cssText='margin:8px 3px;font-size:13px';
+  d.innerHTML=[['Resolusi','pr',.5,2.5,.25],['Shadow','sh',0,4096,1024],['Eksposur','ex',.8,1.4,.02]].map(a=>'<div style="margin:4px 0">'+a[0]+': <b id="kv'+a[1]+'">'+KS[a[1]]+'</b><input type="range" data-k="'+a[1]+'" min="'+a[2]+'" max="'+a[3]+'" step="'+a[4]+'" value="'+KS[a[1]]+'" style="width:100%"></div>').join('')+[['rf','Refleksi'],['bl','Bloom'],['mb','Motion blur'],['lf','Lens flare'],['px','Parallax (relief)']].map(a=>'<label style="display:block;margin:5px 0"><input type="checkbox" data-c="'+a[0]+'"'+(KS[a[0]]?' checked':'')+'> '+a[1]+'</label>').join('');
+  pn.firstElementChild.appendChild(d);
+  d.querySelectorAll('input[type=range]').forEach(i=>{i.oninput=()=>{$e('kv'+i.dataset.k).textContent=i.value};i.onchange=()=>{KS[i.dataset.k]=+i.value;sync();gfx(5)}});
+  d.querySelectorAll('input[type=checkbox]').forEach(i=>{i.onchange=()=>{KS[i.dataset.c]=i.checked?1:0;sync();gfx(5)}})};
+ const FX={rf:0,bl:0,mb:0,lf:0,px:0},V3=new T.Vector3(),mkC=bm=>{const c=document.createElement('canvas');c.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:4;display:none;mix-blend-mode:'+bm;document.body.appendChild(c);return c},cb=mkC('screen'),cm=mkC('normal');
+ let inCube=0,pc=null,cc=null,ca=null,rs=0;
+ const applyFx=i=>{const g=GP[i]||[];FX.rf=g[5]|0;FX.bl=g[6]|0;FX.mb=g[7]|0;FX.lf=g[8]|0;FX.px=g[9]|0;
+  cb.style.display=FX.bl||FX.lf?'block':'none';cb.style.filter=FX.bl?'blur(5px) brightness(.75) contrast(2.6)':'blur(1px)';cb.style.opacity=FX.bl==2?.6:FX.bl?.45:1;
+  cm.style.display=FX.mb?'block':'none';cm.style.filter=R.domElement.style.filter||'';if(!FX.rf&&S.environment)S.environment=null};
+ const flare=(g,w,h)=>{if(sun.intensity<.25)return;V3.copy(sun.position).project(C);if(V3.z>1||Math.abs(V3.x)>1.25||Math.abs(V3.y)>1.25)return;
+  const sx=(V3.x*.5+.5)*w,sy=(.5-V3.y*.5)*h,dx=w/2-sx,dy=h/2-sy,fd=Math.max(0,1-Math.hypot(V3.x,V3.y)/1.4)*Math.min(1,sun.intensity/1.2);
+  const orb=(x,y,r,c,a)=>{const gr=g.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,'rgba('+c+','+a*fd+')');gr.addColorStop(1,'rgba('+c+',0)');g.fillStyle=gr;g.fillRect(x-r,y-r,r*2,r*2)};
+  g.globalCompositeOperation='lighter';orb(sx,sy,h*.3,'255,240,200',.9);
+  [[.4,.07,'120,200,255',.5],[.7,.05,'255,180,120',.45],[1.2,.1,'160,255,200',.35],[1.7,.06,'255,140,200',.3]].forEach(a=>orb(sx+dx*a[0],sy+dy*a[0],h*a[1],a[2],a[3]))};
+ const post=()=>{if(!(FX.bl||FX.lf||FX.mb))return;const W=innerWidth,H=innerHeight,cv=R.domElement;
+  if(FX.bl||FX.lf){const w=W>>2,h=H>>2;if(cb.width!=w||cb.height!=h){cb.width=w;cb.height=h}const g=cb.getContext('2d');g.globalCompositeOperation='source-over';g.clearRect(0,0,w,h);if(FX.bl)g.drawImage(cv,0,0,w,h);if(FX.lf)flare(g,w,h)}
+  if(FX.mb){const w=W>>1,h=H>>1;if(cm.width!=w||cm.height!=h){cm.width=w;cm.height=h;pc=document.createElement('canvas');pc.width=w;pc.height=h}const g=cm.getContext('2d'),p=pc.getContext('2d');g.clearRect(0,0,w,h);g.globalAlpha=.3;g.drawImage(pc,0,0);p.drawImage(cv,0,0,w,h)}};
+ const r0=R.render.bind(R);R.render=function(a,b){r0(a,b);if(!inCube&&a===S)post()};
+ const bt=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d'),d=g.createImageData(256,256);for(let i=0;i<65536;i++){const x=i%256,y=i>>8,v=Math.min(255,((Math.sin(x*.21)*Math.sin(y*.17)*.5+.5)*.5+Math.random()*.5)*255)|0;d.data[i*4]=d.data[i*4+1]=d.data[i*4+2]=v;d.data[i*4+3]=255}g.putImageData(d,0,0);const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(2,2);return t})(),an=R.capabilities.getMaxAnisotropy?R.capabilities.getMaxAnisotropy():4;
+ setInterval(()=>{if(!started)return;
+  if(FX.rf){const sz=FX.rf==2?256:128;if(!cc||rs!=sz){rs=sz;if(cc)cc.dispose();cc=new T.WebGLCubeRenderTarget(sz,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});ca=new T.CubeCamera(.5,2000,cc)}
+   S.environment=null;inCube=1;const a=R.shadowMap.autoUpdate;R.shadowMap.autoUpdate=false;try{ca.position.copy(C.position);ca.update(R,S)}finally{R.shadowMap.autoUpdate=a;inCube=0}S.environment=cc.texture}else if(S.environment)S.environment=null;
+  S.traverse(o=>{if(!o.material)return;[].concat(o.material).forEach(m=>{if(!m.isMeshStandardMaterial)return;m.envMapIntensity=.45;
+   if(FX.px&&!m.bumpMap&&!m.userData.rb){m.bumpMap=bt;m.bumpScale=.9;m.userData.rb=1;m.needsUpdate=true}else if(!FX.px&&m.userData.rb){m.bumpMap=null;m.userData.rb=0;m.needsUpdate=true}
+   if(m.map&&!m.map.userData.an){m.map.userData.an=1;m.map.anisotropy=an;m.map.needsUpdate=true}})})},2500);
+ const g0=gfx;gfx=function(i){g0(i);applyFx(i)};applyFx(gi)});
+/* 3) Pohon di pulau: tebang dengan Kapak */
+tr(()=>{const TRS=[],V=new T.Vector3(),tm=new T.MeshStandardMaterial({color:0x7a5230,roughness:.9}),lm=new T.MeshStandardMaterial({color:0x2f9a4a,roughness:.8,side:T.DoubleSide}),rn=(a,b)=>a+Math.random()*(b-a);
+ IS.forEach((q,k)=>{const n=4+k%3;for(let i=0;i<n;i++){const a=Math.random()*6.283,r=rn(2.5,Math.max(3,q.R*.5-1)),g=new T.Group(),h=rn(3.2,4.6),t=new T.Mesh(new T.CylinderGeometry(.14,.22,h,7),tm);t.position.y=h/2;t.castShadow=true;g.add(t);
+  for(let j=0;j<7;j++){const p=new T.Group();p.position.y=h;p.rotation.y=j*.9;const l=new T.Mesh(new T.PlaneGeometry(.55,2.2),lm);l.rotation.x=1.2;l.position.set(0,.4,1);l.castShadow=true;p.add(l);g.add(p)}
+  g.position.set(Math.cos(a)*r,1.6,Math.sin(a)*r);q.g.add(g);TRS.push({g,hp:5,sh:0})}});
+ let lm0=0;const chop=()=>{if(!started||menu||paused)return;const o=owned(),w=o.length?o[cur%o.length][0]:0,d=C.getWorldDirection(new T.Vector3());let best=null,bd=3.4;
+  for(const t of TRS){if(!t.g.visible)continue;t.g.getWorldPosition(V);const dx=V.x-P.p.x,dz=V.z-P.p.z,dist=Math.hypot(dx,dz);if(dist<bd&&(dx*d.x+dz*d.z)/(dist||1)>.35){bd=dist;best=t}}
+  if(!best)return;if(w!='kapak'){if(Date.now()-lm0>1500){lm0=Date.now();toast('Pakai Kapak untuk menebang pohon.')}return}
+  best.hp--;best.sh=.35;give('kayu',1);if(Math.random()<.4)give('daun',1);if(best.hp<=0){best.g.visible=false;give('kayu',3);if(Math.random()<.5)give('kelapa',1);toast('🌴 Pohon tumbang! Kayu +4')}ui()};
+ const shk=()=>{for(const t of TRS)if(t.sh>0){t.sh-=.016;t.g.rotation.z=t.sh>0?Math.sin(t.sh*60)*.06*(t.sh/.35):0}requestAnimationFrame(shk)};shk();
+ addEventListener('keydown',e=>{if(e.code=='KeyF')chop()});const ma=$e('ma');if(ma)ma.addEventListener('click',chop);R.domElement.addEventListener('mousedown',e=>{if(e.button===0)chop()})});
+/* 4) Peti dibuka dengan ketukan/E + tombol Ambil yang digabung dengan Hook */
+tr(()=>{const hint=document.createElement('div');hint.style.cssText=BX+'bottom:34%;left:50%;transform:translateX(-50%);padding:8px 14px;border-radius:12px';hint.textContent='👆 Ketuk atau tekan E untuk membuka peti';document.body.appendChild(hint);
+ const near=()=>{const n=window.CN;if(!n||n.c.m.userData.got)return false;const g=IS[n.k].g.position;return Math.hypot(P.p.x-g.x-n.c.x,P.p.z-g.z-n.c.z)<3.2};
+ const open=()=>{if(!started||menu||paused||!near())return false;const n=window.CN;n.c.m.userData.got=1;n.c.m.visible=false;loot(n.k);window.CN=null;return true};
+ setInterval(()=>{hint.style.display=started&&!menu&&near()?'block':'none'},200);
+ R.domElement.addEventListener('pointerdown',e=>{if(e.button===0||e.pointerType=='touch')open()});addEventListener('keydown',e=>{if(e.code=='KeyE')open()});});
+/* 5) Ikon cadangan: id tanpa gambar diberi emoji (layar, meja kerja, meja, senjata, dll) */
+tr(()=>{const EM=[[/layar|sail/,'⛵'],[/mejakerja|workbench/,'🛠️'],[/meja|table/,'🪑'],[/peti|chest|storage/,'📦'],[/jangkar|anchor/,'⚓'],[/pagar|fence/,'🚧'],[/tembok|wall/,'🧱'],[/jendela|window/,'🪟'],[/pintu|door/,'🚪'],[/pilar|pillar/,'🏛️'],[/tangga|stair/,'🪜'],[/lantai|floor/,'🟫'],[/pondasi|found/,'🟦'],[/penyaring|sorter/,'🧰'],[/murni|purif/,'🚰'],[/panggang|grill/,'🍖'],[/riset|research/,'🔬'],[/lebur|smelt/,'🔥'],[/jaring|net/,'🕸️'],[/lahan|plot/,'🌱'],[/panci|pot/,'🍲'],[/juicer/,'🧃'],[/rak|dry/,'🪵'],[/belati|dagger/,'🔪'],[/pedangbesi/,'⚔️'],[/pedang|sword/,'🗡️'],[/palu|hammer/,'🔨'],[/kapak|axe/,'🪓'],[/busur|bow/,'🏹']];
+ const i0=ico;ico=function(id){const c=i0(id);try{if(!c.__ok){c.__ok=1;const g=c.getContext('2d'),dt=g.getImageData(0,0,c.width,c.height).data;let blank=true;for(let i=3;i<dt.length;i+=4)if(dt[i]){blank=false;break}
+  if(blank){const e=EM.find(x=>x[0].test(String(id).toLowerCase()));if(e){g.save();g.setTransform(1,0,0,1,0,0);g.font='128px serif';g.textAlign='center';g.textBaseline='middle';g.fillText(e[1],96,104);g.restore()}}}}catch(_){}return c}});
+/* 6) Animasi pemain lain: kaki dan tangan mengayun saat bergerak */
+tr(()=>{const prv=new WeakMap();let tt=0;const lp=()=>{tt+=.016;try{for(const k in RP){const g=RP[k].g;if(!g.userData.an){g.userData.an=1;const L=g.userData.lg=[];g.children.filter(c=>c.geometry&&c.geometry.parameters&&c.geometry.parameters.radiusTop==.1).forEach(c=>{const p=new T.Group();p.position.set(c.position.x,.45,0);c.position.set(0,-.225,0);g.remove(c);p.add(c);g.add(p);L.push(p)});
+ [-1,1].forEach(s=>{const p=new T.Group();p.position.set(s*.37,1.25,0);const m=new T.Mesh(new T.CylinderGeometry(.08,.08,.6,6),new T.MeshStandardMaterial({color:0xf1c9a0}));m.position.y=-.3;p.add(m);g.add(p);L.push(p)})}
+ const q=prv.get(g)||g.position.clone(),sp=Math.hypot(g.position.x-q.x,g.position.z-q.z)/.016;prv.set(g,g.position.clone());g.userData.sw=(g.userData.sw||0)*.85+Math.min(1,sp/3)*.15;const w=Math.sin(tt*9)*.7*g.userData.sw,L=g.userData.lg;if(L&&L.length>=4){L[0].rotation.x=w;L[1].rotation.x=-w;L[2].rotation.x=-w;L[3].rotation.x=w}}}catch(_){}requestAnimationFrame(lp)};lp()});
+/* 7) Logika: simpan otomatis tiap 90 detik dan saat tab disembunyikan */
+tr(()=>{setInterval(()=>{if(started&&!paused&&!menu)try{saveGame()}catch(_){}},90000);document.addEventListener('visibilitychange',()=>{if(document.hidden&&started)try{saveGame()}catch(_){}})});
+drw();
+})();
+</script>
 </body></html>

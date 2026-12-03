@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Catur</title>
+
+<link rel="stylesheet" href="/assets/css/wave-bg.css">
+<link rel="stylesheet" href="./catur.css">
+
+
+</head>
+
+<body>
+<div id="app">
+    <div class="turn-label" id="turnLabel">GILIRAN: PUTIH</div>
+
+    <a class="icon-btn icon-back" href="/games.html"
+       aria-label="Kembali ke daftar game" title="Kembali ke daftar game">&larr;</a>
+    <button type="button" class="icon-btn icon-left" id="btnRules"
+            aria-label="Aturan permainan" title="Aturan permainan">?</button>
+    <button type="button" class="icon-btn icon-right" id="btnNew"
+            aria-label="Game baru" title="Game baru">&#8635;</button>
+
+    <main class="game-area">
+        <div class="board-wrap">
+            <div id="board" class="board"></div>
+
+            <!-- Promosi pion -->
+            <div class="promo-overlay" id="promoOverlay" hidden>
+                <div class="promo-dialog" id="promoDialog">
+                    <div class="promo-title">PROMOSI PION &mdash; PILIH BIDAK</div>
+                    <div class="promo-options" id="promoOptions"></div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Hasil akhir permainan -->
+    <div class="overlay" id="gameOverOverlay" hidden>
+        <div class="card go-card" role="dialog" aria-live="polite">
+            <!-- Salinan terbalik untuk pemain di sisi seberang -->
+            <div class="go-result flip">
+                <h2 class="go-title"></h2>
+                <p class="go-text"></p>
+            </div>
+            <div class="go-result">
+                <h2 class="go-title"></h2>
+                <p class="go-text"></p>
+            </div>
+            <div class="card-actions">
+                <button type="button" class="card-btn primary" id="btnPlayAgain">Main Lagi</button>
+                <button type="button" class="card-btn" id="btnViewBoard">Lihat Papan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Aturan permainan -->
+    <div class="overlay" id="rulesOverlay" hidden>
+        <div class="card rules-card" role="dialog" aria-label="Aturan permainan">
+            <div class="rules-head">
+                <h2>ATURAN PERMAINAN</h2>
+                <button type="button" class="card-btn" id="btnRulesClose">Tutup</button>
+            </div>
+
+            <div class="rules-body">
+                <h3>Tujuan</h3>
+                <p>Makan raja lawan. Putih jalan lebih dulu, lalu bergantian.</p>
+
+                <h3>Cara bermain di sini</h3>
+                <ul>
+                    <li>Putih di bawah, hitam di atas. Bidak berputar 180° tiap giliran supaya menghadap pemain yang jalan.</li>
+                    <li>Ketuk bidak untuk memilih (kotaknya diberi bingkai kuning), lalu ketuk kotak tujuan.</li>
+                    <li>Ketuk bidak sendiri lain untuk ganti pilihan, atau ketuk kotak lain untuk membatalkan.</li>
+                    <li>Kotak kuning samar = langkah terakhir.</li>
+                </ul>
+
+                <h3>Gerakan bidak</h3>
+                <ul>
+                    <li><b>Raja</b>: 1 kotak ke segala arah.</li>
+                    <li><b>Ratu</b>: sejauh apa pun lurus atau diagonal.</li>
+                    <li><b>Benteng</b>: sejauh apa pun lurus (horizontal/vertikal).</li>
+                    <li><b>Gajah</b>: sejauh apa pun diagonal.</li>
+                    <li><b>Kuda</b>: bentuk huruf L (2+1 kotak) dan boleh melompati bidak lain.</li>
+                    <li><b>Pion</b>: maju 1 kotak (2 kotak dari posisi awal), makan secara diagonal 1 kotak ke depan. Tidak bisa mundur.</li>
+                </ul>
+                <p>Semua bidak kecuali kuda tidak boleh melompati bidak lain. Bidak lawan di kotak tujuan dimakan; bidak sendiri tidak boleh dimakan.</p>
+
+                <h3>Raja tidak dipaksa aman</h3>
+                <p>Tidak ada aturan skak paksa. Semua bidak (termasuk raja) bebas bergerak, walau rajamu sedang terancam. Kalau kamu blunder, lawan boleh langsung memakan rajamu, dan permainan selesai saat itu juga.</p>
+
+                <h3>Rokade</h3>
+                <p>Raja pindah 2 kotak ke arah benteng, lalu benteng melompat ke sisi seberang raja. Syaratnya:</p>
+                <ul>
+                    <li>Raja dan benteng tersebut belum pernah bergerak.</li>
+                    <li>Tidak ada bidak di antara raja dan benteng.</li>
+                </ul>
+                <p>Caranya: ketuk raja, lalu ketuk kotak 2 langkah di sampingnya.</p>
+
+                <h3>En passant</h3>
+                <p>Jika pion lawan maju 2 kotak dan berhenti tepat di samping pionmu, kamu boleh memakannya seolah-olah ia hanya maju 1 kotak. Kesempatan ini hanya berlaku di giliran berikutnya.</p>
+
+                <h3>Promosi pion</h3>
+                <p>Pion yang mencapai baris terakhir wajib berubah menjadi ratu, benteng, gajah, atau kuda (pilihan pemain). Boleh punya lebih dari satu ratu.</p>
+
+                <h3>Remis (seri)</h3>
+                <ul>
+                    <li><b>Pat</b>: pemain yang jalan tidak punya langkah sama sekali.</li>
+                    <li><b>Bahan tidak cukup</b>: tidak ada yang bisa lagi memakan raja lawan (raja lawan raja; raja + gajah atau kuda lawan raja; hanya gajah di warna kotak yang sama).</li>
+                    <li><b>Posisi berulang</b>: posisi yang sama (termasuk giliran, hak rokade, dan en passant) muncul 3 kali.</li>
+                    <li><b>Aturan 50 langkah</b>: 50 langkah masing-masing pemain tanpa pion bergerak dan tanpa bidak termakan.</li>
+                </ul>
+                <p class="rules-note">Tombol ↻ di pojok kanan atas memulai game baru.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<script src="./catur.js"></script>
+</body>
+</html>
