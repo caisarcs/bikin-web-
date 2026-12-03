@@ -1,9 +1,0 @@
-{
-  "name": "kiospanel",
-  "version": "1.0.0",
-  "private": true,
-  "description": "KiosPanel portfolio website on Node.js",
-  "main": "index.js",
-  "scripts": { "start": "node index.js" },
-  "dependencies": { "express": "^5.1.0" }
-}
