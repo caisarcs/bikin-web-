@@ -6,7 +6,7 @@ STRUKTUR UTAMA
 - public/: halaman website utama, dokumentasi, File & Tugas, dan menu mini-game
 - public/assets/: CSS, JavaScript bersama, dan gambar website
 - game/: seluruh mini-game, berada di luar public/
-  - game/raft/: raft.html, raft.css, js/, dan assets/
+  - game/raft/: index.html, css/, js/, assets/, dan shaders/
   - game/catur/: catur.html, catur.css, dan catur.js
 - data/: data pemain dan dunia Raft
 
@@ -18,9 +18,9 @@ CARA MENJALANKAN
 
 URL GAME
 - Menu mini-game: /games.html
-- Raft: /game/raft/raft.html (multiplayer aktif melalui server Node.js)
+- Raft: /game/raft/ (multiplayer aktif melalui server Node.js)
 - Catur: /game/catur/catur.html
-- URL lama /raft.html dan /catur.html tetap diarahkan ke lokasi baru.
+- URL lama /raft.html, /game/raft/raft.html, dan /catur.html tetap diarahkan ke lokasi baru.
 
 CATATAN
 Data File & Tugas masih memakai penyimpanan browser (IndexedDB). Hosting statis tidak menjalankan server multiplayer Raft. Jika memakai reverse proxy, aktifkan dukungan WebSocket.

@@ -34,12 +34,18 @@ app.use((req, res, next) => {
 });
 // Mini-game dipisah dari public/ agar tiap game punya folder dan aset sendiri.
 // URL lama tetap didukung sebagai alias untuk tautan/bookmark yang sudah ada.
-const sendRaft = (_req, res) => fs.readFile(path.join(GAME, 'raft', 'raft.html'), 'utf8', (e, h) => {
+// Raft: halaman utama = game/raft/index.html (URL: /game/raft/). Server menyuntikkan window.MP=1
+// agar multiplayer aktif; tanpa server (hosting statis) game berjalan dalam mode lokal.
+const sendRaft = (_req, res) => fs.readFile(path.join(GAME, 'raft', 'index.html'), 'utf8', (e, h) => {
   if (e) return res.sendStatus(500);
-  res.set('Cache-Control', 'no-cache').type('html').send(h.replace('<head>', '<head><script>window.MP=1</script>'));
+  res.set('Cache-Control', 'no-cache').type('html').send(h.replace(/<head[^>]*>/i, m => m + '<script>window.MP=1</script>'));
 });
-app.get('/raft.html', (_req, res) => res.redirect(302, '/game/raft/raft.html'));
-app.get('/game/raft/raft.html', sendRaft);
+// Alias lama -> halaman baru. Query string (mis. ?mp=wss://...) ikut dibawa.
+const toRaft = (req, res) => { const i = req.originalUrl.indexOf('?'); res.redirect(302, '/game/raft/' + (i >= 0 ? req.originalUrl.slice(i) : '')); };
+app.get('/raft.html', toRaft);
+app.get('/game/raft/raft.html', toRaft);
+app.get('/game/raft', (req, res) => req.path.endsWith('/') ? sendRaft(req, res) : toRaft(req, res));
+app.get('/game/raft/index.html', sendRaft);
 app.get('/catur.html', (_req, res) => res.redirect(302, '/game/catur/catur.html'));
 app.use('/game', express.static(GAME));
 app.use('/assets', express.static(path.join(PUB, 'assets')));
@@ -56,7 +62,7 @@ const MT = {
   bear:  { n: 'Beruang',         e: '🐻', hp: 260, d: 24, sp: 3.8, c: 0x4b3a2e, sc: 1.6, dr: { daging: [4, 6], kulit: [2, 3] } }
 };
 const MTC = Object.fromEntries(Object.entries(MT).map(([k, v]) => [k, { n: v.n, e: v.e, hp: v.hp, c: v.c, sc: v.sc }]));
-const ISR = [30, 32, 34, 34, 36, 34, 36, 34];   // radius tiap pulau (sama dengan di raft.html)
+const ISR = [30, 32, 34, 34, 36, 34, 36, 34];   // radius tiap pulau (sama dengan di game/raft/js/raft.js)
 const SP = [['crab', 'crab'], ['crab', 'crab', 'boar'], ['boar', 'boar', 'crab'], ['boar', 'boar', 'scorp'],
   ['scorp', 'scorp', 'boar', 'bear'], ['scorp', 'scorp', 'bear'], ['bear', 'bear', 'scorp', 'scorp'], []];
 let mid = 1;
