@@ -1,108 +1,80 @@
 # PROGRESS — Raft Survival Graphics Overhaul
 
-Diperbarui: 2026-12-05 · Sumber: `proyek.zip` (unggahan pengguna) · Salinan kerja: `/home/claude/proyek` (sandbox; bisa hilang bila di-reset, karena itu hasil dikemas sebagai ZIP).
+Diperbarui: 2026-12-06 · Sumber: `proyek.zip` (unggahan pengguna) · Salinan kerja: `/home/claude/proyek` (sandbox; bisa hilang bila di-reset, karena itu hasil dikemas sebagai ZIP).
 
 ## 1. Status ringkas
 
 | Tahap | Status |
 |---|---|
 | Audit + laporan | SELESAI, disetujui |
-| Pemetaan dependensi/routing | SELESAI |
-| **F0 — struktur `game/raft`** | **SELESAI dan TERUJI** (bukti di bagian 2) |
-| F1 — fondasi grafis | BELUM DIMULAI (menunggu keputusan bagian 3) |
-| F2–F7 | DITAHAN sesuai instruksi |
+| **F0 — struktur `game/raft`** | **SELESAI dan TERUJI** (`proyek-F0.zip`) |
+| **F1 — fondasi grafis** | **SELESAI dan TERUJI di sandbox** (`proyek-F1.zip`); uji perangkat/GPU nyata = NOT TESTED (bagian 3) |
+| F2–F7 | BELUM DIMULAI (ditahan sesuai instruksi) |
 
-Titik lanjut: F1 langkah 1 = checkpoint `backup/f1-<timestamp>/`, setelah keputusan bagian 3.
-Paket terakhir: `proyek-F0.zip` (tanpa `data/`).
+Titik lanjut: menunggu persetujuan laporan akhir F1. Jangan mulai F2 sebelum itu.
 
-## 2. Hasil F0 (dengan bukti)
+## 2. Perubahan F1
 
-Selisih vs `proyek.zip` asli (`diff -rq`):
-- BARU: `game/raft/index.html` (hanya `href` CSS → `./css/raft.css`), `game/raft/css/raft.css` (dipindah, isi sama), `game/raft/README.md`, `game/raft/shaders/README.md`, `backup/f0-20261205-011212/`, `PROGRESS.md`.
-- DIUBAH: `index.js` (rute Raft), `game/raft/raft.html` (kini pengalih kecil untuk hosting statis), `README.txt`, `game/README.md`.
-- DIPINDAH: `game/raft/raft.css` → `game/raft/css/raft.css`.
-- TIDAK diubah: `game/raft/js/*`, `assets/`, `game/catur/`, `public/*`, `data/`, `package*.json`, `node_modules/`.
+Hash (12 char) artefak final: `raft.js` efb2c46e719c · `graphics.js` d1c119f22b16 · `graphics-core.js` 0a119588ebd6 · `index.html` bdf84be000d1 · `tests/graphics-core.test.js` f6e91ffb6fd6.
 
-Routing baru (`index.js`):
-- `/game/raft/` dan `/game/raft/index.html` → 200, `window.MP=1` disuntik (regex `<head[^>]*>`, tidak lagi bergantung string persis).
-- `/game/raft/raft.html`, `/game/raft`, `/raft.html` → 302 ke `/game/raft/`, **query string ikut** (dulu dibuang; penting untuk `?mp=`).
-- `/catur.html` → 302 `/game/catur/catur.html` (tidak berubah).
+- BARU: `game/raft/js/graphics-core.js` (logika murni), `game/raft/js/graphics.js` (penghubung renderer, efek, panel), `tests/graphics-core.test.js`, `tests/README.md`, `tests/browser/*` (skrip uji), `backup/f1-20261205-162030/`.
+- DIUBAH: `game/raft/js/raft.js` (blok grafis lama dan "patch 2" yang mati dihapus; loop memakai `gate/frame/idle`; `shadowsOn()` menggantikan `castShadow` paksa; `STN` Set menggantikan array literal per frame; `disposeTree` saat pemain keluar; posisi tombol ⚙/🎙), `game/raft/index.html` (dua tag script), `game/raft/README.md`.
+- TIDAK diubah: `game/raft/js/*` lain, `catur/`, `public/*`, `data/`, `package*.json`, versi Three.js (r128).
 
-Pengujian:
-- **HTTP + multiplayer: 58 pemeriksaan LULUS, 0 gagal.** Rute lama/baru (status, Location, query); 13 aset halaman Raft = 200; aset catur = 200; `/data/*`, `/index.js`, `/package.json`, `/game/raft/raft.css` (lama) = 404; injeksi MP di kedua URL; 2 klien WebSocket (Node `ws`, server di salinan /tmp): nama pemain baru, join, daftar pemain, notifikasi bergabung, posisi, chat, state pelayaran (host), paket monster, `q` saat keluar, sambung ulang memulihkan data pribadi.
-- **Browser (Chromium headless, WebGL2 SwiftShader), 5 skenario, dibanding server dari ZIP asli sebagai baseline:** halaman baru memuat CSS (218 aturan, sama dengan baseline), Three r128, renderer; klien game membuka WebSocket dan menerima `w`; `/raft.html?q=1` berakhir di `/game/raft/?q=1`; stub statis `/game/raft/raft.html?x=1#h` berakhir di `/game/raft/?x=1#h` (mode lokal, tanpa WS) dan `startGame()` → `started=true`. Himpunan error/warn **sama dengan baseline** (beda hanya nomor port pada teks).
-- **Rollback:** `--check` mendeteksi 5 perubahan F0; rollback pada salinan memulihkan semuanya dan hasilnya **identik dengan ZIP asli**.
-- **ZIP `proyek-F0.zip`:** tidak ada entri `data/` di tingkat atas; dijalankan di folder bersih: rute 200/302 dan WebSocket join OK; server membuat `data/` sendiri (`mkdirSync` di `index.js`).
+Perilaku:
+- Pengaturan aktif: resolusi (batas pixel ratio 0,5–2,5), resolusi adaptif (kini untuk semua preset), shadow 0–4 (mati, 512, 1024, 2048 lembut, 4096 lembut), eksposur, warna sinematik 0–2, refleksi 0–2, bloom 0–2, motion blur, lens flare, relief permukaan. Global terpisah: batas FPS (bebas/30/45/60/90/120). Preset: Very Low, Low, Medium, High, Extreme, Kustom.
+- Opsi A (keputusan pengguna): efek lama diaktifkan sesuai tabel preset (High/Extreme) untuk pertama kalinya; implementasinya masih sederhana dan diganti di F4.
+- Migrasi: `rakit_gfx` (indeks 0–5) dan `rakit_k2` → `rakit_gfx2` `{v:2,...}`; kunci lama tidak dihapus.
+- Perbaikan nyata: (1) `castShadow` di `step()` selalu menimpa preset sehingga Very Low/Low tetap bershadow di siang hari; kini mengikuti `shadowsOn()`. (2) ⚙ menimpa tombol Jeda dan 🎙 menimpa tombol `tpT`; kini ⚙/🎙 di baris 2 HUD. (3) Avatar pemain keluar kini di-dispose. (4) Pageerror `drw is not defined` hilang.
+- Tidak ada VSync di mana pun. Shader dalam `.js` (belum ada shader baru; `shaders/README.md` menjelaskan konvensi).
 
-Keterbatasan (jujur):
-- SwiftShader = renderer software: tidak ada angka FPS/draw call nyata dan tidak ada perbandingan visual (screenshot).
-- Uji multiplayer = tingkat protokol dengan klien Node, plus satu klien game nyata yang berhasil tersambung. Belum ada sesi dua browser bermain bersama.
-- Belum diuji di Android/layar sentuh nyata.
-- `public/dokumentasi.html` tidak diubah dan kini menyebut path lama (`raft.html`, `raft.css`).
+## 3. Hasil pengujian (PASS = ada output verifikasi)
 
-## 3. Temuan baru dan koreksi audit (PENTING untuk F1)
+**A. Unit testing (Node, tanpa dependensi)**
+- PASS `node tests/graphics-core.test.js`: 103 lulus, 0 gagal (preset, clamp, normalisasi, migrasi 20+ kasus, piksel rasio, pembatas, adaptif).
 
-Ditemukan lewat uji browser, dan **sama di baseline ZIP asli** (bukan regresi F0):
-- `raft.js` baris ±1128–1156 ("patch 2": efek grafis + kontrol Kustom) memakai `drw`, `gfx`, `GP`, `gi`, `pn` yang hanya ada di IIFE pertama (baris 1018–1116), padahal patch berada di IIFE kedua (1121–1185). Hasilnya `ReferenceError: drw is not defined` di baris 1130, ditangkap `tr()` sebagai `console.warn('patch raft:')`; baris 1184 `drw();` lalu melempar error yang sama (pageerror) saat load.
-- Bukti runtime: `R.render` tidak terbungkus, `S.environment` kosong, kunci `rakit_k2` tidak pernah ditulis (null).
-- Akibat di game asli: **refleksi, bloom, motion blur, lens flare, relief (bump), dan kontrol Kustom tidak pernah aktif.** Preset Kustom bisa dipilih tetapi tanpa slider/checkbox.
-- **Koreksi atas laporan audit:** empat efek yang saya tulis "semu/terbatas" (Reflection, Bloom, Motion Blur, Lens Flare) sebenarnya **tidak aktif sama sekali**. Masalah audit yang hanya ada di kode mati (tidak terjadi di game asli): #1 (refleksi cube tiap 2,5 dtk), #3 bagian readback bloom/motion blur, #6 bagian traversal 2,5 dtk. Masalah yang **berlaku di runtime asli**: #2 air di CPU, #4 shadow tiap 3 frame + frustum tetap, #5 Low belum ringan + tanpa FPS cap, #6 array literal per frame, #7 dispose pemain keluar, #3 Extreme tanpa peringatan di HP, #8 tumpang tindih ⚙/🎙 (CSS, belum diverifikasi visual).
-- Yang benar-benar berfungsi: pixel ratio, resolusi adaptif (preset di bawah High), shadow (ukuran + tipe), exposure, color grading CSS + vignette, panel preset, layar penuh, voice chat. Patch 1 (jam), 3 (pohon), 4 (peti), 5 (ikon), 6 (animasi pemain lain), 7 (autosave) berjalan normal.
-- F0 sengaja tidak memperbaikinya: bukan regresi dan mengubah perilaku di luar lingkup struktur. Ditangani di F1 karena blok ini diganti.
+**B. Simulasi (waktu sintetis atau rAF palsu; BUKAN FPS GPU)**
+- PASS pembatas FPS: 12 konfigurasi × 2 (dengan jitter) di tes unit.
+- PASS resolusi adaptif terhubung ke renderer (B5, 6/6): 1→.85→.7→.6, pulih ke batas, batas FPS 30 tidak menurunkan, Very Low dan adaptif-mati tidak berubah.
+- PASS FPS limit di halaman dengan rAF 250 Hz palsu (B1, 7/7): 30/45/60 dan frame berlebih dilewati.
 
-**Keputusan untuk F1 (usulan = C, dipakai bila tidak ada keberatan):**
-- A. Porting efek lama sesuai tabel preset → efek aktif untuk pertama kalinya di High/Extreme tanpa pernah diuji di perangkat nyata.
-- B. Porting, tetapi default mati di semua preset sampai F4.
-- **C.** Tidak mem-porting efek lama (tidak pernah aktif, rancangannya sudah dikritik di audit, dan diganti di F4). F1 hanya mengekspos pengaturan yang benar-benar bekerja: resolusi, resolusi adaptif, shadow, eksposur, color grade, plus FPS limit. Kunci efek disimpan "reserved" di skema, tidak tampil di UI.
+**C. Browser testing (Chromium headless + SwiftShader, 1 core CPU; server Node asli `index.js`)**
+- PASS rute lama/baru, 15 aset, injeksi `window.MP=1`, protokol WebSocket 2 klien Node (join, posisi, chat, state pelayaran, monster, keluar, sambung ulang): 60/0, dijalankan dua kali (sebelum dan sesudah perubahan posisi tombol).
+- PASS grup A, 99/0: error vs baseline ZIP asli (baseline: `GP`, `drw`, `IS`; baru hanya `IS`), setiap preset (pixel ratio, shadow, tipe shadow, exposure, filter, vignette, overlay, environment, bump, `castShadow` siang), panel Kustom (10 kontrol), penyimpanan, reload, Reset, 6 kasus migrasi.
+- PASS grup B, 23/0: FPS limit, `disposeTree` (2 geometri, 3 material, 1 tekstur label; tekstur bersama dan geometri sprite tidak disentuh), multiplayer dengan klien game nyata + klien Node (avatar muncul +1 lalu hilang dan di-dispose), default Medium di layar sentuh, adaptif, 60× ganti pengaturan tanpa penumpukan canvas/anak scene/vignette dan cube hidup ≤ 1.
+- PASS HUD dan panel, 10/0: 5 skenario layar (sentuh 740×360 dan 640×320, desktop 1280×720; lokal dan multiplayer): tidak ada overlap dengan ⚙/🎙, tidak terpotong, panel Kustom di dalam layar tanpa scroll horizontal. Tangkapan layar dilihat langsung. Keadaan sebelum perbaikan (bukti overlap): ⚙ [690,10,730,50] vs Jeda [684,10,730,56].
+- PASS scene mini r128 nyata, 3/3: pantulan cube membuat bola logam dominan merah (3,3,3 → 186,59,13); kompilasi bump+env+soft shadow+fog dan ganti tipe shadow tanpa error; dispose di resource GPU (geometri 3→2, tekstur 4→3).
+- PASS rollback F1 dieksekusi pada salinan: hasil identik dengan keadaan F0 (`SELESAI`).
 
-## 4. Keputusan yang mengikat (dari pengguna)
+Bukti bahwa grup A/B (dijalankan pada `raft.js` 4a55956082e9) masih valid: `raft.js` final berbeda hanya dua string posisi tombol (sha setelah dikembalikan = 4a55956082e9).
 
-1. VSync dihapus sepenuhnya (tidak ada di Custom, preset, atau pengaturan lain).
-2. FPS Limit tetap, fitur terpisah (pengaturan global, tidak berubah saat ganti preset).
-3. Shader = file `.js` berisi GLSL string, mudah dipisah jadi `.glsl` (lihat `game/raft/shaders/README.md`).
-4. Kompatibilitas URL lama dan multiplayer dipertahankan.
-5. Checkpoint/backup sebelum tiap tahap; pemetaan dependensi sebelum memindah file.
-6. Hanya F0–F1 sekarang; F2–F7 ditahan.
-7. Setelah F1: periksa seluruh pengaturan dan migrasi konfigurasi lama. Laporan progres tiap tahap, simpan ke `PROGRESS.md`.
-8. Jangan klaim pengujian berhasil tanpa bukti; jelaskan keterbatasan bila tidak bisa diuji.
-9. Aturan master: jangan hapus fitur yang berfungsi, jangan buat ulang dari nol, jangan rusak halaman selain Raft, semua pengaturan harus terhubung ke renderer.
+**D. Hardware testing — NOT TESTED**
+- FPS, frame time, draw call, dan beban GPU nyata: tidak ada GPU. Jangan menyimpulkan performa dari sandbox atau rAF palsu.
+- Android, iOS, gestur sentuh nyata: tidak ada perangkat.
+- Render penuh game dengan efek (refleksi cube pada scene game, bump pada ±450 material, bloom/flare dengan frame nyata): SwiftShader 1 core hanya ±1 frame per 5 detik setelah `startGame()` (baseline ZIP asli identik). Teknik sudah dibuktikan di scene mini, bukan di scene game penuh.
 
-## 5. Peta kode untuk F1 (`game/raft/js/raft.js`, 1.185 baris, nomor ZIP asli ±)
+**E. Tool tambahan**
+- BrowserStack: NOT TESTED. Toolnya hanya membuka sesi manual dan butuh URL publik; server ada di sandbox tanpa tunnel.
+- Context7: dokumentasi 0.128.0 tidak terindeks (yang dikembalikan dokumen terbaru); pola `WebGLCubeRenderTarget`/`CubeCamera` cocok. Kecocokan r128 dibuktikan lewat scene mini pada Three r128 nyata.
+- Graphify: terindeks pada commit F0, jadi file F1 tidak ada di grafnya. Dipakai untuk memeriksa pemanggil `gfx()` lama: hanya `drw()` dan inisialisasi (keduanya sudah diganti).
+- Firecrawl, Three.js 3D Viewer, Supabase, Webflow: tidak dipakai (tidak ada kebutuhan).
 
-- IIFE tingkat atas: 806–866, 870–933, 938–1013, **1018–1116 (grafis lama + voice chat + start)**, **1121–1185 (patch 1–7; patch 2 = efek/Kustom, mati)**.
-- Renderer: awal file. Sun/shadow ±43–44. Air ±47, update ±612–624 (`wf`, shadow `wf%3`). `bake()` ±58–64. Loop + resolusi adaptif (`PM`/`PR`, `window.GL`) ±709–710. Array literal `[1,9,10,...].includes` ±703. Pemain keluar (`t=='q'`) ±905–907. Query `?mp=` ±908.
-- Kunci localStorage: `rakit_gfx` (indeks preset 0–5), `rakit_k2` (Kustom; di build ini tidak pernah ditulis), `rakit_pro`, `rakit_survival_save_v1`.
-- Belum diverifikasi: apakah `raft.js` memanggil `RAFT.init(api)` (`core.js` menyebutnya). Cek sebelum merancang integrasi modul.
+## 4. Temuan
 
-## 6. Rencana F1 (revisi, opsi C)
+- Dari F0: efek grafis lama dan kontrol Kustom tidak pernah aktif (`GP`/`drw` di luar scope).
+- BELUM diperbaiki (di luar grafis, bug lama): "patch 3" (tebang pohon dengan Kapak) mati karena `IS is not defined` di IIFE kedua. Perbaikannya mengubah gameplay, butuh keputusan pengguna.
+- Risiko opsi A: efek High/Extreme belum pernah diuji di perangkat nyata. Tick refleksi tiap 2,5 detik bisa menimbulkan lonjakan frame pada GPU lemah; pengguna dapat memilih Medium atau Kustom.
+- Lain: `public/dokumentasi.html` masih menyebut path lama (tidak diubah).
 
-Checkpoint `backup/f1-<timestamp>/` dulu. Lalu:
-- `js/graphics-core.js`: logika murni (bisa diuji di Node): skema, preset sebagai data, validasi/clamp, migrasi, pembatas FPS, keputusan resolusi adaptif.
-- `js/graphics.js`: penghubung renderer: `apply()` tunggal; panel preset/Kustom/FPS/Reset (mempertahankan ⚙, layar penuh, voice chat).
-- `raft.js`: hapus blok grafis lama dan patch 2; `loop()` dengan pembatas FPS + adaptif untuk semua preset (hapus `window.GL`); hoist array literal; `dispose` saat pemain keluar. Perbaiki `drw()` di baris 1184 (hilang bersama patch 2).
-- `shaders/sky.js`: hanya bila verifikasi identik lolos.
+## 5. Keputusan yang mengikat (dari pengguna)
 
-Pengaturan aktif: `resolution` (batas pixel ratio 0,5–2,5), `adaptiveResolution`, `shadowQuality` (0 mati; 1 = 1024 PCF; 2 = 2048 PCFSoft; 3 = 4096 PCFSoft), `exposure`, `colorGrade` 0–2, global `fpsLimit` (tak terbatas/30/45/60/90/120). Reserved (tidak di UI): reflection, bloom, motionBlur, lensFlare, surfaceRelief. Belum ada: render distance, shadow distance, water, texture, AA, AO, volumetric, particle, foliage, post processing.
+VSync dihapus sepenuhnya; FPS limit terpisah; shader `.js` berisi GLSL string; URL lama dan multiplayer tetap; checkpoint sebelum tiap tahap; opsi A untuk efek lama; jangan klaim pengujian tanpa bukti; jangan mulai F2 sebelum laporan akhir F1.
 
-Preset (nilai sama dengan tabel lama): Very Low .5/shadow 0; Low .75/0; Medium 1/1 (exp 1); High 1,5/2 (exp 1,04, grade 1); Extreme 2,25/3 (exp 1,1, grade 2, boleh supersample 1,25× DPR); Kustom awal = High. Default tanpa data: layar sentuh → Medium, lainnya → High.
+## 6. Rollback
 
-Migrasi: `rakit_gfx` 0–5 → very low/low/medium/high/extreme/custom; `rakit_k2` bila ada: `pr`→`resolution`, `sh`→`shadowQuality` (≤0→0; ≤1536→1; ≤3072→2; lainnya 3), `ex`→`exposure`, grade = `pr>=1.5 ? 1 : 0`. Kunci lama tidak dihapus; kunci baru `rakit_gfx2` `{v:2,...}`. Data rusak → default.
+`bash backup/f1-20261205-162030/rollback-f1.sh` lalu `bash backup/f0-20261205-011212/rollback-f0.sh` (tambahkan `--check` untuk cek saja). `data/` tidak ikut ZIP agar tidak menimpa progres server.
 
-Pembatas FPS: accumulator, `dt` dari frame yang benar-benar dijalankan. Resolusi adaptif: jendela 1,5 dtk; target = min(fpsLimit atau 60, 60); turun < 80% (langkah 0,15, lantai min(batas, 0,6)); naik > 95% (langkah 0,1); jeda ≥ 3 dtk antar perubahan; abaikan 4 dtk setelah apply/start; hanya frame yang dirender.
+## 7. Cara melanjutkan
 
-Uji F1: unit test Node (migrasi semua kasus, preset, clamp, pembatas, adaptif); Chromium (tiap preset → state renderer, reload mempertahankan pengaturan, migrasi dari kunci lama, kombinasi tanpa error, FPS limit) dibanding baseline; `node --check`; regresi multiplayer; uji rollback F1.
-
-## 7. Risiko dan catatan
-
-- `data/` tidak ikut ZIP hasil agar tidak menimpa progres server; `data/` tidak diubah.
-- Tombol ⚙/🎙 dari CSS tampak menimpa tombol Jeda (belum diverifikasi visual) → F6.
-- Tidak ada GPU nyata di sandbox; FPS/draw call nyata harus dari perangkat pengguna (overlay FPS di F7).
-- `dokumentasi.html` menyebut path lama (tidak diubah).
-- Urutan rollback: F1 dulu, baru F0 (`bash backup/f0-*/rollback-f0.sh`, tambahkan `--check` untuk cek saja).
-- Alat uji di `/tmp/browser` (puppeteer-core, @sparticuz/chromium, ws; skrip `f0-test.js`); bila sandbox di-reset: `npm i puppeteer-core@23 @sparticuz/chromium@131 ws@8`.
-
-## 8. Cara melanjutkan di percakapan berikutnya
-
-1. Unggah `proyek-F0.zip` (atau ZIP terbaru) dan file ini.
-2. Cocokkan kondisi dengan bagian 2 (`diff`, rollback `--check`), lalu lanjut dari "Titik lanjut" di bagian 1.
-3. Perbarui file ini setelah tiap tahap.
+1. Unggah `proyek-F1.zip` dan file ini; cocokkan hash bagian 2.
+2. Setelah laporan akhir F1 disetujui, F2 (deteksi perangkat: Auto/Manual/Performance/Quality) dimulai dengan checkpoint `backup/f2-*`.
