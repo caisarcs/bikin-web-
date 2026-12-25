@@ -1,0 +1,33 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const root = path.join(__dirname, '..');
+const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+const html = read('game/raft/index.html');
+const css = read('game/raft/css/raft.css');
+const game = read('game/raft/js/raft.js');
+const survival = read('game/raft/js/survival.js');
+const validation = read('game/raft/js/server-validation-core.js');
+
+assert.ok(html.indexOf('survival-core.js') < html.indexOf('survival.js'), 'core survival dimuat sebelum registrasi modul');
+assert.ok(html.indexOf('survival.js') < html.indexOf('raft.js'), 'integrasi survival dimuat sebelum game utama');
+assert.match(html, /id="bs"/);
+assert.match(html, /id="bSprint"/);
+assert.match(css, /#bSprint\{/);
+assert.match(css, /\.fs\{/);
+assert.match(game, /SURVIVAL\.advance\(st,dt/);
+assert.match(game, /SURVIVAL\.applyFood\(st,F\)/);
+assert.match(game, /SURVIVAL\.canSprint\(st\)/);
+assert.match(game, /SURVIVAL\.normalizeStatus\(d\.status\|\|\{\}\)/, 'load game menormalisasi save versi lama');
+assert.doesNotMatch(game, /if\(!id\|\|!FOOD\[id\]\|\|!\(inv\[id\]>0\)\)id=/, 'item salah tidak boleh dikonsumsi sebagai fallback');
+assert.match(game, /dagingpanggang/);
+assert.match(game, /i:'daging',o:'dagingpanggang',n:'Panggang Daging'/);
+assert.match(game, /dagingpanggang:45/);
+assert.match(game, /FOOD\.daging=\[22,0,'Daging mentah, lumayan mengenyangkan!',2,4\]/, 'patch multiplayer tidak menghapus pemulihan stamina daging');
+assert.match(game, /setPointerCapture\(e\.pointerId\)/);
+assert.match(game, /ShiftRight\|\|sprintHeld/);
+assert.match(survival, /status: core \? "active" : "planned"/);
+assert.match(validation, /'s' in value\.status && !finite\(value\.status\.s, 0, 100\)/);
+
+console.log('raft-survival-integration: 19 pemeriksaan lulus');

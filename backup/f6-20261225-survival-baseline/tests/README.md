@@ -1,0 +1,28 @@
+# tests
+
+- `graphics-core.test.js` — tes unit F1 untuk preset, validasi, migrasi, pembatas FPS, dan resolusi adaptif: `node tests/graphics-core.test.js` (103 pemeriksaan).
+- `device-profiles.test.js` — tes unit F2 untuk skor kemampuan perangkat, fallback, empat profil, dan migrasi v2→v3: `node tests/device-profiles.test.js`.
+- `browser/` — skrip integrasi. Dependensi **tidak** dipasang di proyek; pasang di folder sementara:
+  `mkdir /tmp/browser && cd /tmp/browser && npm init -y && npm i puppeteer-core@23 @sparticuz/chromium@131 ws@8`,
+  lalu jalankan dengan `NODE_PATH=/tmp/browser/node_modules node tests/browser/<skrip>` (butuh `mkdir -p /tmp/shots`).
+  - `f0-test.js` — rute lama/baru, aset, protokol WebSocket multiplayer (2 klien). `HTTP_ONLY=1` = hanya bagian ini. Server Node proyek di `127.0.0.1:3998`.
+  - `f1-test.js A|B` — integrasi grafis di browser: A = error vs baseline, semua preset, panel Kustom, penyimpanan, migrasi; B = FPS limit, dispose, multiplayer klien game nyata, adaptif, kebocoran, layar sentuh. Env: `RAFT_URL`, `RAFT_WS`, `SMOKE=1`.
+  - `f1-hud.js` — HUD dan panel: overlap dan terpotong pada 5 skenario layar. `f1-test.js` juga memeriksa profil F2 dan migrasi v3.
+  - `f1-mini.js` — scene mini r128: pantulan cube, kompilasi shader bump+env+soft shadow, dispose di resource GPU.
+- Catatan: Chromium headless memakai SwiftShader (renderer software, 1 core). Hasilnya **bukan** performa GPU. Server statis Python hanya tambahan (baseline dan skenario lokal).
+
+- `raft-island-scope.test.js` — memastikan penebangan pohon dan lookup peti memakai `window.ISX`, serta tidak ada listener mouse kiri yang bentrok.
+- `raft-tree-controls.test.js` — memastikan akses senjata antar-scope aman, `H`/tombol 🪓 terpisah untuk menebang, dan `F` tetap menyerang.
+- `raft-demolition.test.js` — memastikan Mode Bongkar, refund bahan/isi peti, proteksi fondasi dan proses aktif, referensi mesh saat restore, serta geometri dibersihkan tanpa membuang material bersama.
+- `torch-core.test.js` — resep obor, katalog bangunan, dan intensitas malam/siang.
+- `raft-torch-integration.test.js` — kontrak integrasi helper, inventaris, crafting, model, pemasangan, restore, dan save.
+- `three-fallback.test.js` — sintaks fallback dan dua jalur pemuatan (Three lokal tersedia/tidak tersedia).
+- `npm test` menjalankan seluruh tes otomatis yang tersedia.
+
+- `world-state-core.test.js` — signature snapshot dunia mencakup isi peti/proses dan merge snapshot server yang kompatibel dengan payload lama.
+- `server-validation-core.test.js` — validasi tipe objek rakit, koordinat, simpanan stasiun, profil pemain, dan nilai batas.
+- `persistence-core.test.js` — penggantian JSON atomik, kegagalan write/rename, dan pembersihan file sementara.
+- `websocket-frame-core.test.js` — masking wajib, reserved bits, opcode, fragment, control frames, UTF-8, dan batas payload.
+- `server-integration.test.js` — start server terisolasi (`RAFT_DATA_DIR` temp), join dua klien, ping/pong, satu chat satu broadcast, validasi W/P, serta flush langsung saat SIGTERM.
+
+- `player-state-core.test.js` — memastikan snapshot profil multiplayer yang dikirim tiap 12 detik/pagehide tersedia, hanya memuat field yang disimpan server, dan tidak berbagi referensi dengan save lokal.

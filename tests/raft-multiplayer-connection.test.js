@@ -1,0 +1,11 @@
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const assert = require('assert');
+const root = path.join(__dirname, '..');
+const client = fs.readFileSync(path.join(root, 'game/raft/js/raft.js'), 'utf8');
+const server = fs.readFileSync(path.join(root, 'index.js'), 'utf8');
+assert(client.includes("location.host+'/game/raft/'"), 'Klien harus membuka WebSocket pada endpoint /game/raft/.');
+assert(server.includes("requestPath !== '/game/raft/'"), 'Server harus mengizinkan endpoint WebSocket Raft.');
+assert(client.includes("w.addEventListener('close'"), 'UI harus mendapat status ketika koneksi putus.');
+console.log('PASS: endpoint WebSocket klien cocok dengan endpoint server; status koneksi ditangani.');

@@ -1,0 +1,959 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Dokumentasi lengkap fatur.dev: halaman portofolio, File & Tugas, Mini Games, Catur, Raft Survival, teknologi, penyimpanan, dan cara menjalankan website.">
+    <title>Dokumentasi | fatur.dev</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        /* Gaya khusus dokumentasi. Latar gelombang, navbar, warna, dan animasi
+           dasar tetap mengambil style.css serta wave-bg.css milik situs. */
+        html { scroll-padding-top: 100px; }
+        .doc-hero {
+            min-height: 76vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding-top: 145px;
+            padding-bottom: 75px;
+        }
+        .doc-hero-content { max-width: 850px; animation: fadeUp 1s ease; }
+        .doc-kicker {
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
+            color: var(--blue);
+            font-size: 12px;
+            font-weight: 800;
+            letter-spacing: 2.5px;
+            margin-bottom: 20px;
+        }
+        .doc-kicker::before {
+            content: "";
+            width: 26px;
+            height: 2px;
+            background: var(--blue);
+            box-shadow: 0 0 14px #38bdf8;
+        }
+        .doc-hero h1 { max-width: 850px; font-size: clamp(42px, 7vw, 72px); }
+        .doc-hero h1 span, .doc-accent { color: var(--blue); }
+        .doc-lead {
+            max-width: 760px;
+            color: var(--gray);
+            font-size: 16px;
+            line-height: 1.9;
+            margin: 0 0 26px;
+        }
+        .doc-pills { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 25px; }
+        .doc-pill {
+            padding: 8px 12px;
+            border: 1px solid #334155;
+            border-radius: 999px;
+            background: rgba(17, 28, 46, .72);
+            color: #cbd5e1;
+            font-size: 12px;
+        }
+        .doc-section { padding-top: 72px; padding-bottom: 72px; }
+        .doc-section .section-title { margin-bottom: 32px; }
+        .doc-section .section-title p { line-height: 1.7; }
+        .doc-intro {
+            max-width: 850px;
+            margin: 0 auto 28px;
+            text-align: center;
+            color: var(--gray);
+            line-height: 1.9;
+        }
+        .doc-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 18px;
+        }
+        .doc-card {
+            min-width: 0;
+            padding: 24px;
+            border: 1px solid #26354a;
+            border-radius: 17px;
+            background: rgba(17, 28, 46, .88);
+            box-shadow: 0 12px 35px rgba(0, 0, 0, .12);
+            transition: .3s ease;
+        }
+        .doc-card:hover { border-color: #38bdf8a0; transform: translateY(-4px); }
+        .doc-card h3 { color: var(--white); font-size: 18px; margin-bottom: 12px; }
+        .doc-card p, .doc-card li { color: var(--gray); font-size: 14px; line-height: 1.85; }
+        .doc-card ul, .doc-card ol { padding-left: 20px; margin-top: 10px; }
+        .doc-card li + li { margin-top: 5px; }
+        .doc-number {
+            display: inline-grid;
+            place-items: center;
+            width: 37px;
+            height: 37px;
+            border-radius: 11px;
+            margin-bottom: 14px;
+            color: var(--blue);
+            background: #38bdf81a;
+            border: 1px solid #38bdf83d;
+            font-weight: 800;
+        }
+        .doc-toc a, .doc-link {
+            display: block;
+            color: #cbd5e1;
+            padding: 11px 13px;
+            border: 1px solid #26354a;
+            border-radius: 9px;
+            background: rgba(8, 15, 28, .55);
+            transition: .25s;
+        }
+        .doc-toc a:hover, .doc-link:hover { color: var(--blue); border-color: var(--blue); transform: translateX(3px); }
+        .doc-toc { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+        .doc-toc a { font-size: 13px; }
+        .doc-callout {
+            margin: 22px 0;
+            padding: 18px 20px;
+            border-left: 3px solid var(--blue);
+            border-radius: 0 12px 12px 0;
+            background: rgba(56, 189, 248, .08);
+            color: #cbd5e1;
+            font-size: 14px;
+            line-height: 1.85;
+        }
+        .doc-callout strong { color: var(--blue); }
+        .doc-table-wrap {
+            width: 100%;
+            overflow-x: auto;
+            margin: 20px 0 26px;
+            border: 1px solid #26354a;
+            border-radius: 13px;
+            background: rgba(17, 28, 46, .82);
+        }
+        .doc-table { width: 100%; border-collapse: collapse; min-width: 620px; }
+        .doc-table th, .doc-table td {
+            padding: 13px 15px;
+            border-bottom: 1px solid #26354a;
+            text-align: left;
+            vertical-align: top;
+            font-size: 13px;
+            line-height: 1.7;
+        }
+        .doc-table th { color: var(--blue); background: rgba(8, 15, 28, .75); font-weight: 700; }
+        .doc-table td { color: var(--gray); }
+        .doc-table tr:last-child td { border-bottom: 0; }
+        .doc-table td strong { color: var(--white); }
+        .doc-tag {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 6px;
+            border: 1px solid #334155;
+            color: #bae6fd;
+            background: #38bdf812;
+            font-size: 11px;
+            white-space: nowrap;
+        }
+        .doc-code {
+            overflow-x: auto;
+            padding: 16px 18px;
+            border: 1px solid #26354a;
+            border-radius: 12px;
+            background: #050b14;
+            color: #bae6fd;
+            font: 13px/1.8 ui-monospace, SFMono-Regular, Consolas, monospace;
+            white-space: pre;
+        }
+        .doc-subtitle { color: var(--white); font-size: 21px; margin: 32px 0 14px; }
+        .doc-text { color: var(--gray); line-height: 1.9; font-size: 14px; margin: 12px 0; }
+        .doc-list { color: var(--gray); line-height: 1.9; padding-left: 22px; font-size: 14px; }
+        .doc-list li + li { margin-top: 5px; }
+        .doc-anchor { scroll-margin-top: 100px; }
+        .doc-footer-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 24px; }
+        .doc-footer-links a { padding: 10px 14px; border: 1px solid #334155; border-radius: 8px; color: var(--blue); font-size: 13px; }
+        .doc-footer-links a:hover { background: #38bdf815; }
+        @media (max-width: 768px) {
+            .doc-hero { min-height: auto; padding-top: 135px; padding-bottom: 55px; }
+            .doc-lead { font-size: 14px; }
+            .doc-grid { grid-template-columns: 1fr; }
+            .doc-toc { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .doc-section { padding-top: 55px; padding-bottom: 55px; }
+            .doc-card { padding: 20px; }
+        }
+        @media (max-width: 420px) {
+            .doc-toc { grid-template-columns: 1fr; }
+            .doc-pill { font-size: 11px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .doc-card, .doc-toc a, .doc-link { transition: none; }
+        }
+    </style>
+</head>
+<body>
+    <!-- NAVBAR: struktur dan menu sama dengan halaman utama. -->
+    <header>
+        <nav>
+            <a href="index.html#home" class="logo">fatur.dev</a>
+            <button class="menu-toggle" id="menuToggle" aria-label="Buka menu" aria-expanded="false" aria-controls="siteMenu">
+                <span></span><span></span><span></span>
+            </button>
+            <div class="nav-menu" id="siteMenu">
+                <a href="index.html#home">Home</a>
+                <a href="index.html#about">About</a>
+                <a href="index.html#skills">Skills</a>
+                <a href="index.html#hobbies">Hobbies</a>
+                <a href="file.html">File & Tugas</a>
+                <a href="games.html">Mini Games</a>
+                <a href="dokumentasi.html">Dokumentasi</a>
+                <a href="index.html#contact">Contact</a>
+            </div>
+        </nav>
+    </header>
+
+    <main>
+        <!-- PEMBUKA -->
+        <section class="doc-hero">
+            <div class="doc-hero-content">
+                <div class="doc-kicker">PANDUAN WEBSITE · VERSI 2026</div>
+                <h1>Dokumentasi<br><span>fatur.dev</span></h1>
+                <p class="doc-lead">
+                    Pusat informasi untuk memahami susunan website, fungsi setiap halaman,
+                    penyimpanan data, sistem permainan, teknologi yang digunakan, serta cara
+                    menjalankan dan mengembangkan proyek ini. Dokumentasi ini mengikuti file
+                    yang ada di dalam paket website.
+                </p>
+                <a href="#daftar-isi" class="btn">Jelajahi Dokumentasi</a>
+                <div class="doc-pills">
+                    <span class="doc-pill">HTML · CSS · JavaScript</span>
+                    <span class="doc-pill">Multi halaman</span>
+                    <span class="doc-pill">IndexedDB & LocalStorage</span>
+                    <span class="doc-pill">Three.js · WebSocket</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- DAFTAR ISI -->
+        <section id="daftar-isi" class="doc-section reveal">
+            <div class="section-title">
+                <h2>Daftar <span>Isi</span></h2>
+                <p>Pilih bagian yang ingin dibaca.</p>
+            </div>
+            <div class="doc-toc">
+                <a href="#ringkasan">01 · Ringkasan proyek</a>
+                <a href="#struktur">02 · Struktur file</a>
+                <a href="#desain">03 · Desain & animasi</a>
+                <a href="#halaman">04 · Penjelasan halaman</a>
+                <a href="#file-tugas">05 · Sistem File & Tugas</a>
+                <a href="#catur">06 · Mini Game Catur</a>
+                <a href="#raft">07 · Raft Survival</a>
+                <a href="#server">08 · Server & multiplayer</a>
+                <a href="#teknologi">09 · Teknologi & data</a>
+                <a href="#menjalankan">10 · Cara menjalankan</a>
+                <a href="#ubah">11 · Cara mengubah website</a>
+                <a href="#pemecahan">12 · Masalah umum</a>
+                <a href="#catatan">13 · Catatan teknis</a>
+            </div>
+        </section>
+
+        <!-- RINGKASAN -->
+        <section id="ringkasan" class="doc-section reveal doc-anchor">
+            <div class="section-title">
+                <h2>01. Ringkasan <span>Proyek</span></h2>
+                <p>Apa isi situs fatur.dev?</p>
+            </div>
+            <p class="doc-intro">
+                fatur.dev adalah website portofolio pribadi berbentuk beberapa halaman.
+                Selain profil dan informasi minat, situs ini menyediakan area untuk menyimpan
+                tugas di browser serta dua mini game: Catur dan Raft Survival.
+            </p>
+            <div class="doc-grid">
+                <article class="doc-card">
+                    <div class="doc-number">01</div>
+                    <h3>Portofolio pribadi</h3>
+                    <p>Menampilkan identitas, perkenalan, bidang yang dipelajari, hobi, tautan kontak, dan tautan sosial.</p>
+                </article>
+                <article class="doc-card">
+                    <div class="doc-number">02</div>
+                    <h3>File & Tugas</h3>
+                    <p>Pengguna dapat membuat catatan tugas, melampirkan satu file, mengunduh kembali lampiran, dan menghapus catatan.</p>
+                </article>
+                <article class="doc-card">
+                    <div class="doc-number">03</div>
+                    <h3>Mini Games</h3>
+                    <p>Halaman pemilih game mengarahkan pengunjung ke Catur dua pemain satu perangkat dan game survival 3D bernama Raft.</p>
+                </article>
+                <article class="doc-card">
+                    <div class="doc-number">04</div>
+                    <h3>Mode server</h3>
+                    <p>Server Node.js menyajikan halaman website dan menyediakan koneksi WebSocket yang dipakai untuk multiplayer Raft.</p>
+                </article>
+            </div>
+            <div class="doc-callout">
+                <strong>Gambaran penting:</strong> File & Tugas dan simpanan Raft disimpan pada browser perangkat yang digunakan.
+                Keduanya bukan penyimpanan akun online dan tidak otomatis berpindah ke perangkat lain.
+            </div>
+        </section>
+
+        <!-- STRUKTUR FILE -->
+        <section id="struktur" class="doc-section reveal doc-anchor">
+            <div class="section-title">
+                <h2>02. Struktur <span>File</span></h2>
+                <p>Fungsi setiap berkas di dalam folder proyek.</p>
+            </div>
+            <div class="doc-table-wrap">
+                <table class="doc-table">
+                    <thead><tr><th>File</th><th>Fungsi</th><th>Catatan</th></tr></thead>
+                    <tbody>
+                        <tr><td><strong>index.html</strong></td><td>Halaman utama portofolio.</td><td>Berisi bagian Home, About, Skills, Hobbies, Mini Games, dan Contact.</td></tr>
+                        <tr><td><strong>dokumentasi.html</strong></td><td>Dokumentasi proyek.</td><td>Halaman ini; memakai stylesheet dan script bersama.</td></tr>
+                        <tr><td><strong>file.html</strong></td><td>Halaman File & Tugas.</td><td>Memuat form tugas dan daftar tugas yang tersimpan.</td></tr>
+                        <tr><td><strong>games.html</strong></td><td>Menu pemilihan mini game.</td><td>Daftar tautan game yang tersedia.</td></tr>
+                        <tr><td><strong>catur.html</strong></td><td>Game catur.</td><td>HTML, CSS, dan JavaScript game digabung dalam satu file.</td></tr>
+                        <tr><td><strong>raft.html</strong></td><td>Game Raft Survival 3D.</td><td>HTML, CSS, dan beberapa modul JavaScript tertanam di file ini.</td></tr>
+                        <tr><td><strong>style.css</strong></td><td>Gaya utama website.</td><td>Mengatur warna, navbar, tombol, kartu, form, layout, responsif, dan animasi reveal.</td></tr>
+                        <tr><td><strong>wave-bg.css</strong></td><td>Latar gelombang animasi.</td><td>Diimpor dari bagian awal <code>style.css</code>.</td></tr>
+                        <tr><td><strong>script.js</strong></td><td>Interaksi bersama.</td><td>Animasi saat scroll, menu hamburger, serta logika IndexedDB untuk File & Tugas.</td></tr>
+                        <tr><td><strong>content.js</strong></td><td>Objek data konten portofolio.</td><td>File tersedia, tetapi saat ini tidak dipanggil oleh <code>index.html</code>; perubahan di sini belum otomatis mengubah tampilan.</td></tr>
+                        <tr><td><strong>logo.png</strong></td><td>Gambar profil/logo.</td><td>Dipakai pada kartu profil di halaman utama.</td></tr>
+                        <tr><td><strong>server.js</strong></td><td>Server HTTP dan WebSocket.</td><td>Menyajikan situs serta menjadi server multiplayer Raft.</td></tr>
+                        <tr><td><strong>package.json</strong></td><td>Konfigurasi Node.js.</td><td>Memuat perintah <code>npm start</code> dan dependensi <code>ws</code>.</td></tr>
+                        <tr><td><strong>README.txt</strong></td><td>Petunjuk proyek.</td><td>Berisi ringkasan cara pakai dan cara menjalankan server.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="doc-callout">
+                <strong>Jaga hubungan antarfile:</strong> jangan menghapus <code>style.css</code> atau <code>wave-bg.css</code>
+                tanpa memperbarui tautannya. Halaman utama, halaman game, dan dokumentasi memakai gaya bersama agar tampilannya konsisten.
+            </div>
+        </section>
+
+        <!-- DESAIN DAN ANIMASI -->
+        <section id="desain" class="doc-section reveal doc-anchor">
+            <div class="section-title">
+                <h2>03. Desain & <span>Animasi</span></h2>
+                <p>Kenapa halaman dokumentasi terlihat menyatu dengan halaman lain?</p>
+            </div>
+            <div class="doc-grid">
+                <article class="doc-card">
+                    <h3>Palet warna</h3>
+                    <p>CSS utama memakai latar gelap, kartu biru gelap, teks terang, teks sekunder abu-abu, dan aksen biru muda.</p>
+                    <p class="doc-text"><code>--bg</code>: latar · <code>--card</code>: permukaan kartu · <code>--blue</code>: aksen · <code>--white</code>: teks utama · <code>--gray</code>: teks sekunder.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Latar gelombang</h3>
+                    <p><code>style.css</code> mengimpor <code>wave-bg.css</code>. File tersebut membuat lapisan warna bergeser dan dua gelombang dekoratif yang bergerak terus-menerus di latar.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Efek masuk halaman</h3>
+                    <p>Bagian yang memiliki class <code>reveal</code> awalnya dibuat transparan dan sedikit turun. <code>IntersectionObserver</code> menambahkan class <code>show</code> ketika bagian masuk area layar.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Animasi elemen</h3>
+                    <p>Halaman utama menggunakan <code>fadeUp</code> untuk teks hero dan <code>float</code> untuk kartu profil. Kartu dan tombol juga memiliki transisi hover.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Menu hamburger</h3>
+                    <p>Tombol tiga garis membuka menu dropdown. Script mengatur class <code>open</code>, status <code>aria-expanded</code>, penutupan saat tautan diklik, klik di luar menu, atau tombol Escape.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Tampilan responsif</h3>
+                    <p>CSS memiliki breakpoint utama pada lebar 768 piksel. Grid menjadi satu kolom pada layar kecil, ukuran tombol dan padding menyesuaikan, serta menu tampil sebagai dropdown.</p>
+                </article>
+            </div>
+            <p class="doc-text">Halaman dokumentasi memuat <code>style.css</code> dan <code>script.js</code> yang sama. Karena setiap bagian utamanya memakai class <code>reveal</code>, animasi scroll, menu hamburger, dan latar gelombang mengikuti halaman lain.</p>
+            <div class="doc-callout"><strong>Aksesibilitas gerakan:</strong> stylesheet menyediakan aturan <code>prefers-reduced-motion</code> untuk mengurangi atau mematikan animasi ketika perangkat meminta pengurangan gerakan.</div>
+        </section>
+
+        <!-- PENJELASAN HALAMAN -->
+        <section id="halaman" class="doc-section reveal doc-anchor">
+            <div class="section-title">
+                <h2>04. Penjelasan <span>Halaman</span></h2>
+                <p>Isi dan alur navigasi setiap halaman utama.</p>
+            </div>
+            <div class="doc-grid">
+                <article class="doc-card">
+                    <h3>Home — <code>index.html</code></h3>
+                    <ul>
+                        <li><strong>Home:</strong> sapaan, nama, deskripsi singkat, dan tombol untuk menuju About atau Contact.</li>
+                        <li><strong>About:</strong> perkenalan dan minat di bidang teknologi.</li>
+                        <li><strong>Skills:</strong> Networking, Computer, dan Linux.</li>
+                        <li><strong>Hobbies:</strong> Gaming, Tech Exploration, dan Experimenting.</li>
+                        <li><strong>Mini Games:</strong> pintasan menuju daftar game.</li>
+                        <li><strong>Contact:</strong> WhatsApp, Gmail, TikTok, dan GitHub.</li>
+                    </ul>
+                </article>
+                <article class="doc-card">
+                    <h3>File & Tugas — <code>file.html</code></h3>
+                    <p>Form berisi nama tugas, deskripsi, dan pilihan file. Setelah disimpan, tugas tampil sebagai kartu. Kartu menyediakan unduh lampiran (bila ada) dan hapus tugas.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Mini Games — <code>games.html</code></h3>
+                    <p>Menampilkan kartu Catur dan Raft. Tombol <em>Main Sekarang</em> membuka file game masing-masing.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Catur — <code>catur.html</code></h3>
+                    <p>Game dua pemain pada satu layar. Putih bermain terlebih dahulu. Papan tidak berputar; bidak diputar 180 derajat mengikuti giliran pemain.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Raft — <code>raft.html</code></h3>
+                    <p>Game survival 3D di lautan. Pemain mengumpulkan material, menjaga kebutuhan hidup, membuat alat, membangun rakit, melawan hiu, dan mengikuti alur cerita menuju Utopia.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Dokumentasi — <code>dokumentasi.html</code></h3>
+                    <p>Halaman referensi proyek. Isi dapat dibaca melalui daftar isi dan tautan antarbab. Tombol menu di bagian atas tetap mengarah ke halaman lain.</p>
+                </article>
+            </div>
+        </section>
+
+        <!-- FILE DAN TUGAS -->
+        <section id="file-tugas" class="doc-section reveal doc-anchor">
+            <div class="section-title">
+                <h2>05. Sistem <span>File & Tugas</span></h2>
+                <p>Bagaimana form, lampiran, dan penyimpanan bekerja.</p>
+            </div>
+            <div class="doc-grid">
+                <article class="doc-card">
+                    <h3>Data yang dimasukkan</h3>
+                    <ul>
+                        <li>Nama tugas wajib diisi dan dibatasi maksimal 100 karakter.</li>
+                        <li>Deskripsi bersifat opsional dan dibatasi maksimal 1.000 karakter.</li>
+                        <li>Lampiran bersifat opsional; satu file dipilih pada setiap penyimpanan tugas.</li>
+                        <li>Ukuran file dibatasi maksimal 25 MB oleh JavaScript.</li>
+                    </ul>
+                </article>
+                <article class="doc-card">
+                    <h3>Penyimpanan browser</h3>
+                    <p>Data disimpan memakai IndexedDB, bukan database online. Nama database adalah <code>PaturPortfolioDB</code>, versi <code>1</code>, dengan object store <code>tasks</code> dan <code>id</code> sebagai key.</p>
+                    <p>Isi catatan mencakup ID, judul, deskripsi, waktu dibuat, serta metadata dan Blob file jika ada.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Daftar dan unduhan</h3>
+                    <p>Tugas diambil dari IndexedDB, diurutkan dari yang terbaru, lalu ditampilkan dalam kartu. Tombol Unduh membuat URL sementara dari Blob dan mengunduhnya dengan nama file asli.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Penghapusan</h3>
+                    <p>Tombol Hapus meminta konfirmasi terlebih dahulu. Setelah disetujui, data dengan ID tersebut dihapus dari object store dan daftar diperbarui.</p>
+                </article>
+            </div>
+            <h3 class="doc-subtitle">Alur penggunaan</h3>
+            <ol class="doc-list">
+                <li>Buka menu <strong>File & Tugas</strong>.</li>
+                <li>Isi Nama Tugas. Isi Deskripsi bila dibutuhkan.</li>
+                <li>Tekan <strong>Cari File</strong> untuk memilih lampiran, atau lewati bila tidak perlu.</li>
+                <li>Pastikan ukuran lampiran tidak melebihi 25 MB.</li>
+                <li>Tekan <strong>Simpan Tugas</strong>. Kartu tugas akan muncul setelah data berhasil disimpan.</li>
+                <li>Gunakan <strong>Unduh File</strong> untuk mengambil lampiran atau <strong>Hapus</strong> untuk menghilangkan catatan.</li>
+            </ol>
+            <div class="doc-callout">
+                <strong>Perhatian:</strong> data hanya tersedia pada browser dan profil perangkat tempat data disimpan.
+                Menghapus data situs/browser dapat menghilangkan catatan serta lampirannya. Tidak ada sinkronisasi cloud atau login pengguna pada fitur ini.
+            </div>
+        </section>
+
+        <!-- CATUR -->
+        <section id="catur" class="doc-section reveal doc-anchor">
+            <div class="section-title">
+                <h2>06. Mini Game <span>Catur</span></h2>
+                <p>Aturan implementasi yang tertulis di dalam <code>catur.html</code>.</p>
+            </div>
+            <div class="doc-grid">
+                <article class="doc-card">
+                    <h3>Kontrol papan</h3>
+                    <ul>
+                        <li>Putih berada di bawah dan bergerak pertama.</li>
+                        <li>Pilih bidak dengan mengetuk atau mengklik kotaknya, lalu pilih kotak tujuan.</li>
+                        <li>Ketuk bidak sendiri yang lain untuk mengganti pilihan.</li>
+                        <li>Klik kotak lain untuk membatalkan pilihan.</li>
+                        <li>Kotak dengan bingkai kuning menandai bidak terpilih; warna kuning samar menandai langkah terakhir.</li>
+                        <li>Bidak berputar 180 derajat setiap pergantian giliran agar menghadap pemain yang sedang jalan.</li>
+                    </ul>
+                </article>
+                <article class="doc-card">
+                    <h3>Gerakan bidak</h3>
+                    <ul>
+                        <li><strong>Raja:</strong> satu kotak ke segala arah.</li>
+                        <li><strong>Ratu:</strong> bebas sejauh jalur lurus atau diagonal.</li>
+                        <li><strong>Benteng:</strong> horizontal atau vertikal.</li>
+                        <li><strong>Gajah:</strong> diagonal.</li>
+                        <li><strong>Kuda:</strong> pola huruf L dan dapat melompati bidak.</li>
+                        <li><strong>Pion:</strong> maju satu kotak, atau dua dari posisi awal; menangkap diagonal ke depan dan tidak dapat mundur.</li>
+                    </ul>
+                </article>
+                <article class="doc-card">
+                    <h3>Aturan khusus</h3>
+                    <ul>
+                        <li><strong>Rokade:</strong> raja bergerak dua kotak ke arah benteng, lalu benteng pindah ke sisi seberang raja. Raja dan benteng belum pernah bergerak serta kotak di antaranya harus kosong.</li>
+                        <li><strong>En passant:</strong> pion dapat menangkap pion lawan yang baru maju dua kotak dan berhenti di sampingnya. Kesempatan hanya pada giliran berikutnya.</li>
+                        <li><strong>Promosi:</strong> pion di baris terakhir harus berubah menjadi ratu, benteng, gajah, atau kuda.</li>
+                    </ul>
+                </article>
+                <article class="doc-card">
+                    <h3>Hasil dan remis</h3>
+                    <ul>
+                        <li>Raja yang dimakan mengakhiri permainan.</li>
+                        <li>Pat: pemain yang berjalan tidak punya langkah legal.</li>
+                        <li>Bahan tidak cukup untuk memakan raja lawan.</li>
+                        <li>Posisi yang sama muncul tiga kali.</li>
+                        <li>Aturan 50 langkah: 50 langkah masing-masing pemain tanpa pion bergerak dan tanpa bidak termakan.</li>
+                    </ul>
+                </article>
+            </div>
+            <div class="doc-callout">
+                <strong>Perbedaan dari catur standar:</strong> implementasi game ini memang tidak menerapkan larangan skak.
+                Raja boleh bergerak walaupun sedang terancam, dan permainan selesai ketika raja benar-benar dimakan.
+                Jadi jangan menganggap sistem ini sama dengan aturan turnamen catur standar.
+            </div>
+            <p class="doc-text">Tombol <strong>?</strong> membuka panel aturan. Tombol panah melengkung di kanan atas meminta konfirmasi sebelum memulai permainan baru. Panel hasil menyediakan pilihan <strong>Main Lagi</strong> dan <strong>Lihat Papan</strong>.</p>
+        </section>
+
+        <!-- RAFT -->
+        <section id="raft" class="doc-section reveal doc-anchor">
+            <div class="section-title">
+                <h2>07. Raft <span>Survival</span></h2>
+                <p>Ringkasan sistem yang terdapat pada <code>raft.html</code>.</p>
+            </div>
+            <p class="doc-intro">
+                Raft adalah game survival 3D. Pemain memulai dengan rakit kecil di tengah laut,
+                mengumpulkan barang hanyut menggunakan kail, menjaga darah, rasa lapar, dan hidrasi,
+                memperluas rakit, membuat perlengkapan, serta mengikuti petunjuk radio sampai ke Utopia.
+            </p>
+            <div class="doc-grid">
+                <article class="doc-card">
+                    <h3>Menu dan kesulitan</h3>
+                    <p>Menu awal menyediakan Game Baru, Cara Bermain, dan Lanjutkan. Game Baru membuka lima pilihan tingkat kesulitan.</p>
+                    <ul>
+                        <li><strong>Mudah:</strong> kebutuhan turun lebih lambat, hiu lebih lemah, barang lebih banyak.</li>
+                        <li><strong>Normal:</strong> pengalaman seimbang.</li>
+                        <li><strong>Sulit:</strong> lapar/haus lebih cepat, hiu lebih agresif, barang lebih sedikit.</li>
+                        <li><strong>Bertahan Hidup:</strong> sumber daya sangat terbatas dan hiu berbahaya.</li>
+                        <li><strong>Raja Hiu:</strong> tingkat tantangan tertinggi dengan hiu yang jauh lebih kuat.</li>
+                    </ul>
+                </article>
+                <article class="doc-card">
+                    <h3>Status pemain</h3>
+                    <p>HUD menampilkan tiga bar utama: darah/nyawa, hidrasi, dan rasa lapar. Makanan dan minuman memulihkan nilai yang sesuai. Beberapa makanan juga memulihkan darah.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Cuaca dan waktu</h3>
+                    <p>Dunia memiliki pergantian waktu dan hari serta kondisi cuaca seperti Cerah, Berawan, Hujan, Badai, dan Berkabut. Jam dan hari permainan ditampilkan pada HUD.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Barang hanyut</h3>
+                    <p>Material seperti kayu, plastik, besi bekas, daun, dan benda lain muncul di laut. Pemain mengarahkan kail untuk mengambil barang dan menambah inventaris.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Rakit dan bangunan</h3>
+                    <p>Mode bangun dipakai untuk menambah bagian rakit, lantai, pagar, dinding, pintu, fasilitas, layar, dan jangkar. Bangunan dapat diputar dengan kenaikan 45 derajat saat mode bangun aktif.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Hiu</h3>
+                    <p>Hiu mengitari rakit dan dapat menyerang. Pemain dapat membuat senjata untuk melawannya. Zirah Rakit mengurangi 40% kerusakan gigitan berdasarkan deskripsi item dalam game.</p>
+                </article>
+            </div>
+
+            <h3 class="doc-subtitle">Kontrol keyboard dan mouse</h3>
+            <div class="doc-table-wrap">
+                <table class="doc-table">
+                    <thead><tr><th>Tombol</th><th>Fungsi</th></tr></thead>
+                    <tbody>
+                        <tr><td><strong>W A S D</strong></td><td>Berjalan.</td></tr>
+                        <tr><td><strong>Mouse</strong></td><td>Mengubah arah pandang. Klik untuk melempar kail atau memakai aksi yang sedang dipilih.</td></tr>
+                        <tr><td><strong>B</strong></td><td>Mengaktifkan atau menonaktifkan mode bangun.</td></tr>
+                        <tr><td><strong>R</strong></td><td>Memutar objek bangunan saat mode bangun aktif.</td></tr>
+                        <tr><td><strong>C</strong></td><td>Membuka tab kerajinan.</td></tr>
+                        <tr><td><strong>I</strong> atau <strong>Tab</strong></td><td>Membuka tas/inventaris.</td></tr>
+                        <tr><td><strong>Q</strong></td><td>Mengonsumsi item makanan/minuman yang dipilih.</td></tr>
+                        <tr><td><strong>E</strong></td><td>Menggunakan stasiun saat berada dekat dengannya.</td></tr>
+                        <tr><td><strong>P</strong> atau <strong>Escape</strong></td><td>Membuka menu jeda.</td></tr>
+                        <tr><td><strong>O</strong></td><td>Membuka pengaturan grafis.</td></tr>
+                        <tr><td><strong>F</strong></td><td>Menyerang hiu ketika multiplayer aktif.</td></tr>
+                        <tr><td><strong>G</strong></td><td>Mengganti senjata aktif ketika multiplayer aktif.</td></tr>
+                        <tr><td><strong>T</strong></td><td>Membuka chat ketika multiplayer aktif.</td></tr>
+                        <tr><td><strong>V</strong></td><td>Mengaktifkan atau mematikan voice chat ketika multiplayer aktif.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="doc-text">Pada layar sentuh, game menyediakan joystick kiri untuk bergerak, area geser kanan untuk melihat, dan tombol aksi, lompat, bangun, jeda, kerajinan, serta rotasi. Game akan mencoba meminta layar penuh dan orientasi lanskap.</p>
+
+            <h3 class="doc-subtitle">Katalog material dan hasil</h3>
+            <p class="doc-text">Item yang didefinisikan pada inventaris mencakup kelompok berikut. Jumlah yang tersedia bergantung pada hasil pengumpulan, kerajinan, pemrosesan, dan eksplorasi.</p>
+            <div class="doc-grid">
+                <article class="doc-card">
+                    <h3>Material dasar dan laut</h3>
+                    <p>Kayu, Plastik, Besi Bekas, Daun, Tali, Paku, Batu, Pasir, Tanah Liat, Rumput Laut, Bijih Besi, Bijih Tembaga, Ingot Logam, Ingot Tembaga, Kaca, Vine Goo, Bata Basah, Bata Kering, Baut, Engsel, Papan Sirkuit, dan Baterai.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Makanan dan minuman</h3>
+                    <p>Kelapa, Ikan, Kaleng, Kerang, Air Laut, Air Bersih, Ikan Matang, Kentang, Bit, Nanas, Semangka, Mangga, Jus Buah, Sup Ikan, Kentang Panggang, Bit Panggang, serta sejumlah makanan tambahan yang dibuat melalui resep.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Tanaman, benih, dan koleksi</h3>
+                    <p>Benih Kentang, Benih Bit, Benih Nanas, Benih Semangka, Benih Mangga, Bunga, Bulu, Kulit, Wol, dan Madu.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Perlengkapan dan senjata</h3>
+                    <p>Hook Besi, Sarung Tangan, Sepatu Katak, Kacamata Selam, Topi Jerami, Parang, Tombak, Kapak, Tombak Besi, Busur, Anak Panah, Panah Baja, dan Zirah Rakit.</p>
+                </article>
+            </div>
+
+            <h3 class="doc-subtitle">Daftar bangunan dan fasilitas</h3>
+            <div class="doc-table-wrap">
+                <table class="doc-table">
+                    <thead><tr><th>Bangunan</th><th>Bahan pembuatan</th><th>Kegunaan</th></tr></thead>
+                    <tbody>
+                        <tr><td><strong>Pondasi</strong></td><td>2 Kayu, 1 Plastik</td><td>Dasar untuk memperluas rakit.</td></tr>
+                        <tr><td><strong>Meja Kerja</strong></td><td>4 Kayu, 2 Besi Bekas, 2 Plastik</td><td>Membuka menu kerajinan.</td></tr>
+                        <tr><td><strong>Pagar</strong></td><td>1 Kayu, 1 Plastik</td><td>Pembatas di sekitar rakit.</td></tr>
+                        <tr><td><strong>Tembok</strong></td><td>3 Kayu, 1 Plastik</td><td>Dinding bangunan.</td></tr>
+                        <tr><td><strong>Jendela</strong></td><td>2 Kayu, 2 Plastik</td><td>Bagian dinding berjendela.</td></tr>
+                        <tr><td><strong>Pintu</strong></td><td>3 Kayu, 1 Besi Bekas</td><td>Akses masuk/keluar bangunan.</td></tr>
+                        <tr><td><strong>Pilar</strong></td><td>2 Kayu, 1 Plastik</td><td>Penopang bangunan.</td></tr>
+                        <tr><td><strong>Tangga</strong></td><td>5 Kayu, 1 Plastik</td><td>Akses ke lantai atas.</td></tr>
+                        <tr><td><strong>Lantai Atas</strong></td><td>3 Kayu, 1 Plastik</td><td>Menambah lantai rakit.</td></tr>
+                        <tr><td><strong>Penyaring</strong></td><td>4 Kayu, 3 Besi Bekas, 2 Plastik</td><td>Mengumpulkan dan menyaring barang; memiliki pengaturan penyaring otomatis.</td></tr>
+                        <tr><td><strong>Pemurni Air</strong></td><td>4 Kayu, 2 Besi Bekas, 2 Plastik, 2 Paku</td><td>Mengolah air laut menjadi air bersih.</td></tr>
+                        <tr><td><strong>Panggangan</strong></td><td>4 Kayu, 2 Besi Bekas, 2 Paku</td><td>Memasak ikan, kentang, dan bit dengan kayu sebagai bahan bakar.</td></tr>
+                        <tr><td><strong>Meja Riset</strong></td><td>14 Kayu, 2 Besi Bekas</td><td>Meneliti material agar resep baru terbuka.</td></tr>
+                        <tr><td><strong>Peti Penyimpanan</strong></td><td>8 Kayu, 3 Besi Bekas, 2 Tali</td><td>Menyimpan material; kapasitas yang ditampilkan adalah 20 jenis/slot item.</td></tr>
+                        <tr><td><strong>Pelebur</strong></td><td>6 Kayu, 3 Tali, 3 Paku, 4 Bata Kering</td><td>Melebur bijih dan mengolah bahan.</td></tr>
+                        <tr><td><strong>Jaring Koleksi</strong></td><td>6 Kayu, 4 Tali, 2 Paku</td><td>Menangkap barang hanyut yang melewati jaring.</td></tr>
+                        <tr><td><strong>Lahan Tanam</strong></td><td>6 Kayu, 2 Tali</td><td>Menanam benih dan memanen tanaman.</td></tr>
+                        <tr><td><strong>Layar</strong></td><td>10 Kayu, 6 Daun, 4 Tali</td><td>Membantu mengarahkan perjalanan rakit.</td></tr>
+                        <tr><td><strong>Jangkar Tetap</strong></td><td>6 Kayu, 4 Tali, 2 Ingot Logam</td><td>Menahan rakit agar tidak bergerak.</td></tr>
+                        <tr><td><strong>Panci Masak</strong></td><td>6 Kayu, 4 Tanah Liat, 2 Ingot Logam</td><td>Membuat resep masakan tertentu.</td></tr>
+                        <tr><td><strong>Juicer</strong></td><td>6 Kayu, 4 Plastik, 1 Ingot Logam</td><td>Membuat minuman olahan buah.</td></tr>
+                        <tr><td><strong>Rak Pengering</strong></td><td>4 Kayu, 6 Daun</td><td>Mengeringkan Bata Basah menjadi Bata Kering.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="doc-text">Beberapa bangunan baru terkunci sampai material tertentu diteliti di Meja Riset. Tabel menampilkan bahan dasar dari definisi bangunan; persyaratan riset tambahan tetap berlaku.</p>
+
+            <h3 class="doc-subtitle">Kerajinan, riset, dan stasiun</h3>
+            <div class="doc-grid">
+                <article class="doc-card">
+                    <h3>Menu kerajinan</h3>
+                    <p>Resep memiliki kategori <span class="doc-tag">Material</span> <span class="doc-tag">Food & Water</span> <span class="doc-tag">Perlengkapan</span> dan <span class="doc-tag">Teknologi</span>. Daftar dapat difilter berdasarkan kategori atau material yang dipilih. Tombol Buat hanya aktif jika bahan, riset, dan stasiun yang diperlukan terpenuhi.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Meja Riset</h3>
+                    <p>Material yang belum diteliti dapat dikonsumsi satu unit untuk memulai riset. Beberapa hasil riset membuka resep baru. Riset berlangsung dengan waktu, bukan selesai seketika.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Pelebur</h3>
+                    <p>Memproses Bijih Besi menjadi Ingot Logam, Bijih Tembaga menjadi Ingot Tembaga, Pasir menjadi Kaca, dan Rumput Laut menjadi Vine Goo. Kayu digunakan sebagai bahan bakar.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Panci dan Juicer</h3>
+                    <p>Panci memiliki resep Sup Ikan dan Juicer memiliki resep Jus Buah. Keduanya membutuhkan bahan yang sesuai serta waktu proses.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Peti Penyimpanan</h3>
+                    <p>Panel peti menyediakan aksi simpan material, ambil semua, atau mengambil satu jenis material. Panel menampilkan jumlah slot terpakai.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Penyaring otomatis</h3>
+                    <p>Penyaring dapat mengatur pengumpulan otomatis berdasarkan jenis material. Tombol otomatis pada panel dapat mengubah status penyaringan.</p>
+                </article>
+            </div>
+            <p class="doc-text">Resep makanan tambahan meliputi Kerang Bakar, Pepes Ikan, Sup Kentang, Nasi Kelapa, Salad Buah, dan Ikan Asap. Perlengkapan mencakup Hook Besi, Sarung Tangan, Sepatu Katak, Kacamata Selam, dan Topi Jerami. Senjata yang didefinisikan meliputi Parang, Tombak, Kapak, Tombak Besi, serta Busur beserta amunisinya.</p>
+
+            <h3 class="doc-subtitle">Teknologi navigasi dan cerita</h3>
+            <p class="doc-text">Alur cerita menggunakan delapan lokasi. Catatan ditemukan ketika pemain mencapai pulau dan membantu mengarahkan pemain ke lokasi berikutnya. Perangkat navigasi utama yang tercantum dalam progres adalah Penerima Radio, Antena Pemandu, Mesin Motor, dan Roda Kemudi.</p>
+            <div class="doc-table-wrap">
+                <table class="doc-table">
+                    <thead><tr><th>Urutan</th><th>Lokasi</th><th>Petunjuk cerita</th></tr></thead>
+                    <tbody>
+                        <tr><td>1</td><td><strong>Menara Radio</strong></td><td>Menemukan sinyal radio yang berulang dan petunjuk awal Utopia.</td></tr>
+                        <tr><td>2</td><td><strong>Vasagatan</strong></td><td>Kapal karam dan jurnal kapten yang menyebut Balboa.</td></tr>
+                        <tr><td>3</td><td><strong>Balboa</strong></td><td>Pulau hijau dengan gubuk, dermaga, dan petunjuk ke Caravan Island.</td></tr>
+                        <tr><td>4</td><td><strong>Caravan Island</strong></td><td>Rekaman radio mengarahkan perjalanan ke Tangaroa.</td></tr>
+                        <tr><td>5</td><td><strong>Tangaroa</strong></td><td>Kapal besar dengan peta menuju Varuna Point, Temperance, dan Utopia.</td></tr>
+                        <tr><td>6</td><td><strong>Varuna Point</strong></td><td>Mercusuar dan catatan yang mengarah ke sumber sinyal.</td></tr>
+                        <tr><td>7</td><td><strong>Temperance</strong></td><td>Petunjuk rute terakhir menuju Utopia.</td></tr>
+                        <tr><td>8</td><td><strong>Utopia</strong></td><td>Tujuan akhir cerita; setelah cerita selesai pemain masih dapat melanjutkan permainan.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="doc-callout"><strong>Catatan progres:</strong> cerita dan urutan lokasi didefinisikan dalam kode game. Perangkat navigasi serta material yang diperlukan menjadi bagian dari progres. Game juga menyimpan indeks cerita dan catatan pulau saat menyimpan permainan.</div>
+
+            <h3 class="doc-subtitle">Grafik dan simpanan Raft</h3>
+            <div class="doc-grid">
+                <article class="doc-card">
+                    <h3>Preset grafik</h3>
+                    <p>Terdapat lima preset: Very Low, Low, Medium, High, dan Extreme. Preset mengubah pixel ratio rendering, ukuran shadow map (atau menonaktifkannya pada preset rendah), exposure, serta pengolahan warna.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Pengaturan yang diingat</h3>
+                    <p>Pilihan grafis disimpan pada LocalStorage dengan key <code>rakit_gfx</code>. Pengaturan dibuka melalui tombol roda gigi atau tombol <strong>O</strong>.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Simpan dan lanjutkan</h3>
+                    <p>Game menyediakan simpan manual dari menu jeda, muat simpanan, serta autosave selama bermain, ketika tab disembunyikan, dan sebelum halaman ditutup.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Isi simpanan</h3>
+                    <p>Data mencakup inventaris, perlengkapan, riset, status pemain, posisi, waktu, cuaca, rakit, bangunan, peti, tanaman, proses stasiun, barang di laut, hiu, kesulitan, dan progres cerita.</p>
+                </article>
+            </div>
+        </section>
+
+        <!-- SERVER / MULTIPLAYER -->
+        <section id="server" class="doc-section reveal doc-anchor">
+            <div class="section-title">
+                <h2>08. Server & <span>Multiplayer</span></h2>
+                <p>Fungsi <code>server.js</code> dan syarat mode online.</p>
+            </div>
+            <div class="doc-grid">
+                <article class="doc-card">
+                    <h3>Server HTTP</h3>
+                    <p>Server Node.js menyajikan file dari folder proyek. Port default adalah <code>3000</code> dan dapat diganti melalui environment variable <code>PORT</code>. Server menerima metode GET dan HEAD.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Server WebSocket</h3>
+                    <p>Server membuat WebSocket pada server HTTP yang sama. Koneksi dipakai untuk mengirim posisi pemain, pesan chat, dan sinyal untuk fitur multiplayer.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Batas pemain</h3>
+                    <p>Batas default adalah 8 koneksi pemain dan dapat diganti melalui <code>MAX_PLAYERS</code>. Jika penuh, pemain baru menerima pesan server penuh lalu koneksinya ditutup.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Informasi pemain</h3>
+                    <p>Nama pemain dibatasi 16 karakter. Pesan chat dibatasi 120 karakter. Pembaruan posisi pemain dibatasi sekitar 20 kali per detik di sisi server.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Voice chat</h3>
+                    <p>Voice chat memakai WebRTC dan mikrofon perangkat. WebSocket dipakai untuk signaling; suara memerlukan izin mikrofon dan secure context, seperti HTTPS atau localhost.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Mode single-player</h3>
+                    <p>Jika <code>raft.html</code> dibuka sebagai file statis tanpa server Node.js, game tetap memiliki mode lokal, tetapi multiplayer tidak diaktifkan.</p>
+                </article>
+            </div>
+            <h3 class="doc-subtitle">Cara server mengaktifkan multiplayer</h3>
+            <ol class="doc-list">
+                <li>Server menyajikan <code>raft.html</code> dan menyisipkan variabel <code>window.MP=1</code> ke dalam bagian <code>&lt;head&gt;</code>.</li>
+                <li>Script multiplayer dalam game membaca penanda tersebut dan mencoba membuat koneksi WebSocket ke server yang sama.</li>
+                <li>Server memberikan ID dan daftar pemain yang sudah terhubung, lalu meneruskan pembaruan posisi dan chat kepada pemain lain.</li>
+                <li>Ketika pemain keluar atau koneksi putus, server mengirim pemberitahuan agar model pemain lain dihapus.</li>
+                <li>Voice chat memakai negosiasi WebRTC terpisah setelah koneksi multiplayer aktif.</li>
+            </ol>
+            <div class="doc-callout"><strong>Catatan hosting:</strong> bila server berada di belakang Nginx atau reverse proxy, dukungan WebSocket harus diteruskan dengan header Upgrade dan Connection. Hosting statis seperti GitHub Pages tidak menjalankan <code>server.js</code>, jadi fitur multiplayer Raft tidak tersedia di sana.</div>
+        </section>
+
+        <!-- TEKNOLOGI -->
+        <section id="teknologi" class="doc-section reveal doc-anchor">
+            <div class="section-title">
+                <h2>09. Teknologi & <span>Data</span></h2>
+                <p>Komponen teknis yang dipakai proyek saat ini.</p>
+            </div>
+            <div class="doc-table-wrap">
+                <table class="doc-table">
+                    <thead><tr><th>Teknologi</th><th>Dipakai untuk</th><th>Lokasi</th></tr></thead>
+                    <tbody>
+                        <tr><td><strong>HTML5</strong></td><td>Struktur konten dan tiap halaman.</td><td>Semua file HTML.</td></tr>
+                        <tr><td><strong>CSS3</strong></td><td>Layout, warna, responsif, transisi, animasi, dan latar.</td><td><code>style.css</code>, <code>wave-bg.css</code>, serta style tertanam game.</td></tr>
+                        <tr><td><strong>JavaScript</strong></td><td>Interaksi menu, animasi scroll, pengelolaan tugas, aturan game, dan logika permainan.</td><td><code>script.js</code>, <code>catur.html</code>, <code>raft.html</code>.</td></tr>
+                        <tr><td><strong>IndexedDB</strong></td><td>Penyimpanan catatan dan Blob lampiran File & Tugas.</td><td><code>script.js</code>.</td></tr>
+                        <tr><td><strong>LocalStorage</strong></td><td>Simpanan Raft dan preset grafik.</td><td><code>raft.html</code>.</td></tr>
+                        <tr><td><strong>Three.js r128</strong></td><td>Scene 3D, kamera, objek, air, rakit, pulau, dan rendering Raft.</td><td>Dimuat dari CDN di <code>raft.html</code>.</td></tr>
+                        <tr><td><strong>WebSocket (ws)</strong></td><td>Komunikasi real-time multiplayer.</td><td><code>server.js</code> dan <code>raft.html</code>.</td></tr>
+                        <tr><td><strong>WebRTC</strong></td><td>Voice chat antar pemain.</td><td>Modul multiplayer di <code>raft.html</code>.</td></tr>
+                        <tr><td><strong>Node.js</strong></td><td>Menjalankan server web dan WebSocket.</td><td><code>server.js</code>, <code>package.json</code>.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <h3 class="doc-subtitle">Kunci penyimpanan</h3>
+            <div class="doc-table-wrap">
+                <table class="doc-table">
+                    <thead><tr><th>Nama</th><th>Jenis</th><th>Isi</th></tr></thead>
+                    <tbody>
+                        <tr><td><strong>PaturPortfolioDB</strong></td><td>IndexedDB</td><td>Data tugas dan Blob lampiran; object store <code>tasks</code>.</td></tr>
+                        <tr><td><strong>rakit_survival_save_v1</strong></td><td>LocalStorage</td><td>Data sesi permainan Raft.</td></tr>
+                        <tr><td><strong>rakit_gfx</strong></td><td>LocalStorage</td><td>Indeks preset grafis yang dipilih.</td></tr>
+                        <tr><td><strong>rakit_pro</strong></td><td>LocalStorage</td><td>Penanda bahwa pembuka cerita awal Raft sudah pernah ditampilkan.</td></tr>
+                        <tr><td><strong>rname</strong></td><td>Cookie</td><td>Nama multiplayer yang diingat browser selama cookie berlaku.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="doc-callout"><strong>Ketergantungan internet:</strong> Raft memuat Three.js dari CDN Cloudflare dan font dari Google Fonts. Tanpa koneksi internet, aset eksternal tersebut bisa gagal dimuat. Halaman portofolio dan catur tidak memakai proses build atau framework.</div>
+        </section>
+
+        <!-- MENJALANKAN -->
+        <section id="menjalankan" class="doc-section reveal doc-anchor">
+            <div class="section-title">
+                <h2>10. Cara <span>Menjalankan</span></h2>
+                <p>Pilih cara menjalankan sesuai fitur yang dibutuhkan.</p>
+            </div>
+            <div class="doc-grid">
+                <article class="doc-card">
+                    <h3>Opsi A — Buka sebagai website statis</h3>
+                    <ol>
+                        <li>Ekstrak ZIP proyek.</li>
+                        <li>Pastikan file HTML dan aset berada di folder yang sama sesuai struktur proyek.</li>
+                        <li>Buka <code>index.html</code> melalui browser, atau unggah folder ke hosting statis.</li>
+                        <li>Gunakan menu untuk berpindah halaman.</li>
+                    </ol>
+                    <p>Metode ini cocok untuk portofolio, File & Tugas pada browser, Catur, dan Raft single-player. Multiplayer Raft tidak berjalan tanpa server.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Opsi B — Jalankan dengan Node.js</h3>
+                    <ol>
+                        <li>Pasang Node.js. README proyek menyarankan Node.js versi 18 atau lebih baru.</li>
+                        <li>Buka terminal pada folder proyek.</li>
+                        <li>Jalankan perintah instalasi dependensi.</li>
+                        <li>Jalankan server dan buka alamat localhost pada browser.</li>
+                    </ol>
+                    <p>Mode ini diperlukan untuk mengaktifkan WebSocket multiplayer Raft.</p>
+                </article>
+            </div>
+            <h3 class="doc-subtitle">Perintah Node.js</h3>
+            <pre class="doc-code">npm install
+npm start
+
+# Buka pada browser:
+http://localhost:3000</pre>
+            <h3 class="doc-subtitle">Mengubah port dan batas pemain</h3>
+            <pre class="doc-code"># Contoh Linux / macOS:
+PORT=8080 npm start
+
+# Ubah batas pemain:
+MAX_PLAYERS=12 npm start</pre>
+            <p class="doc-text">Jika menggunakan panel hosting, isi variabel lingkungan <code>PORT</code> sesuai port internal yang diberikan panel. Batas pemain dapat diubah melalui <code>MAX_PLAYERS</code>. Nilai default server adalah port 3000 dan maksimum 8 pemain.</p>
+            <div class="doc-callout"><strong>Pemeriksaan server:</strong> alamat <code>/health</code> mengembalikan teks <code>ok</code> ketika server aktif. Contoh lokal: <code>http://localhost:3000/health</code>.</div>
+        </section>
+
+        <!-- MENGUBAH WEBSITE -->
+        <section id="ubah" class="doc-section reveal doc-anchor">
+            <div class="section-title">
+                <h2>11. Cara Mengubah <span>Website</span></h2>
+                <p>Lokasi pengeditan konten dan tampilan.</p>
+            </div>
+            <div class="doc-grid">
+                <article class="doc-card">
+                    <h3>Mengubah nama dan deskripsi</h3>
+                    <p>Edit teks langsung pada bagian yang sesuai di <code>index.html</code>, misalnya judul hero, About, Skills, Hobbies, dan footer. Saat ini halaman utama belum membaca objek dari <code>content.js</code>.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Mengganti gambar profil</h3>
+                    <p>Ganti file <code>logo.png</code> dengan gambar baru menggunakan nama yang sama, atau ubah atribut <code>src</code> pada gambar di bagian kartu profil <code>index.html</code>.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Mengubah kontak</h3>
+                    <p>Ubah URL tautan WhatsApp, Gmail, TikTok, dan GitHub pada bagian Contact di <code>index.html</code>. Pastikan nomor dan alamat tujuan benar sebelum dipublikasikan.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Mengubah tampilan</h3>
+                    <p>Gunakan <code>style.css</code> untuk tema, warna, navbar, tombol, kartu, grid, form, dan responsif. Gunakan <code>wave-bg.css</code> khusus untuk latar gelombang.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Menambah mini game</h3>
+                    <p>Buka <code>games.html</code>, duplikasi satu blok <code>article.card.game-card</code>, ganti judul, deskripsi, ikon, dan tautan <code>href</code> ke file game baru.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Mengubah aturan Catur/Raft</h3>
+                    <p>Logika Catur berada di JavaScript tertanam <code>catur.html</code>. Sistem Raft berada di JavaScript tertanam <code>raft.html</code>. Buat salinan cadangan sebelum mengubah logika game.</p>
+                </article>
+            </div>
+            <h3 class="doc-subtitle">Menambahkan tautan halaman</h3>
+            <p class="doc-text">Untuk menambahkan halaman baru ke menu utama, tambahkan elemen tautan di dalam elemen <code>.nav-menu</code> pada <code>index.html</code>. Gunakan nama file relatif yang benar agar tautan bekerja pada hosting yang sama.</p>
+            <pre class="doc-code">&lt;a href="halaman-baru.html"&gt;Halaman Baru&lt;/a&gt;</pre>
+        </section>
+
+        <!-- PEMECAHAN MASALAH -->
+        <section id="pemecahan" class="doc-section reveal doc-anchor">
+            <div class="section-title">
+                <h2>12. Masalah <span>Umum</span></h2>
+                <p>Pemeriksaan awal saat ada bagian yang tidak berfungsi.</p>
+            </div>
+            <div class="doc-grid">
+                <article class="doc-card">
+                    <h3>Halaman tidak menemukan CSS</h3>
+                    <p>Pastikan <code>style.css</code> berada pada folder yang sama dengan halaman HTML. Pastikan <code>wave-bg.css</code> berada pada lokasi yang sama karena diimpor dengan path relatif.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Animasi atau menu tidak aktif</h3>
+                    <p>Pastikan halaman memuat <code>script.js</code> sebelum penutup <code>&lt;/body&gt;</code>, ID menu tidak berubah, dan browser mendukung JavaScript serta IntersectionObserver.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Tugas tidak tersimpan</h3>
+                    <p>Periksa apakah IndexedDB tersedia, ruang penyimpanan browser masih cukup, dan browser tidak memblokir penyimpanan situs. Coba muat ulang halaman setelah memeriksa pengaturan browser.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>File lampiran tidak bisa disimpan</h3>
+                    <p>Periksa batas maksimal 25 MB dan ruang penyimpanan browser. Jika browser kehabisan kuota, script menampilkan pesan bahwa penyimpanan mungkin penuh.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Raft hanya menampilkan layar kosong</h3>
+                    <p>Periksa koneksi internet dan apakah Three.js berhasil dimuat dari CDN. Pastikan browser mendukung WebGL dan perangkat tidak memblokir skrip eksternal.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Multiplayer tidak tersambung</h3>
+                    <p>Pastikan server Node.js aktif, port bisa dijangkau dari jaringan, WebSocket diizinkan firewall/proxy, dan reverse proxy meneruskan koneksi Upgrade.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Voice chat tidak aktif</h3>
+                    <p>Voice chat memerlukan HTTPS atau localhost, izin mikrofon, perangkat input audio, dan dukungan WebRTC dari browser.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Simpanan Raft tidak muncul</h3>
+                    <p>Periksa apakah game dibuka dengan profil browser dan alamat situs yang sama. LocalStorage tiap origin terpisah dan bisa terhapus saat data situs dibersihkan.</p>
+                </article>
+            </div>
+        </section>
+
+        <!-- CATATAN TEKNIS -->
+        <section id="catatan" class="doc-section reveal doc-anchor">
+            <div class="section-title">
+                <h2>13. Catatan <span>Teknis</span></h2>
+                <p>Hal-hal yang penting diketahui sebelum mengembangkan proyek lebih jauh.</p>
+            </div>
+            <div class="doc-card">
+                <h3>Batasan dan perilaku yang teridentifikasi</h3>
+                <ul>
+                    <li><strong>content.js belum terhubung:</strong> objek <code>PORTFOLIO_CONTENT</code> ada di file tersebut, tetapi <code>index.html</code> tidak memanggilnya. Konten yang tampil sekarang ditulis langsung di HTML.</li>
+                    <li><strong>File & Tugas bersifat lokal:</strong> tidak ada unggah file ke server, akun, atau sinkronisasi antarperangkat. File disimpan sebagai Blob di IndexedDB browser.</li>
+                    <li><strong>GitHub Pages adalah hosting statis:</strong> halaman utama dan game satu pemain dapat disajikan, tetapi Node.js/WebSocket multiplayer harus dijalankan pada server terpisah yang mendukung koneksi WebSocket.</li>
+                    <li><strong>Raft memakai aset eksternal:</strong> Three.js r128 dan Google Fonts dimuat dari layanan luar, sehingga koneksi internet dapat dibutuhkan.</li>
+                    <li><strong>Catur memiliki aturan khusus:</strong> raja tidak dilindungi oleh aturan skak; raja dapat dimakan dan itu langsung mengakhiri game.</li>
+                    <li><strong>Server menyembunyikan file tertentu:</strong> <code>server.js</code> tidak menyajikan file server, <code>package.json</code>, <code>package-lock.json</code>, direktori <code>node_modules</code>, serta path tersembunyi.</li>
+                </ul>
+            </div>
+            <div class="doc-callout">
+                <strong>Keamanan operasional:</strong> jangan menaruh password, token rahasia, atau kredensial pribadi pada file HTML/JavaScript yang dikirim ke browser.
+                Jangan membagikan akses server atau data pemain kepada orang yang tidak dipercaya.
+            </div>
+            <p class="doc-text">Dokumentasi ini menjelaskan implementasi yang terdapat pada paket proyek saat ini. Apabila kode diubah, bagian yang terdampak perlu diperbarui agar dokumentasi tetap sesuai.</p>
+            <div class="doc-footer-links">
+                <a href="index.html">← Kembali ke Beranda</a>
+                <a href="file.html">Buka File & Tugas</a>
+                <a href="games.html">Pilih Mini Games</a>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <p>© 2026 fatur.dev | Dokumentasi Website</p>
+    </footer>
+
+    <!-- Memakai script yang sama dengan halaman utama: scroll reveal + hamburger.
+         Modul IndexedDB hanya berjalan jika elemen form File & Tugas memang tersedia. -->
+    <script src="script.js"></script>
+
+    <!-- PERBAIKAN SPASI KOSONG PANJANG: observer di script.js memakai threshold 0.15
+         (15% bagian section harus terlihat). Section yang sangat panjang, seperti #raft,
+         tingginya melebihi sekitar 6,6x tinggi layar sehingga tidak pernah mencapai 15%
+         dan tetap transparan, yang tampak sebagai ruang kosong di tengah halaman.
+         Di sini setiap .reveal ditampilkan begitu mulai masuk layar, berapa pun tingginya. -->
+    <script>
+        (function () {
+            var observer = new IntersectionObserver(function (entries) {
+                entries.forEach(function (entry) {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add("show");
+                        observer.unobserve(entry.target);
+                    }
+                });
+            }, { threshold: 0, rootMargin: "0px 0px -60px 0px" });
+
+            document.querySelectorAll(".reveal").forEach(function (element) {
+                observer.observe(element);
+            });
+        })();
+    </script>
+</body>
+</html>

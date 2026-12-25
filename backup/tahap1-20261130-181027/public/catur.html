@@ -1,0 +1,1601 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Catur</title>
+
+<link rel="stylesheet" href="wave-bg.css">
+
+<style>
+    * {
+        box-sizing: border-box;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background:
+            radial-gradient(circle at 50% 35%, #174c50 0%, #0c3034 55%, #061d20 100%);
+        font-family: Arial, Helvetica, sans-serif;
+        user-select: none;
+        touch-action: none;
+    }
+
+    body {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+    }
+
+    #app {
+        position: relative;
+        width: 100%;
+        max-width: 760px;
+        height: 100%;
+        min-height: 100dvh;
+        overflow: hidden;
+    }
+
+    .turn-label {
+        position: absolute;
+        top: 24px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 10;
+        color: #f1dfb6;
+        font-size: 14px;
+        font-weight: 800;
+        letter-spacing: 1.5px;
+        text-shadow: 0 2px 3px rgba(0,0,0,.5);
+    }
+
+    .game-area {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        padding: 40px 14px 20px;
+    }
+
+    .board-wrap {
+        width: min(94vw, 680px);
+        aspect-ratio: 1 / 1;
+        position: relative;
+        perspective: 1000px;
+        filter: drop-shadow(0 18px 20px rgba(0,0,0,.38));
+    }
+
+    .board-wrap::before {
+        content: "";
+        position: absolute;
+        inset: -18px;
+        border-radius: 8px;
+        background:
+            linear-gradient(135deg, #8d572d, #4a2918 45%, #7a4624 70%, #3b2115);
+        box-shadow:
+            inset 0 0 0 3px rgba(228,178,99,.22),
+            0 8px 0 rgba(0,0,0,.22);
+        z-index: -1;
+    }
+
+    .board {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        grid-template-columns: repeat(8, 1fr);
+        grid-template-rows: repeat(8, 1fr);
+        border: 4px solid #2a160d;
+        background: #2a160d;
+        overflow: hidden;
+        border-radius: 2px;
+    }
+
+    .square {
+        position: relative;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        overflow: hidden;
+    }
+
+    .light {
+        background:
+            linear-gradient(135deg, #e7d29c 0%, #c7ad70 100%);
+    }
+
+    .dark {
+        background:
+            linear-gradient(135deg, #674124 0%, #382218 100%);
+    }
+
+    .square.selected::after {
+        content: "";
+        position: absolute;
+        inset: 8%;
+        border: 3px solid rgba(255, 210, 90, .9);
+        border-radius: 5px;
+        box-shadow: 0 0 14px rgba(255, 197, 55, .35);
+        pointer-events: none;
+    }
+
+    .coord-file,
+    .coord-rank {
+        position: absolute;
+        z-index: 2;
+        font-size: clamp(9px, 2.4vw, 15px);
+        font-weight: 900;
+        opacity: .8;
+        pointer-events: none;
+        text-shadow: 0 1px 2px rgba(0,0,0,.25);
+    }
+
+    .coord-file {
+        left: 4px;
+        bottom: 2px;
+    }
+
+    .coord-rank {
+        top: 2px;
+        left: 4px;
+    }
+
+    .light .coord-file,
+    .light .coord-rank {
+        color: #65421e;
+    }
+
+    .dark .coord-file,
+    .dark .coord-rank {
+        color: #e7cd94;
+    }
+
+    .piece {
+        position: relative;
+        z-index: 3;
+        display: block;
+        line-height: 1;
+        font-family:
+            "Noto Sans Symbols 2",
+            "DejaVu Sans",
+            serif;
+        font-size: clamp(34px, 9vw, 72px);
+        transition:
+            transform .48s cubic-bezier(.2,.82,.25,1),
+            filter .2s ease;
+        pointer-events: none;
+        will-change: transform;
+    }
+
+    .piece.white {
+        color: #fff4d8;
+        text-shadow:
+            0 2px 0 #c8b58f,
+            0 5px 6px rgba(0,0,0,.5);
+        filter: drop-shadow(0 3px 2px rgba(0,0,0,.34));
+    }
+
+    .piece.black {
+        color: #18120e;
+        text-shadow:
+            0 1px 0 #6d5540,
+            0 5px 7px rgba(0,0,0,.58);
+        filter: drop-shadow(0 3px 2px rgba(0,0,0,.4));
+    }
+
+    /* ---------- Sorotan langkah terakhir ---------- */
+
+    .square.last {
+        box-shadow: inset 0 0 0 100px rgba(255, 214, 90, .24);
+    }
+
+    .turn-label {
+        white-space: nowrap;
+    }
+
+
+    /* ---------- Tombol ikon ---------- */
+
+    .icon-btn {
+        position: absolute;
+        top: 14px;
+        z-index: 11;
+        width: 38px;
+        height: 38px;
+        padding: 0;
+        border: 1px solid rgba(241, 223, 182, .4);
+        border-radius: 50%;
+        background: rgba(0, 0, 0, .28);
+        color: #f1dfb6;
+        font-size: 18px;
+        font-weight: 800;
+        line-height: 1;
+        cursor: pointer;
+    }
+
+    .icon-btn:active {
+        background: rgba(241, 223, 182, .22);
+    }
+
+    .icon-back,
+    .icon-left {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        text-decoration: none;
+    }
+
+    .icon-back  { left: 14px; }
+    .icon-left  { left: 58px; }
+    .icon-right { right: 14px; }
+
+    /* ---------- Overlay umum ---------- */
+
+    .overlay {
+        position: absolute;
+        inset: 0;
+        z-index: 50;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        padding: 16px;
+        background: rgba(3, 14, 16, .72);
+    }
+
+    .overlay[hidden],
+    .promo-overlay[hidden] {
+        display: none;
+    }
+
+    .card {
+        width: 100%;
+        max-width: 420px;
+        border-radius: 12px;
+        border: 2px solid rgba(228, 178, 99, .35);
+        background: linear-gradient(160deg, #3b2115, #24130c);
+        color: #f1dfb6;
+        box-shadow: 0 20px 40px rgba(0, 0, 0, .55);
+    }
+
+    .card-btn {
+        padding: 11px 18px;
+        border: 1px solid rgba(241, 223, 182, .45);
+        border-radius: 8px;
+        background: rgba(0, 0, 0, .25);
+        color: #f1dfb6;
+        font-size: 13px;
+        font-weight: 800;
+        letter-spacing: 1px;
+        cursor: pointer;
+    }
+
+    .card-btn.primary {
+        border-color: #e4b263;
+        background: #e4b263;
+        color: #2a160d;
+    }
+
+    .card-btn:active {
+        filter: brightness(.85);
+    }
+
+    /* ---------- Hasil akhir ---------- */
+
+    .go-card {
+        padding: 22px 20px;
+        text-align: center;
+    }
+
+    .go-result {
+        padding: 8px 0;
+    }
+
+    .go-result.flip {
+        transform: rotate(180deg);
+    }
+
+    .go-result h2 {
+        margin: 0 0 6px;
+        font-size: 28px;
+        letter-spacing: 2px;
+        color: #ffd56a;
+    }
+
+    .go-result p {
+        margin: 0;
+        font-size: 14px;
+        line-height: 1.5;
+    }
+
+    .card-actions {
+        display: flex;
+        justify-content: center;
+        gap: 10px;
+        margin-top: 14px;
+    }
+
+    /* ---------- Aturan permainan ---------- */
+
+    .rules-card {
+        display: flex;
+        flex-direction: column;
+        max-width: 520px;
+        max-height: 100%;
+        overflow: hidden;
+    }
+
+    .rules-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        padding: 14px 16px;
+        border-bottom: 1px solid rgba(228, 178, 99, .25);
+    }
+
+    .rules-head h2 {
+        margin: 0;
+        font-size: 15px;
+        letter-spacing: 1.5px;
+    }
+
+    .rules-body {
+        padding: 6px 18px 18px;
+        overflow-y: auto;
+        touch-action: pan-y;
+        -webkit-overflow-scrolling: touch;
+        font-size: 14px;
+        line-height: 1.55;
+    }
+
+    .rules-body h3 {
+        margin: 16px 0 4px;
+        font-size: 13px;
+        letter-spacing: 1.2px;
+        text-transform: uppercase;
+        color: #e4b263;
+    }
+
+    .rules-body p {
+        margin: 4px 0;
+    }
+
+    .rules-body ul {
+        margin: 4px 0;
+        padding-left: 20px;
+    }
+
+    .rules-body li {
+        margin: 3px 0;
+    }
+
+    .rules-note {
+        margin-top: 14px !important;
+        opacity: .75;
+    }
+
+    /* ---------- Dialog promosi ---------- */
+
+    .promo-overlay {
+        position: absolute;
+        inset: 0;
+        z-index: 20;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        background: rgba(3, 14, 16, .6);
+    }
+
+    .promo-dialog {
+        width: 92%;
+        padding: 12px;
+        border-radius: 10px;
+        border: 2px solid rgba(228, 178, 99, .4);
+        background: linear-gradient(160deg, #3b2115, #24130c);
+        color: #f1dfb6;
+        text-align: center;
+        box-shadow: 0 14px 30px rgba(0, 0, 0, .55);
+    }
+
+    /* Menghadap pemain hitam (duduk di sisi atas). */
+    .promo-dialog.flip {
+        transform: rotate(180deg);
+    }
+
+    .promo-title {
+        margin-bottom: 10px;
+        font-size: 12px;
+        font-weight: 800;
+        letter-spacing: 1.2px;
+    }
+
+    .promo-options {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 8px;
+    }
+
+    .promo-btn {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 2px;
+        padding: 6px 2px;
+        border: 2px solid rgba(228, 178, 99, .5);
+        border-radius: 8px;
+        cursor: pointer;
+    }
+
+    .promo-btn.for-white { background: #4a2918; }
+    .promo-btn.for-black { background: #e7d29c; }
+
+    .promo-btn:active {
+        filter: brightness(.85);
+    }
+
+    .promo-symbol {
+        font-family: "Noto Sans Symbols 2", "DejaVu Sans", serif;
+        font-size: clamp(32px, 9vw, 52px);
+        line-height: 1.1;
+    }
+
+    .promo-btn.for-white .promo-symbol {
+        color: #fff4d8;
+        text-shadow: 0 2px 4px rgba(0, 0, 0, .6);
+    }
+
+    .promo-btn.for-black .promo-symbol {
+        color: #18120e;
+    }
+
+    .promo-name {
+        font-size: 11px;
+        font-weight: 800;
+    }
+
+    .promo-btn.for-white .promo-name { color: #f1dfb6; }
+    .promo-btn.for-black .promo-name { color: #3b2115; }
+
+    @media (max-width: 400px) {
+        .turn-label {
+            font-size: 11px;
+            letter-spacing: .6px;
+        }
+    }
+
+    @media (max-height: 760px) {
+        .icon-btn {
+            top: 8px;
+        }
+
+        .turn-label {
+            top: 12px;
+            font-size: 12px;
+        }
+
+        .game-area {
+            padding-top: 28px;
+        }
+
+        .board-wrap::before {
+            inset: -12px;
+        }
+    }
+</style>
+</head>
+
+<body>
+<div id="app">
+    <div class="turn-label" id="turnLabel">GILIRAN: PUTIH</div>
+
+    <a class="icon-btn icon-back" href="games.html"
+       aria-label="Kembali ke daftar game" title="Kembali ke daftar game">&larr;</a>
+    <button type="button" class="icon-btn icon-left" id="btnRules"
+            aria-label="Aturan permainan" title="Aturan permainan">?</button>
+    <button type="button" class="icon-btn icon-right" id="btnNew"
+            aria-label="Game baru" title="Game baru">&#8635;</button>
+
+    <main class="game-area">
+        <div class="board-wrap">
+            <div id="board" class="board"></div>
+
+            <!-- Promosi pion -->
+            <div class="promo-overlay" id="promoOverlay" hidden>
+                <div class="promo-dialog" id="promoDialog">
+                    <div class="promo-title">PROMOSI PION &mdash; PILIH BIDAK</div>
+                    <div class="promo-options" id="promoOptions"></div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Hasil akhir permainan -->
+    <div class="overlay" id="gameOverOverlay" hidden>
+        <div class="card go-card" role="dialog" aria-live="polite">
+            <!-- Salinan terbalik untuk pemain di sisi seberang -->
+            <div class="go-result flip">
+                <h2 class="go-title"></h2>
+                <p class="go-text"></p>
+            </div>
+            <div class="go-result">
+                <h2 class="go-title"></h2>
+                <p class="go-text"></p>
+            </div>
+            <div class="card-actions">
+                <button type="button" class="card-btn primary" id="btnPlayAgain">Main Lagi</button>
+                <button type="button" class="card-btn" id="btnViewBoard">Lihat Papan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Aturan permainan -->
+    <div class="overlay" id="rulesOverlay" hidden>
+        <div class="card rules-card" role="dialog" aria-label="Aturan permainan">
+            <div class="rules-head">
+                <h2>ATURAN PERMAINAN</h2>
+                <button type="button" class="card-btn" id="btnRulesClose">Tutup</button>
+            </div>
+
+            <div class="rules-body">
+                <h3>Tujuan</h3>
+                <p>Makan raja lawan. Putih jalan lebih dulu, lalu bergantian.</p>
+
+                <h3>Cara bermain di sini</h3>
+                <ul>
+                    <li>Putih di bawah, hitam di atas. Bidak berputar 180° tiap giliran supaya menghadap pemain yang jalan.</li>
+                    <li>Ketuk bidak untuk memilih (kotaknya diberi bingkai kuning), lalu ketuk kotak tujuan.</li>
+                    <li>Ketuk bidak sendiri lain untuk ganti pilihan, atau ketuk kotak lain untuk membatalkan.</li>
+                    <li>Kotak kuning samar = langkah terakhir.</li>
+                </ul>
+
+                <h3>Gerakan bidak</h3>
+                <ul>
+                    <li><b>Raja</b>: 1 kotak ke segala arah.</li>
+                    <li><b>Ratu</b>: sejauh apa pun lurus atau diagonal.</li>
+                    <li><b>Benteng</b>: sejauh apa pun lurus (horizontal/vertikal).</li>
+                    <li><b>Gajah</b>: sejauh apa pun diagonal.</li>
+                    <li><b>Kuda</b>: bentuk huruf L (2+1 kotak) dan boleh melompati bidak lain.</li>
+                    <li><b>Pion</b>: maju 1 kotak (2 kotak dari posisi awal), makan secara diagonal 1 kotak ke depan. Tidak bisa mundur.</li>
+                </ul>
+                <p>Semua bidak kecuali kuda tidak boleh melompati bidak lain. Bidak lawan di kotak tujuan dimakan; bidak sendiri tidak boleh dimakan.</p>
+
+                <h3>Raja tidak dipaksa aman</h3>
+                <p>Tidak ada aturan skak paksa. Semua bidak (termasuk raja) bebas bergerak, walau rajamu sedang terancam. Kalau kamu blunder, lawan boleh langsung memakan rajamu, dan permainan selesai saat itu juga.</p>
+
+                <h3>Rokade</h3>
+                <p>Raja pindah 2 kotak ke arah benteng, lalu benteng melompat ke sisi seberang raja. Syaratnya:</p>
+                <ul>
+                    <li>Raja dan benteng tersebut belum pernah bergerak.</li>
+                    <li>Tidak ada bidak di antara raja dan benteng.</li>
+                </ul>
+                <p>Caranya: ketuk raja, lalu ketuk kotak 2 langkah di sampingnya.</p>
+
+                <h3>En passant</h3>
+                <p>Jika pion lawan maju 2 kotak dan berhenti tepat di samping pionmu, kamu boleh memakannya seolah-olah ia hanya maju 1 kotak. Kesempatan ini hanya berlaku di giliran berikutnya.</p>
+
+                <h3>Promosi pion</h3>
+                <p>Pion yang mencapai baris terakhir wajib berubah menjadi ratu, benteng, gajah, atau kuda (pilihan pemain). Boleh punya lebih dari satu ratu.</p>
+
+                <h3>Remis (seri)</h3>
+                <ul>
+                    <li><b>Pat</b>: pemain yang jalan tidak punya langkah sama sekali.</li>
+                    <li><b>Bahan tidak cukup</b>: tidak ada yang bisa lagi memakan raja lawan (raja lawan raja; raja + gajah atau kuda lawan raja; hanya gajah di warna kotak yang sama).</li>
+                    <li><b>Posisi berulang</b>: posisi yang sama (termasuk giliran, hak rokade, dan en passant) muncul 3 kali.</li>
+                    <li><b>Aturan 50 langkah</b>: 50 langkah masing-masing pemain tanpa pion bergerak dan tanpa bidak termakan.</li>
+                </ul>
+                <p class="rules-note">Tombol ↻ di pojok kanan atas memulai game baru.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+"use strict";
+
+// ============================================================
+// CATUR MOBILE
+// - Semua HTML + CSS + JS sudah digabung jadi satu file.
+// - Papan TIDAK ikut berputar.
+// - Hanya bidak yang berputar 180° setiap pergantian giliran.
+//
+// ATURAN YANG SUDAH ADA:
+// - Gerakan semua bidak (raja, ratu, benteng, gajah, kuda, pion)
+// - Tanpa skak paksa: raja boleh dibiarkan terancam, dan raja bisa
+//   dimakan. Raja dimakan = permainan selesai.
+// - Pat (tidak ada langkah sama sekali) = remis
+// - Rokade (kecil dan besar)
+// - En passant
+// - Promosi pion (ratu, benteng, gajah, kuda)
+// - Remis: bahan tidak cukup, posisi sama 3x, 50 langkah
+// ============================================================
+
+const boardElement = document.getElementById("board");
+const turnLabel = document.getElementById("turnLabel");
+
+const promoOverlay = document.getElementById("promoOverlay");
+const promoDialog = document.getElementById("promoDialog");
+const promoOptions = document.getElementById("promoOptions");
+
+const gameOverOverlay = document.getElementById("gameOverOverlay");
+const rulesOverlay = document.getElementById("rulesOverlay");
+
+const pieceSymbols = {
+    white: {
+        king: "♔",
+        queen: "♕",
+        rook: "♖",
+        bishop: "♗",
+        knight: "♘",
+        pawn: "♙"
+    },
+    black: {
+        king: "♚",
+        queen: "♛",
+        rook: "♜",
+        bishop: "♝",
+        knight: "♞",
+        pawn: "♟"
+    }
+};
+
+const promotionChoices = [
+    { type: "queen", name: "Ratu" },
+    { type: "rook", name: "Benteng" },
+    { type: "bishop", name: "Gajah" },
+    { type: "knight", name: "Kuda" }
+];
+
+let board = [];
+let turn = "white";
+let selected = null;
+let history = [];
+
+// 0 = posisi awal, 180 = setelah hitam jalan, 360 = putih, dst.
+let pieceRotation = 0;
+
+let showCoordinates = true;
+let animating = false;
+
+// ---- State aturan catur ----
+
+// Hak rokade: k = sisi raja (kecil), q = sisi ratu (besar)
+let castling = null;
+
+// Kotak yang dilewati pion setelah maju dua (target en passant)
+let enPassant = null;
+
+// Jumlah setengah-langkah sejak pion bergerak / ada bidak termakan
+let halfmoveClock = 0;
+
+// Hitungan kemunculan setiap posisi (untuk remis 3x)
+let positionCounts = {};
+
+// Langkah terakhir (untuk sorotan)
+let lastMove = null;
+
+// Pion yang menunggu dipilih hasil promosinya
+let pendingPromotion = null;
+
+// Status akhir permainan
+let gameOver = false;
+let gameResult = null;
+
+let gameOverTimer = null;
+
+
+// ============================================================
+// HELPER
+// ============================================================
+
+function opposite(color) {
+    return color === "white" ? "black" : "white";
+}
+
+function colorOf(piece) {
+    return piece ? piece.split("-")[0] : null;
+}
+
+function typeOf(piece) {
+    return piece ? piece.split("-")[1] : null;
+}
+
+function inBounds(row, col) {
+    return row >= 0 && row < 8 && col >= 0 && col < 8;
+}
+
+function copyBoard(b) {
+    return b.map(row => [...row]);
+}
+
+
+// ============================================================
+// RESET GAME
+// ============================================================
+
+function resetGame() {
+    board = [
+        [
+            "black-rook",
+            "black-knight",
+            "black-bishop",
+            "black-queen",
+            "black-king",
+            "black-bishop",
+            "black-knight",
+            "black-rook"
+        ],
+        [
+            "black-pawn", "black-pawn", "black-pawn", "black-pawn",
+            "black-pawn", "black-pawn", "black-pawn", "black-pawn"
+        ],
+        [null, null, null, null, null, null, null, null],
+        [null, null, null, null, null, null, null, null],
+        [null, null, null, null, null, null, null, null],
+        [null, null, null, null, null, null, null, null],
+        [
+            "white-pawn", "white-pawn", "white-pawn", "white-pawn",
+            "white-pawn", "white-pawn", "white-pawn", "white-pawn"
+        ],
+        [
+            "white-rook",
+            "white-knight",
+            "white-bishop",
+            "white-queen",
+            "white-king",
+            "white-bishop",
+            "white-knight",
+            "white-rook"
+        ]
+    ];
+
+    turn = "white";
+    selected = null;
+    history = [];
+    pieceRotation = 0;
+    animating = false;
+
+    castling = {
+        white: { k: true, q: true },
+        black: { k: true, q: true }
+    };
+    enPassant = null;
+    halfmoveClock = 0;
+    lastMove = null;
+    pendingPromotion = null;
+    gameOver = false;
+    gameResult = null;
+
+    clearTimeout(gameOverTimer);
+
+    positionCounts = {};
+    positionCounts[positionKey()] = 1;
+
+    hideOverlay(promoOverlay);
+    hideOverlay(gameOverOverlay);
+    hideOverlay(rulesOverlay);
+
+    drawBoard();
+    updateTurn();
+}
+
+
+// ============================================================
+// DRAW BOARD
+// ============================================================
+
+function drawBoard() {
+    boardElement.innerHTML = "";
+
+    for (let row = 0; row < 8; row++) {
+        for (let col = 0; col < 8; col++) {
+
+            const square = document.createElement("div");
+
+            square.className =
+                "square " +
+                ((row + col) % 2 === 0 ? "light" : "dark");
+
+            square.dataset.row = row;
+            square.dataset.col = col;
+
+            // Koordinat file
+            if (showCoordinates && row === 7) {
+                const file = document.createElement("span");
+                file.className = "coord-file";
+                file.textContent = String.fromCharCode(97 + col);
+
+                // Koordinat tetap tegak.
+                file.style.transform = `rotateZ(${-pieceRotation}deg)`;
+
+                square.appendChild(file);
+            }
+
+            // Koordinat rank
+            if (showCoordinates && col === 0) {
+                const rank = document.createElement("span");
+                rank.className = "coord-rank";
+                rank.textContent = 8 - row;
+
+                // Koordinat tetap tegak.
+                rank.style.transform = `rotateZ(${-pieceRotation}deg)`;
+
+                square.appendChild(rank);
+            }
+
+            // Langkah terakhir
+            if (
+                lastMove &&
+                (
+                    (lastMove.from.row === row && lastMove.from.col === col) ||
+                    (lastMove.to.row === row && lastMove.to.col === col)
+                )
+            ) {
+                square.classList.add("last");
+            }
+
+            // Kotak dipilih
+            if (
+                selected &&
+                selected.row === row &&
+                selected.col === col
+            ) {
+                square.classList.add("selected");
+            }
+
+            // Bidak
+            const currentPiece = board[row][col];
+
+            if (currentPiece) {
+                const [color, type] = currentPiece.split("-");
+
+                const pieceElement = document.createElement("span");
+                pieceElement.className = `piece ${color}`;
+                pieceElement.textContent = pieceSymbols[color][type];
+                pieceElement.dataset.type = type;
+
+                // Hanya bidak yang diputar.
+                pieceElement.style.transform =
+                    `rotateZ(${pieceRotation}deg)`;
+
+                square.appendChild(pieceElement);
+            }
+
+            square.addEventListener("click", () => clickSquare(row, col));
+
+            boardElement.appendChild(square);
+        }
+    }
+}
+
+
+// ============================================================
+// UPDATE TURN
+// ============================================================
+
+function updateTurn() {
+    if (gameOver && gameResult) {
+        turnLabel.textContent = gameResult.label;
+        return;
+    }
+
+    const name = turn === "white" ? "PUTIH" : "HITAM";
+
+    turnLabel.textContent = `GILIRAN: ${name}`;
+}
+
+
+// ============================================================
+// CLICK SQUARE
+// ============================================================
+
+function clickSquare(row, col) {
+    if (animating || gameOver || pendingPromotion) return;
+
+    const targetPiece = board[row][col];
+
+    // Belum ada bidak yang dipilih.
+    if (!selected) {
+        if (!targetPiece) return;
+
+        const [color] = targetPiece.split("-");
+
+        if (color !== turn) return;
+
+        selected = { row, col };
+        drawBoard();
+        return;
+    }
+
+    // Klik bidak sendiri untuk pindah pilihan.
+    if (targetPiece) {
+        const [color] = targetPiece.split("-");
+
+        if (color === turn) {
+            selected = { row, col };
+            drawBoard();
+            return;
+        }
+    }
+
+    // Coba gerakkan bidak.
+    const kind = getLegalMoveKind(selected.row, selected.col, row, col);
+
+    if (kind) {
+        executeMove(selected.row, selected.col, row, col, kind);
+        return;
+    }
+
+    // Klik kosong/tidak valid -> batalkan pilihan.
+    selected = null;
+    drawBoard();
+}
+
+
+// ============================================================
+// JALANKAN LANGKAH
+// ============================================================
+
+function executeMove(r1, c1, r2, c2, kind) {
+    saveHistory();
+
+    const piece = board[r1][c1];
+    const [color, type] = piece.split("-");
+
+    const isCapture = !!board[r2][c2] || kind === "enpassant";
+
+    board = applyMove(board, r1, c1, r2, c2, kind);
+
+    updateCastlingRights(piece, r1, c1, r2, c2);
+
+    // Target en passant hanya ada tepat setelah pion maju dua kotak.
+    if (type === "pawn" && Math.abs(r2 - r1) === 2) {
+        enPassant = { row: (r1 + r2) / 2, col: c1 };
+    } else {
+        enPassant = null;
+    }
+
+    // Aturan 50 langkah.
+    if (type === "pawn" || isCapture) {
+        halfmoveClock = 0;
+    } else {
+        halfmoveClock++;
+    }
+
+    lastMove = {
+        from: { row: r1, col: c1 },
+        to: { row: r2, col: c2 }
+    };
+
+    selected = null;
+
+    // Promosi pion: tunggu pemain memilih bidak.
+    const promotionRow = color === "white" ? 0 : 7;
+
+    if (type === "pawn" && r2 === promotionRow) {
+        pendingPromotion = { row: r2, col: c2, color };
+        drawBoard();
+        showPromotionDialog(color);
+        return;
+    }
+
+    finishMove();
+}
+
+function updateCastlingRights(piece, r1, c1, r2, c2) {
+    const [color, type] = piece.split("-");
+
+    // Raja bergerak -> kehilangan dua hak rokade.
+    if (type === "king") {
+        castling[color].k = false;
+        castling[color].q = false;
+    }
+
+    // Benteng bergerak dari sudut, atau sudut dimakan -> hak hilang.
+    [[r1, c1], [r2, c2]].forEach(([r, c]) => {
+        if (r === 7 && c === 0) castling.white.q = false;
+        if (r === 7 && c === 7) castling.white.k = false;
+        if (r === 0 && c === 0) castling.black.q = false;
+        if (r === 0 && c === 7) castling.black.k = false;
+    });
+}
+
+
+// ============================================================
+// PROMOSI PION
+// ============================================================
+
+function showPromotionDialog(color) {
+    promoOptions.innerHTML = "";
+
+    promotionChoices.forEach(choice => {
+        const button = document.createElement("button");
+
+        button.type = "button";
+        button.className = `promo-btn for-${color}`;
+        button.setAttribute("aria-label", choice.name);
+
+        const symbol = document.createElement("span");
+        symbol.className = "promo-symbol";
+        symbol.textContent = pieceSymbols[color][choice.type];
+
+        const name = document.createElement("span");
+        name.className = "promo-name";
+        name.textContent = choice.name;
+
+        button.appendChild(symbol);
+        button.appendChild(name);
+
+        button.addEventListener("click", () => choosePromotion(choice.type));
+
+        promoOptions.appendChild(button);
+    });
+
+    // Dialog menghadap pemain yang sedang jalan.
+    promoDialog.classList.toggle("flip", color === "black");
+
+    showOverlay(promoOverlay);
+}
+
+function choosePromotion(type) {
+    if (!pendingPromotion) return;
+
+    const { row, col, color } = pendingPromotion;
+
+    board[row][col] = `${color}-${type}`;
+    pendingPromotion = null;
+
+    hideOverlay(promoOverlay);
+
+    finishMove();
+}
+
+
+// ============================================================
+// SELESAIKAN LANGKAH -> GANTI GILIRAN + CEK HASIL
+// ============================================================
+
+function finishMove() {
+    turn = opposite(turn);
+
+    const key = positionKey();
+    positionCounts[key] = (positionCounts[key] || 0) + 1;
+
+    const result = evaluateGame(key);
+
+    if (result) {
+        gameOver = true;
+        gameResult = result;
+    }
+
+    drawBoard();
+    updateTurn();
+    rotatePieces();
+
+    if (gameOver) {
+        // Beri waktu sebentar untuk melihat posisi akhir.
+        gameOverTimer = setTimeout(showGameOver, 700);
+    }
+}
+
+function evaluateGame(key) {
+    // Raja pemain yang akan jalan sudah dimakan -> lawannya menang.
+    if (!findKing(board, turn)) {
+        const winner = opposite(turn);
+        const winnerName = winner === "white" ? "Putih" : "Hitam";
+
+        return {
+            label: `${winnerName.toUpperCase()} MENANG`,
+            title: "RAJA DIMAKAN!",
+            text: `${winnerName} menang.`
+        };
+    }
+
+    // Tidak ada langkah sama sekali: remis (pat).
+    if (!hasAnyLegalMove(turn)) {
+        return {
+            label: "REMIS",
+            title: "REMIS",
+            text: "Pat (stalemate): pemain yang jalan tidak punya " +
+                  "langkah sama sekali."
+        };
+    }
+
+    if (hasInsufficientMaterial(board)) {
+        return {
+            label: "REMIS",
+            title: "REMIS",
+            text: "Bidak yang tersisa tidak cukup untuk memakan raja lawan."
+        };
+    }
+
+    if (positionCounts[key] >= 3) {
+        return {
+            label: "REMIS",
+            title: "REMIS",
+            text: "Posisi yang sama muncul tiga kali."
+        };
+    }
+
+    if (halfmoveClock >= 100) {
+        return {
+            label: "REMIS",
+            title: "REMIS",
+            text: "50 langkah tanpa pion bergerak atau bidak termakan."
+        };
+    }
+
+    return null;
+}
+
+
+// ============================================================
+// PUTAR BIDAK SAJA 180°
+// ============================================================
+
+function rotatePieces() {
+    animating = true;
+
+    pieceRotation += 180;
+
+    const pieces = boardElement.querySelectorAll(".piece");
+
+    pieces.forEach(piece => {
+        piece.style.transform = `rotateZ(${pieceRotation}deg)`;
+    });
+
+    const coords = boardElement.querySelectorAll(
+        ".coord-file, .coord-rank"
+    );
+
+    coords.forEach(coord => {
+        coord.style.transform = `rotateZ(${-pieceRotation}deg)`;
+    });
+
+    setTimeout(() => {
+        animating = false;
+    }, 500);
+}
+
+
+// ============================================================
+// CHESS RULES - GERAKAN BIDAK
+// ============================================================
+
+// Apakah bidak di (r1,c1) MENYERANG kotak (r2,c2)?
+// Hanya geometri gerakan, tanpa peduli isi kotak tujuan.
+// (Pion menyerang diagonal, bukan lurus.)
+function attacks(b, r1, c1, r2, c2) {
+    const piece = b[r1][c1];
+
+    if (!piece) return false;
+    if (r1 === r2 && c1 === c2) return false;
+
+    const [color, type] = piece.split("-");
+
+    const dr = r2 - r1;
+    const dc = c2 - c1;
+
+    const adr = Math.abs(dr);
+    const adc = Math.abs(dc);
+
+    switch (type) {
+        case "pawn":
+            return dr === (color === "white" ? -1 : 1) && adc === 1;
+
+        case "king":
+            return adr <= 1 && adc <= 1;
+
+        case "knight":
+            return (
+                (adr === 2 && adc === 1) ||
+                (adr === 1 && adc === 2)
+            );
+
+        case "rook":
+            return (dr === 0 || dc === 0) && clearPath(b, r1, c1, r2, c2);
+
+        case "bishop":
+            return adr === adc && clearPath(b, r1, c1, r2, c2);
+
+        case "queen":
+            return (
+                (dr === 0 || dc === 0 || adr === adc) &&
+                clearPath(b, r1, c1, r2, c2)
+            );
+    }
+
+    return false;
+}
+
+function findKing(b, color) {
+    for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+            if (b[r][c] === `${color}-king`) {
+                return { row: r, col: c };
+            }
+        }
+    }
+
+    return null;
+}
+
+// Jenis langkah menurut gerakan bidak SAJA (belum cek keamanan raja):
+// null | "normal" | "enpassant" | "castle"
+function getMoveKind(b, r1, c1, r2, c2) {
+    if (!inBounds(r1, c1) || !inBounds(r2, c2)) return null;
+    if (r1 === r2 && c1 === c2) return null;
+
+    const movingPiece = b[r1][c1];
+
+    if (!movingPiece) return null;
+
+    const [color, type] = movingPiece.split("-");
+
+    const target = b[r2][c2];
+
+    // Tidak boleh makan bidak sendiri.
+    if (target && colorOf(target) === color) {
+        return null;
+    }
+
+    const dr = r2 - r1;
+    const dc = c2 - c1;
+
+    const adc = Math.abs(dc);
+
+    // PAWN
+    if (type === "pawn") {
+        const direction = color === "white" ? -1 : 1;
+        const startRow = color === "white" ? 6 : 1;
+
+        // Maju satu.
+        if (dc === 0 && dr === direction && !target) {
+            return "normal";
+        }
+
+        // Maju dua dari posisi awal.
+        if (
+            dc === 0 &&
+            r1 === startRow &&
+            dr === direction * 2 &&
+            !target &&
+            !b[r1 + direction][c1]
+        ) {
+            return "normal";
+        }
+
+        // Makan diagonal.
+        if (adc === 1 && dr === direction && target) {
+            return "normal";
+        }
+
+        // En passant.
+        if (
+            adc === 1 &&
+            dr === direction &&
+            !target &&
+            enPassant &&
+            enPassant.row === r2 &&
+            enPassant.col === c2 &&
+            b[r1][c2] === `${opposite(color)}-pawn`
+        ) {
+            return "enpassant";
+        }
+
+        return null;
+    }
+
+    // KING
+    if (type === "king") {
+        // Langkah biasa satu kotak.
+        if (attacks(b, r1, c1, r2, c2)) {
+            return "normal";
+        }
+
+        // Rokade.
+        const homeRow = color === "white" ? 7 : 0;
+
+        if (dr === 0 && adc === 2 && r1 === homeRow && c1 === 4) {
+            return canCastle(b, color, dc > 0 ? "k" : "q") ? "castle" : null;
+        }
+
+        return null;
+    }
+
+    // KNIGHT / ROOK / BISHOP / QUEEN
+    return attacks(b, r1, c1, r2, c2) ? "normal" : null;
+}
+
+// Syarat rokade:
+// 1. Raja dan benteng belum pernah bergerak
+// 2. Tidak ada bidak di antara raja dan benteng
+// (Skak tidak dipaksakan, jadi kotak yang diserang tidak dicek.)
+function canCastle(b, color, side) {
+    if (!castling[color][side]) return false;
+
+    const row = color === "white" ? 7 : 0;
+    const rookCol = side === "k" ? 7 : 0;
+    const step = side === "k" ? 1 : -1;
+
+    if (b[row][4] !== `${color}-king`) return false;
+    if (b[row][rookCol] !== `${color}-rook`) return false;
+
+    for (let c = 4 + step; c !== rookCol; c += step) {
+        if (b[row][c]) return false;
+    }
+
+    return true;
+}
+
+// Terapkan langkah ke SALINAN papan (promosi diurus terpisah).
+function applyMove(b, r1, c1, r2, c2, kind) {
+    const nb = copyBoard(b);
+
+    nb[r2][c2] = nb[r1][c1];
+    nb[r1][c1] = null;
+
+    // En passant: pion lawan yang dimakan ada di samping, bukan di tujuan.
+    if (kind === "enpassant") {
+        nb[r1][c2] = null;
+    }
+
+    // Rokade: pindahkan benteng juga.
+    if (kind === "castle") {
+        if (c2 > c1) {
+            nb[r1][5] = nb[r1][7];
+            nb[r1][7] = null;
+        } else {
+            nb[r1][3] = nb[r1][0];
+            nb[r1][0] = null;
+        }
+    }
+
+    return nb;
+}
+
+// Jenis langkah yang boleh dilakukan. Skak TIDAK dipaksakan:
+// pemain boleh membiarkan rajanya terancam (dan rajanya bisa dimakan).
+function getLegalMoveKind(r1, c1, r2, c2) {
+    return getMoveKind(board, r1, c1, r2, c2);
+}
+
+function isValidMove(r1, c1, r2, c2) {
+    return getLegalMoveKind(r1, c1, r2, c2) !== null;
+}
+
+function hasAnyLegalMove(color) {
+    for (let r1 = 0; r1 < 8; r1++) {
+        for (let c1 = 0; c1 < 8; c1++) {
+            if (colorOf(board[r1][c1]) !== color) continue;
+
+            for (let r2 = 0; r2 < 8; r2++) {
+                for (let c2 = 0; c2 < 8; c2++) {
+                    if (isValidMove(r1, c1, r2, c2)) return true;
+                }
+            }
+        }
+    }
+
+    return false;
+}
+
+
+// ============================================================
+// CHECK PATH
+// ============================================================
+
+function clearPath(b, r1, c1, r2, c2) {
+    const dr = Math.sign(r2 - r1);
+    const dc = Math.sign(c2 - c1);
+
+    let r = r1 + dr;
+    let c = c1 + dc;
+
+    while (r !== r2 || c !== c2) {
+        if (b[r][c]) {
+            return false;
+        }
+
+        r += dr;
+        c += dc;
+    }
+
+    return true;
+}
+
+
+// ============================================================
+// REMIS: BAHAN TIDAK CUKUP
+// ============================================================
+
+// Remis otomatis jika tidak ada yang bisa lagi memakan raja lawan:
+// - Raja lawan raja
+// - Raja + gajah (atau kuda) lawan raja
+// - Hanya raja + gajah, semua gajah di warna kotak yang sama
+function hasInsufficientMaterial(b) {
+    const pieces = [];
+
+    for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+            const piece = b[r][c];
+
+            if (piece && typeOf(piece) !== "king") {
+                pieces.push({
+                    type: typeOf(piece),
+                    squareColor: (r + c) % 2
+                });
+            }
+        }
+    }
+
+    if (pieces.length === 0) return true;
+
+    if (
+        pieces.length === 1 &&
+        (pieces[0].type === "bishop" || pieces[0].type === "knight")
+    ) {
+        return true;
+    }
+
+    return (
+        pieces.every(p => p.type === "bishop") &&
+        pieces.every(p => p.squareColor === pieces[0].squareColor)
+    );
+}
+
+
+// ============================================================
+// REMIS: POSISI BERULANG
+// ============================================================
+
+// Apakah pemain yang jalan benar-benar bisa makan en passant?
+// (Hanya dihitung sebagai bagian "posisi" jika memang bisa.)
+function enPassantIsCapturable() {
+    if (!enPassant) return false;
+
+    const direction = turn === "white" ? -1 : 1;
+    const pawnRow = enPassant.row - direction;
+
+    for (const dc of [-1, 1]) {
+        const pawnCol = enPassant.col + dc;
+
+        if (!inBounds(pawnRow, pawnCol)) continue;
+
+        if (
+            board[pawnRow][pawnCol] === `${turn}-pawn` &&
+            getLegalMoveKind(
+                pawnRow, pawnCol, enPassant.row, enPassant.col
+            ) === "enpassant"
+        ) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// Posisi dianggap sama jika isi papan, giliran, hak rokade,
+// dan kemungkinan en passant sama.
+function positionKey() {
+    const boardText = board
+        .map(row => row.map(piece => piece || "-").join(","))
+        .join("/");
+
+    const castlingText =
+        (castling.white.k ? "K" : "") +
+        (castling.white.q ? "Q" : "") +
+        (castling.black.k ? "k" : "") +
+        (castling.black.q ? "q" : "");
+
+    const epText = enPassantIsCapturable()
+        ? `${enPassant.row}${enPassant.col}`
+        : "-";
+
+    return `${boardText} ${turn} ${castlingText} ${epText}`;
+}
+
+
+// ============================================================
+// HISTORY
+// ============================================================
+
+function saveHistory() {
+    history.push({
+        board: copyBoard(board),
+        turn,
+        pieceRotation,
+        castling: {
+            white: { ...castling.white },
+            black: { ...castling.black }
+        },
+        enPassant: enPassant ? { ...enPassant } : null,
+        halfmoveClock,
+        positionCounts: { ...positionCounts },
+        lastMove
+    });
+
+    if (history.length > 50) {
+        history.shift();
+    }
+}
+
+
+// ============================================================
+// OVERLAY (promosi, hasil akhir, aturan)
+// ============================================================
+
+function showOverlay(element) {
+    element.hidden = false;
+}
+
+function hideOverlay(element) {
+    element.hidden = true;
+}
+
+function showGameOver() {
+    if (!gameResult) return;
+
+    document.querySelectorAll(".go-title").forEach(el => {
+        el.textContent = gameResult.title;
+    });
+
+    document.querySelectorAll(".go-text").forEach(el => {
+        el.textContent = gameResult.text;
+    });
+
+    showOverlay(gameOverOverlay);
+}
+
+function newGameRequested() {
+    // Minta konfirmasi hanya jika game masih berjalan.
+    if (!gameOver && history.length > 0) {
+        if (!confirm("Mulai game baru? Permainan saat ini akan hilang.")) {
+            return;
+        }
+    }
+
+    resetGame();
+}
+
+document.getElementById("btnNew").addEventListener("click", newGameRequested);
+
+document.getElementById("btnRules").addEventListener("click", () => {
+    showOverlay(rulesOverlay);
+});
+
+document.getElementById("btnRulesClose").addEventListener("click", () => {
+    hideOverlay(rulesOverlay);
+});
+
+document.getElementById("btnPlayAgain").addEventListener("click", resetGame);
+
+document.getElementById("btnViewBoard").addEventListener("click", () => {
+    hideOverlay(gameOverOverlay);
+});
+
+document.addEventListener("keydown", e => {
+    if (e.key === "Escape") hideOverlay(rulesOverlay);
+});
+
+
+// ============================================================
+// KEYBOARD / TOUCH SAFETY
+// ============================================================
+
+document.addEventListener("gesturestart", e => e.preventDefault());
+document.addEventListener("gesturechange", e => e.preventDefault());
+document.addEventListener("gestureend", e => e.preventDefault());
+
+
+// ============================================================
+// START
+// ============================================================
+
+resetGame();
+</script>
+</body>
+</html>

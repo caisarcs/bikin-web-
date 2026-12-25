@@ -1,0 +1,30 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const PLAYER = require('../game/raft/js/player-state-core.js');
+const VALIDATION = require('../game/raft/js/server-validation-core.js');
+const source = fs.readFileSync('game/raft/js/raft.js', 'utf8');
+const html = fs.readFileSync('game/raft/index.html', 'utf8');
+
+const save = {
+  version: 3, savedAt: 123, difficulty: 'Normal',
+  inventory: { kayu: 5, plastik: 2 }, gear: { kapak: true }, researched: { kayu: true },
+  status: { hp: 90, f: 70, w: 80 }, hotbar: ['hook', 'kapak', null, null, null], selected: 1,
+  player: { x: 1, y: 2, z: 3 }, time: { tm: 10 }, cells: ['0,0'], props: []
+};
+const projected = PLAYER.snapshot(save);
+assert.deepEqual(projected, {
+  inventory: { kayu: 5, plastik: 2 }, gear: { kapak: true }, researched: { kayu: true },
+  status: { hp: 90, f: 70, w: 80 }, hotbar: ['hook', 'kapak', null, null, null], selected: 1, difficulty: 'Normal'
+}, 'snapshot profil hanya mengirim bidang yang disimpan server');
+assert.equal(VALIDATION.isPlayerState(projected), true, 'hasil proyeksi diterima validator server');
+projected.inventory.kayu = 999;
+assert.equal(save.inventory.kayu, 5, 'snapshot tidak berbagi referensi dengan save lokal');
+assert.equal(PLAYER.snapshot(null), null, 'input kosong ditolak dengan null');
+assert.match(source, /const\s+pers\s*=\s*\(\)\s*=>\s*RAFT_PLAYER_STATE\.snapshot\(saveData\(\)\)/,
+  'klien menyediakan fungsi pers yang dipakai timer dan pagehide');
+assert.match(source, /send\(\{t:'P',me:pers\(\)\}\)/,
+  'profil dikirim pada jalur penyimpanan periodik');
+assert.match(html, /player-state-core\.js[\s\S]*raft\.js/,
+  'helper profil dimuat sebelum kode gameplay');
+console.log('player-state-core: 8 pemeriksaan lulus');

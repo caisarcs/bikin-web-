@@ -1,0 +1,315 @@
+// Server situs + multiplayer Raft.  MAIN_FILE = index.js
+// WebSocket ditulis manual (tanpa paket "ws"), jadi cukup dependency express yang sudah ada.
+const express = require('express'), path = require('path'), fs = require('fs'), crypto = require('crypto');
+const app = express(), PUB = path.join(__dirname, 'public'), GAME = path.join(__dirname, 'game'), DATA = process.env.RAFT_DATA_DIR ? path.resolve(process.env.RAFT_DATA_DIR) : path.join(__dirname, 'data');
+const PORT = Number(process.env.PORT) || 3000, HOST = '0.0.0.0', MAXP = +process.env.MAX_PLAYERS || 8, MAXF = 1.5e6;
+const ALLOWED_ORIGINS = String(process.env.RAFT_ALLOWED_ORIGINS || '').split(',').map(v => v.trim()).filter(Boolean);
+
+// ===== penyimpanan (folder data/, tidak bisa diunduh dari browser) =====
+const { isRaft, isPlayerState } = require('./game/raft/js/server-validation-core.js');
+const MPSEC = require('./game/raft/js/multiplayer-security-core.js');
+const { writeJsonAtomic } = require('./game/raft/js/persistence-core.js');
+const WebSocketFrames = require('./game/raft/js/websocket-frame-core.js');
+fs.mkdirSync(DATA, { recursive: true });
+const rd = (f, d) => { try { return JSON.parse(fs.readFileSync(path.join(DATA, f), 'utf8')); } catch (_) { return d; } };
+const SCHEMA = 1;   // versi skema data/world.json: { v, w: rakit, s: pelayaran }
+const rawPlayers = rd('players.json', {}), players = Object.create(null);
+if (rawPlayers && typeof rawPlayers === 'object' && !Array.isArray(rawPlayers)) {
+  for (const [uid, profile] of Object.entries(rawPlayers)) {
+    if (!/^[a-f0-9]{24}$/.test(uid) || !profile || typeof profile !== 'object' || Array.isArray(profile)) continue;
+    if (typeof profile.n !== 'string' || profile.n.length < 2 || profile.n.length > 16 || !/^[\p{L}\p{N} _.-]+$/u.test(profile.n)) continue;
+    players[uid] = { n: profile.n, me: isPlayerState(profile.me) ? profile.me : null };
+  }
+}
+const rawWorld = rd('world.json', { v: SCHEMA, w: null, s: null });
+if (!rawWorld || typeof rawWorld !== 'object' || Array.isArray(rawWorld)) throw new Error('world.json rusak');
+const validStory = MPSEC.validStory;
+const world = { v: SCHEMA, rev: Number.isSafeInteger(rawWorld.rev) && rawWorld.rev >= 0 ? rawWorld.rev : 0, w: null, s: null };
+if (rawWorld.w == null || isRaft(rawWorld.w)) world.w = rawWorld.w;
+else console.warn('[F5] world.w tidak valid; snapshot rakit diabaikan agar server tidak crash.');
+if (rawWorld.s == null || validStory(rawWorld.s)) world.s = rawWorld.s;
+else console.warn('[F5] world.s tidak valid; snapshot pelayaran diabaikan.');
+let tm = 0;
+const flush = () => {
+  if (tm) clearTimeout(tm);
+  tm = 0;
+  let success = true;
+  for (const [file, value] of [['players.json', players], ['world.json', world]]) {
+    try { writeJsonAtomic(DATA, file, value); }
+    catch (error) { success = false; console.error(`[F5] Gagal menyimpan ${file}:`, error); }
+  }
+  return success;
+};
+const save = () => { if (!tm) tm = setTimeout(flush, 4000); };
+const ck = h => Object.fromEntries(String(h || '').split(';').map(s => s.trim().split('=')).filter(a => a[0]).map(a => [a[0], a.slice(1).join('=')]));
+const okId = s => /^[a-f0-9]{24}$/.test(s || '');
+// Snapshot rakit dan profil pemain divalidasi oleh helper F5 sebelum diterima.
+const okRaft = isRaft;
+
+// ===== HTTP =====
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  if (/^\/(server\.js|package(-lock)?\.json)$/i.test(req.path)) return res.sendStatus(404);
+  if (!okId(ck(req.headers.cookie).rid)) res.cookie('rid', crypto.randomBytes(12).toString('hex'), { maxAge: 31536e6, httpOnly: true, sameSite: 'lax', secure: !!req.secure });
+  next();
+});
+// Mini-game dipisah dari public/ agar tiap game punya folder dan aset sendiri.
+// URL lama tetap didukung sebagai alias untuk tautan/bookmark yang sudah ada.
+// Raft: halaman utama = game/raft/index.html (URL: /game/raft/). Server menyuntikkan window.MP=1
+// agar multiplayer aktif; tanpa server (hosting statis) game berjalan dalam mode lokal.
+const sendRaft = (_req, res) => fs.readFile(path.join(GAME, 'raft', 'index.html'), 'utf8', (e, h) => {
+  if (e) return res.sendStatus(500);
+  res.set('Cache-Control', 'no-cache').type('html').send(h.replace(/<head[^>]*>/i, m => m + '<script>window.MP=1</script>'));
+});
+// Alias lama -> halaman baru. Query string (mis. ?mp=wss://...) ikut dibawa.
+const toRaft = (req, res) => { const i = req.originalUrl.indexOf('?'); res.redirect(302, '/game/raft/' + (i >= 0 ? req.originalUrl.slice(i) : '')); };
+app.get('/raft.html', toRaft);
+app.get('/game/raft/raft.html', toRaft);
+app.get('/game/raft', (req, res) => req.path.endsWith('/') ? sendRaft(req, res) : toRaft(req, res));
+app.get('/game/raft/index.html', sendRaft);
+app.get('/catur.html', (_req, res) => res.redirect(302, '/game/catur/catur.html'));
+app.use('/game', express.static(GAME));
+app.use('/assets', express.static(path.join(PUB, 'assets')));
+app.use(express.static(PUB));
+app.get('/', (_req, res) => res.sendFile(path.join(PUB, 'index.html')));
+const server = app.listen(PORT, HOST, () => console.log(`KiosPanel + Raft multiplayer berjalan di ${HOST}:${PORT}`));
+
+// ===== monster pulau =====
+// hp/damage disetel terhadap senjata: parang 14, tombak 20, kapak 26, tombak besi 34, panah 18/30
+const MT = {
+  crab:  { n: 'Kepiting Kelapa', e: '🦀', hp: 45,  d: 6,  sp: 2.4, c: 0xd0562f, sc: .7,  dr: { daging: [1, 1] } },
+  boar:  { n: 'Babi Hutan',      e: '🐗', hp: 90,  d: 10, sp: 3.4, c: 0x7a5233, sc: 1,   dr: { daging: [2, 3], kulit: [1, 1] } },
+  scorp: { n: 'Kalajengking',    e: '🦂', hp: 110, d: 13, sp: 3,   c: 0x9a7b1f, sc: .9,  dr: { daging: [1, 2], kulit: [0, 1] } },
+  bear:  { n: 'Beruang',         e: '🐻', hp: 260, d: 24, sp: 3.8, c: 0x4b3a2e, sc: 1.6, dr: { daging: [4, 6], kulit: [2, 3] } }
+};
+const MTC = Object.fromEntries(Object.entries(MT).map(([k, v]) => [k, { n: v.n, e: v.e, hp: v.hp, c: v.c, sc: v.sc }]));
+const ISR = [30, 32, 34, 34, 36, 34, 36, 34];   // radius tiap pulau (sama dengan di game/raft/js/raft.js)
+const SP = [['crab', 'crab'], ['crab', 'crab', 'boar'], ['boar', 'boar', 'crab'], ['boar', 'boar', 'scorp'],
+  ['scorp', 'scorp', 'boar', 'bear'], ['scorp', 'scorp', 'bear'], ['bear', 'bear', 'scorp', 'scorp'], []];
+let mid = 1;
+const mons = SP.map((l, i) => l.map((ty, k) => { const a = k * 2.4 + i, r = ISR[i] * .28, x = Math.cos(a) * r, z = Math.sin(a) * r;
+  return { id: mid++, ty, hx: x, hz: z, x, z, hp: MT[ty].hp, ry: 0, cd: 0, rt: 0, tx: x, tz: z, wt: 0, tg: 0 }; }));
+
+// ===== WebSocket manual =====
+const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
+let nid = 1, nextWorldProposal = 1;
+const cl = new Map();
+const pendingWorldProposals = new Map();
+let shuttingDown = false;
+function shutdown() {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  const persisted = flush();
+  for (const client of cl.values()) client.s.destroy();
+  server.close(() => process.exit(persisted ? 0 : 1));
+  const fallback = setTimeout(() => process.exit(persisted ? 0 : 1), 1000);
+  fallback.unref();
+}
+for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, shutdown);
+const num = v => (Number.isFinite(+v) ? Math.max(-5000, Math.min(5000, +v)) : 0);
+const clean = (s, n) => String(s).replace(/[\u0000-\u001f]/g, '').slice(0, n).trim();
+function frame(str) {
+  const b = Buffer.from(str), n = b.length; let h;
+  if (n < 126) h = Buffer.from([0x81, n]);
+  else if (n < 65536) { h = Buffer.alloc(4); h[0] = 0x81; h[1] = 126; h.writeUInt16BE(n, 2); }
+  else { h = Buffer.alloc(10); h[0] = 0x81; h[1] = 127; h.writeBigUInt64BE(BigInt(n), 2); }
+  return Buffer.concat([h, b]);
+}
+function controlFrame(opcode, payload = Buffer.alloc(0)) {
+  const data = Buffer.from(payload);
+  if (data.length > 125 || opcode < 8 || opcode > 10) throw new RangeError('WebSocket control frame tidak valid');
+  return Buffer.concat([Buffer.from([0x80 | opcode, data.length]), data]);
+}
+const ok = c => !c.s.destroyed && c.s.writableLength < 2e6;
+const tx = (c, o) => { if (ok(c)) c.s.write(frame(JSON.stringify(o))); };
+const bc = (o, ex) => { const f = frame(JSON.stringify(o)); cl.forEach(c => { if (c !== ex && c.j && ok(c)) c.s.write(f); }); };
+
+server.on('upgrade', (req, s) => {
+  const k = req.headers['sec-websocket-key'], uid = ck(req.headers.cookie).rid;
+  const decodedKey = typeof k === 'string' ? Buffer.from(k, 'base64') : Buffer.alloc(0);
+  const connectionTokens = String(req.headers.connection || '').toLowerCase().split(',').map(token => token.trim());
+  const requestPath = String(req.url || '').split('?')[0];
+  if (requestPath !== '/game/raft/' && requestPath !== '/game/raft' && requestPath !== '/raft.html') return s.destroy();
+  if (!MPSEC.sameOrigin(req.headers.origin, req.headers.host, ALLOWED_ORIGINS)
+    || !k || decodedKey.length !== 16 || decodedKey.toString('base64') !== k
+    || req.headers['sec-websocket-version'] !== '13'
+    || String(req.headers.upgrade).toLowerCase() !== 'websocket'
+    || !connectionTokens.includes('upgrade') || !okId(uid)) return s.destroy();
+  s.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' +
+    crypto.createHash('sha1').update(k + GUID).digest('base64') + '\r\n\r\n');
+  const c = { id: nid++, uid, s, buf: Buffer.alloc(0), frameState: { chunks: null, bytes: 0, fragments: 0 }, alive: 1, j: 0, n: '', x: 0, y: 0, z: 0, r: 0, il: null, lastIsland: -1, lastIslandAt: 0, lp: 0, lh: 0, rl: Object.create(null), msgWindowAt: 0, msgCount: 0 };
+  cl.set(c.id, c); s.setNoDelay(true);
+  s.on('data', d => onData(c, d)); s.on('error', () => {});
+  s.on('close', () => { cl.delete(c.id); if (c.j) {
+    for (const [token, proposal] of pendingWorldProposals) if (proposal.hostId === c.id) { pendingWorldProposals.delete(token); const sender = cl.get(proposal.from); if (sender && sender.j) sendWorldCorrection(sender, 'Host terputus; permintaan rakit dibatalkan.'); }
+    bc({ t: 'q', id: c.id }); bc({ t: 'c', n: 'Server', m: c.n + ' keluar.' }); const host = getHost(); bc({ t: 'H', id: host ? host.id : 0 });
+  } });
+});
+
+function onData(c, d) {
+  c.alive = 1;
+  // Bound the unparsed TCP buffer before concatenating attacker-controlled input.
+  if (d.length > MAXF * 2 + 28 || c.buf.length > MAXF * 2 + 28 - d.length) return c.s.destroy();
+  const parsed = WebSocketFrames.consume(Buffer.concat([c.buf, d]), c.frameState, MAXF);
+  c.buf = parsed.rest;
+  for (const item of parsed.frames) {
+    if (item.type === 'text') msg(c, item.data);
+    else if (item.type === 'ping') c.s.write(controlFrame(10, item.data));
+    else if (item.type === 'close') { c.s.end(controlFrame(8, item.data)); return; }
+    // Pong is only a liveness signal; any data already marks the connection alive.
+  }
+  if (parsed.error) return c.s.destroy();
+}
+
+function join(c, m) {
+  if (c.j) return;
+  let p = players[c.uid];
+  if (!p || !p.n) {                                   // pemain baru: harus membuat nama
+    const n = clean(m.n || '', 16);
+    if (!n) return tx(c, { t: 'w', need: 1 });
+    if (n.length < 2 || !/^[\p{L}\p{N} _.-]+$/u.test(n)) return tx(c, { t: 'e', m: 'Nama hanya huruf/angka, 2-16 karakter.' });
+    if (Object.values(players).some(q => q.n && q.n.toLowerCase() === n.toLowerCase())) return tx(c, { t: 'e', m: 'Nama itu sudah dipakai pemain lain.' });
+    p = players[c.uid] = { n, me: null }; save();
+  }
+  cl.forEach(o => { if (o.uid === c.uid && o !== c) o.s.destroy(); });   // satu akun = satu sesi
+  if ([...cl.values()].filter(o => o.j && o.uid !== c.uid).length >= MAXP) return tx(c, { t: 'e', m: 'Server penuh.' });
+  c.n = p.n; c.j = 1;
+  tx(c, { t: 'w', id: c.id, n: c.n, host: getHost() ? getHost().id : c.id, me: p.me, w: world.w, rev: world.rev, s: world.s, mt: MTC, vc: [...cl.values()].filter(o => o.j && o.vc).map(o => o.id) });
+  tx(c, { t: 'hi', id: c.id, n: c.n, o: [...cl.values()].filter(o => o !== c && o.j).map(o => ({ t: 'p', id: o.id, n: o.n, x: o.x, y: o.y, z: o.z, r: o.r })) });
+  bc({ t: 'c', n: 'Server', m: c.n + ' bergabung.' }, c);
+}
+
+function getHost() { return [...cl.values()].find(o => o.j) || null; }
+function sendWorldCorrection(c, note = 'Snapshot rakit tertinggal; dunia disinkronkan ulang.') {
+  tx(c, { t: 'WR', rev: world.rev, w: world.w, m: note });
+}
+function expireWorldProposals(now = Date.now()) {
+  for (const [token, proposal] of pendingWorldProposals) {
+    if (now - proposal.createdAt > 30000 || !cl.has(proposal.hostId)) {
+      pendingWorldProposals.delete(token);
+      const sender = cl.get(proposal.from);
+      if (sender && sender.j) sendWorldCorrection(sender, 'Permintaan perubahan rakit kedaluwarsa; dunia disinkronkan ulang.');
+    }
+  }
+}
+function acceptWorld(c, snapshot) {
+  world.w = snapshot;
+  world.rev = (Number.isSafeInteger(world.rev) ? world.rev : 0) + 1;
+  save();
+  bc({ t: 'W', w: world.w, rev: world.rev });
+}
+function msg(c, t) {
+  let m; try { m = JSON.parse(t); } catch (_) { return; }
+  if (!MPSEC.plainObject(m) || typeof m.t !== 'string' || m.t.length > 2) return;
+  const now = Date.now();
+  if (!MPSEC.allowGlobalRate(c, now)) return c.s.destroy();
+  if (!MPSEC.allowMessage(c.rl, m.t, now)) return;
+  if (m.t === 'j') return join(c, m);
+  if (!c.j) return;
+  if (m.t === 's') {                                   // posisi di rakit (maks ~20x/detik)
+    if (![m.x, m.y, m.z, m.r].every(Number.isFinite)) return;
+    if (now - c.lp < 45) return; c.lp = now;
+    c.x = num(m.x); c.y = num(m.y); c.z = num(m.z); c.r = num(m.r);
+    bc({ t: 'p', id: c.id, n: c.n, x: c.x, y: c.y, z: c.z, r: c.r }, c);
+  } else if (m.t === 'c' && typeof m.m === 'string') {
+    const x = clean(m.m, 120); if (x) bc({ t: 'c', n: c.n, m: x });
+  } else if (m.t === 'm') {                            // posisi pemain relatif pulau
+    if (!Number.isInteger(m.i)) return;
+    if (m.i === -1) { c.il = null; return; }
+    const i = m.i, x = m.x, z = m.z;
+    if (!MPSEC.validIslandPosition(i, x, z)) return;
+    if (c.lastIsland !== -1 && c.lastIsland !== i) {
+      if (Math.abs(c.lastIsland - i) !== 1 || now - c.lastIslandAt < 5000) return;
+      c.lastIsland = i; c.lastIslandAt = now;
+    } else if (c.lastIsland === -1) { c.lastIsland = i; c.lastIslandAt = now; }
+    if (c.il && c.il.i === i && !MPSEC.validMovement(c.il, { x, z }, now - c.il.t)) return;
+    c.il = { i, x, z, t: now };
+  } else if (m.t === 'h') {                            // serang monster: damage/jarak ditentukan server
+    const i = m.i, il = c.il;
+    if (!Number.isInteger(i) || !Number.isInteger(m.id) || typeof m.weapon !== 'string'
+      || !il || il.i !== i || now - il.t > 1200) return;
+    const profile = players[c.uid] && players[c.uid].me;
+    const rule = MPSEC.getWeaponRule(m.weapon, profile && profile.gear);
+    if (!rule || now - c.lh < rule.cooldown) return;
+    const mo = (mons[i] || []).find(q => q.id === m.id);
+    if (!mo || mo.hp <= 0) return;
+    if (Math.hypot(mo.x - il.x, mo.z - il.z) > rule.range + (MT[mo.ty].sc * .8) + .8) return;
+    c.lh = now;
+    const damage = m.weapon === 'busur' && m.ammo === 'panahbesi' ? 30 : rule.damage;
+    mo.hp -= damage; mo.tg = c.id;
+    if (mo.hp <= 0) {
+      mo.hp = 0; mo.rt = now + 120000;
+      const it = {}, T = MT[mo.ty];
+      for (const k in T.dr) { const [a, b] = T.dr[k], n = a + Math.floor(Math.random() * (b - a + 1)); if (n) it[k] = n; }
+      tx(c, { t: 'L', it, m: '🏆 ' + T.n + ' tumbang!' });
+    }
+  } else if (m.t === 'vc') {                           // voice chat: status nyala/mati
+    c.vc = m.on ? 1 : 0; bc({ t: 'vc', id: c.id, on: c.vc }, c);
+  } else if (m.t === 'V') {                            // voice chat: relay sinyal WebRTC antar pemain
+    const o = cl.get(m.to | 0);
+    if (o && o.j && o.vc && m.d && JSON.stringify(m.d).length < 8000) tx(o, { t: 'V', from: c.id, d: m.d });
+  } else if (m.t === 'W') {                            // hanya host yang mengesahkan snapshot rakit
+    expireWorldProposals(now);
+    if (!okRaft(m.w)) return;
+    if (m.base !== world.rev) return sendWorldCorrection(c);
+    const host = getHost();
+    if (host === c) {
+      if (m.proposal !== undefined) {
+        const proposal = pendingWorldProposals.get(m.proposal);
+        if (!proposal || proposal.hostId !== c.id || proposal.base !== world.rev) return sendWorldCorrection(c, 'Persetujuan perubahan rakit tidak valid.');
+        pendingWorldProposals.delete(m.proposal);
+      }
+      acceptWorld(c, m.w);
+    } else if (host) {
+      const token = nextWorldProposal++;
+      pendingWorldProposals.set(token, { from: c.id, hostId: host.id, base: world.rev, createdAt: now });
+      tx(host, { t: 'WP', proposal: token, from: c.id, base: world.rev, w: m.w });
+    }
+  } else if (m.t === 'WD') {                            // host menolak proposal snapshot dari pemain lain
+    expireWorldProposals(now);
+    const proposal = pendingWorldProposals.get(m.proposal);
+    if (getHost() === c && proposal && proposal.hostId === c.id) {
+      pendingWorldProposals.delete(m.proposal);
+      const sender = cl.get(proposal.from);
+      if (sender && sender.j) sendWorldCorrection(sender, 'Host menolak perubahan rakit yang diajukan.');
+    }
+  } else if (m.t === 'S') {                            // posisi pelayaran: hanya host dan payload tervalidasi
+    const host = getHost();
+    if (host === c && validStory(m.s)) {
+      const s = { D: Math.max(0, Math.min(1e7, m.s.D)), i: Math.max(0, Math.min(8, m.s.i)), r: m.s.r.map(v => (v ? 1 : 0)) };
+      world.s = s; save(); bc({ t: 'S', s }, c);
+    }
+  } else if (m.t === 'P') {                            // data pribadi pemain dengan validasi payload dan rate limit
+    if (players[c.uid] && isPlayerState(m.me)) { players[c.uid].me = m.me; save(); }
+  }
+}
+
+// ===== simulasi monster (10x/detik) =====
+setInterval(() => {
+  const now = Date.now(), dt = .1;
+  mons.forEach((L, i) => {
+    const near = [...cl.values()].filter(c => c.j && c.il && c.il.i === i && now - c.il.t < 3000);
+    for (const m of L) {
+      const T = MT[m.ty];
+      if (m.hp <= 0) { if (m.rt && now > m.rt) { m.hp = T.hp; m.x = m.hx; m.z = m.hz; m.rt = 0; } continue; }
+      if (m.cd > 0) m.cd -= dt;
+      let tg = null, bd = 1e9;
+      for (const c of near) { const d = Math.hypot(c.il.x - m.x, c.il.z - m.z); if (d < bd) { bd = d; tg = c; } }
+      let dx, dz, sp;
+      if (tg && bd < (m.hp < T.hp || m.tg === tg.id ? 24 : 15)) {
+        dx = tg.il.x - m.x; dz = tg.il.z - m.z; sp = T.sp;
+        if (bd < 1.5 + T.sc * .7) { sp = 0; if (m.cd <= 0) { m.cd = 1.3; tx(tg, { t: 'D', d: Math.round(T.d * (.8 + Math.random() * .4)), s: T.n }); } }
+      } else {
+        if (now > m.wt) { m.wt = now + 2500 + Math.random() * 3000; const a = Math.random() * 6.28, r = Math.random() * 9; m.tx = m.hx + Math.cos(a) * r; m.tz = m.hz + Math.sin(a) * r; }
+        dx = m.tx - m.x; dz = m.tz - m.z; sp = T.sp * .3;
+      }
+      const d = Math.hypot(dx, dz);
+      if (d > .2 && sp) { m.x += dx / d * sp * dt; m.z += dz / d * sp * dt; m.ry = Math.atan2(dx, dz); }
+      const rr = Math.hypot(m.x, m.z), lim = ISR[i] * .5;
+      if (rr > lim) { m.x *= lim / rr; m.z *= lim / rr; }
+    }
+    if (near.length) { const pk = { t: 'M', i, m: L.map(m => [m.id, m.ty, +m.x.toFixed(2), +m.z.toFixed(2), m.hp, +m.ry.toFixed(2)]) }; near.forEach(c => tx(c, pk)); }
+  });
+}, 100);
+
+setInterval(() => cl.forEach(c => { if (!c.alive) return c.s.destroy(); c.alive = 0; if (ok(c)) c.s.write(Buffer.from([0x89, 0])); }), 30000);

@@ -1,0 +1,136 @@
+/* RAFT graphics-core: logika murni sistem grafis (tanpa DOM dan tanpa THREE) agar bisa diuji di Node.
+   Isi: skema pengaturan, preset sebagai data, validasi, migrasi konfigurasi lama,
+   pembatas FPS, dan pengendali resolusi adaptif. Dipakai oleh js/graphics.js. */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else { root.RAFT = root.RAFT || {}; root.RAFT.graphicsCore = api; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  const KEY = 'rakit_gfx2', KEY_OLD = 'rakit_gfx', KEY_OLD_CUSTOM = 'rakit_k2';
+  const PRESET_IDS = ['verylow', 'low', 'medium', 'high', 'extreme', 'custom'];
+  const PRESET_LABEL = { verylow: 'Very Low', low: 'Low', medium: 'Medium', high: 'High', extreme: 'Extreme', custom: 'Kustom' };
+  const FPS_OPTIONS = [0, 30, 45, 60, 90, 120];                  // 0 = tanpa batas
+  // tingkat shadow: 0 mati, 1 = 512 PCF, 2 = 1024 PCF, 3 = 2048 PCFSoft, 4 = 4096 PCFSoft
+  const SHADOW = [{ size: 0, soft: false }, { size: 512, soft: false }, { size: 1024, soft: false }, { size: 2048, soft: true }, { size: 4096, soft: true }];
+  const SCHEMA = [
+    { key: 'resolution', type: 'range', min: .5, max: 2.5, step: .25, def: 1.5 },   // batas pixel ratio
+    { key: 'adaptiveResolution', type: 'bool', def: 1 },
+    { key: 'shadowQuality', type: 'enum', options: [0, 1, 2, 3, 4], def: 3 },
+    { key: 'exposure', type: 'range', min: .8, max: 1.4, step: .02, def: 1.04 },
+    { key: 'colorGrade', type: 'enum', options: [0, 1, 2], def: 1 },
+    { key: 'reflection', type: 'enum', options: [0, 1, 2], def: 1 },
+    { key: 'bloom', type: 'enum', options: [0, 1, 2], def: 1 },
+    { key: 'motionBlur', type: 'bool', def: 0 },
+    { key: 'lensFlare', type: 'bool', def: 1 },
+    { key: 'surfaceRelief', type: 'bool', def: 1 }
+  ];
+  const BY_KEY = {}; SCHEMA.forEach(s => { BY_KEY[s.key] = s; });
+  // Belum diimplementasikan (tidak ada di UI, tidak disimpan): peta jalan F3-F5.
+  const PLANNED = ['renderDistance', 'shadowDistance', 'waterQuality', 'textureQuality', 'antiAliasing', 'ambientOcclusion', 'volumetricLighting', 'particleQuality', 'foliageQuality', 'postProcessing'];
+  const PRESETS = {
+    verylow: { resolution: .5,   adaptiveResolution: 1, shadowQuality: 0, exposure: 1,    colorGrade: 0, reflection: 0, bloom: 0, motionBlur: 0, lensFlare: 0, surfaceRelief: 0 },
+    low:     { resolution: .75,  adaptiveResolution: 1, shadowQuality: 1, exposure: 1,    colorGrade: 0, reflection: 0, bloom: 0, motionBlur: 0, lensFlare: 0, surfaceRelief: 0 },
+    medium:  { resolution: 1,    adaptiveResolution: 1, shadowQuality: 2, exposure: 1,    colorGrade: 0, reflection: 0, bloom: 0, motionBlur: 0, lensFlare: 1, surfaceRelief: 0 },
+    high:    { resolution: 1.5,  adaptiveResolution: 1, shadowQuality: 3, exposure: 1.04, colorGrade: 1, reflection: 1, bloom: 1, motionBlur: 0, lensFlare: 1, surfaceRelief: 1 },
+    extreme: { resolution: 2.25, adaptiveResolution: 1, shadowQuality: 4, exposure: 1.1,  colorGrade: 2, reflection: 2, bloom: 2, motionBlur: 1, lensFlare: 1, surfaceRelief: 1 }
+  };
+  const SUPERSAMPLE = { extreme: 1.25 };                           // hanya Extreme boleh melebihi DPR perangkat
+
+  const isNum = v => typeof v === 'number' && isFinite(v);
+  function clampSetting(key, raw) {
+    const s = BY_KEY[key]; if (!s) return undefined;
+    if (s.type === 'bool') return (raw === true || raw === 1 || raw === '1') ? 1 : (raw === false || raw === 0 || raw === '0') ? 0 : s.def;
+    const n = (typeof raw === 'string' && raw.trim() !== '') ? Number(raw) : raw;
+    if (!isNum(n)) return s.def;
+    if (s.type === 'range') return Math.round(Math.min(s.max, Math.max(s.min, n)) * 100) / 100;
+    const r = Math.round(n); return s.options.indexOf(r) >= 0 ? r : s.def;
+  }
+  function sanitizeValues(obj) {
+    const src = obj && typeof obj === 'object' ? obj : {}, out = {};
+    SCHEMA.forEach(s => { out[s.key] = clampSetting(s.key, src[s.key]); });
+    return out;
+  }
+  const defaultPreset = coarse => coarse ? 'medium' : 'high';
+  const defaultCustom = () => sanitizeValues(PRESETS.high);
+  const defaultConfig = coarse => ({ v: 2, preset: defaultPreset(coarse), fps: 0, custom: defaultCustom() });
+  function normalizeConfig(raw, coarse) {
+    const d = defaultConfig(coarse);
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return d;
+    const preset = PRESET_IDS.indexOf(raw.preset) >= 0 ? raw.preset : d.preset;
+    const f = Number(raw.fps), fps = FPS_OPTIONS.indexOf(f) >= 0 ? f : 0;
+    return { v: 2, preset, fps, custom: sanitizeValues(raw.custom) };
+  }
+  // sh lama = ukuran shadow map (0..4096) -> tingkat baru
+  function shadowFromBytes(n) { if (n <= 0) return 0; if (n <= 768) return 1; if (n <= 1536) return 2; if (n <= 3072) return 3; return 4; }
+  // read(key) -> string | null. Tidak pernah melempar; tidak menghapus kunci lama.
+  function migrate(read, coarse) {
+    const get = k => { try { return read(k); } catch (_) { return null; } };
+    const cur = get(KEY);
+    if (cur != null) { try { const o = JSON.parse(cur); if (o && typeof o === 'object' && o.v === 2) return { cfg: normalizeConfig(o, coarse), source: 'v2' }; } catch (_) { } }
+    const cfg = defaultConfig(coarse); let legacy = false;
+    const op = get(KEY_OLD);
+    if (op != null && String(op).trim() !== '') { const i = Number(op); if (isNum(i) && Number.isInteger(i) && i >= 0 && i < PRESET_IDS.length) { cfg.preset = PRESET_IDS[i]; legacy = true; } }
+    const ok = get(KEY_OLD_CUSTOM);
+    if (ok != null) {
+      try {
+        const k = JSON.parse(ok);
+        if (k && typeof k === 'object' && !Array.isArray(k)) {
+          const c = {}, num = v => (typeof v === 'string' && v.trim() !== '') ? Number(v) : v;
+          if ('pr' in k) c.resolution = k.pr;
+          if ('sh' in k && isNum(num(k.sh))) c.shadowQuality = shadowFromBytes(num(k.sh));
+          if ('ex' in k) c.exposure = k.ex;
+          if ('rf' in k) c.reflection = k.rf; if ('bl' in k) c.bloom = k.bl; if ('mb' in k) c.motionBlur = k.mb;
+          if ('lf' in k) c.lensFlare = k.lf; if ('px' in k) c.surfaceRelief = k.px;
+          const base = Object.assign({}, cfg.custom, c);
+          base.colorGrade = clampSetting('resolution', base.resolution) >= 1.5 ? 1 : 0;   // perilaku lama: grade Kustom = 1 bila pr >= 1.5
+          cfg.custom = sanitizeValues(base); legacy = true;
+        }
+      } catch (_) { }
+    }
+    return { cfg, source: legacy ? 'legacy' : 'default' };
+  }
+  function resolve(cfg) {
+    const vals = cfg.preset === 'custom' ? cfg.custom : PRESETS[cfg.preset];
+    const out = Object.assign({}, vals); out.ss = SUPERSAMPLE[cfg.preset] || 1; out.shadow = SHADOW[out.shadowQuality]; return out;
+  }
+  function pixelRatioCap(s, dpr) { const d = isNum(dpr) && dpr > 0 ? dpr : 1; return Math.min(s.resolution, d * (s.ss || 1)); }
+  const adaptiveTarget = fpsLimit => Math.min(fpsLimit > 0 ? fpsLimit : 60, 60);
+
+  // Pembatas FPS (accumulator). pass(now) true = jalankan frame. Frame yang dilewati tidak mengubah waktu game.
+  function createLimiter() {
+    let limit = 0, interval = 0, next = 0, passed = 0, skipped = 0;
+    return {
+      set(fps) { limit = fps > 0 ? fps : 0; interval = limit ? 1000 / limit : 0; next = 0; },
+      pass(now) {
+        if (!interval) { passed++; return true; }
+        if (next && now + 1 < next) { skipped++; return false; }                 // toleransi jitter 1 ms
+        next = (next && now - next < interval) ? next + interval : now + interval; // jaga ritme; mulai ulang bila tertinggal > 1 interval
+        passed++; return true;
+      },
+      stats() { return { limit, passed, skipped }; }
+    };
+  }
+  // Resolusi adaptif: sample(now, {pr, cap, floor, target}) dipanggil tiap frame yang DIRENDER.
+  function createAdaptive() {
+    let t0 = 0, frames = 0, last = -1e9, hold = 0;
+    return {
+      reset(now, holdMs) { t0 = 0; frames = 0; hold = now + (holdMs == null ? 4000 : holdMs); },
+      idle() { t0 = 0; frames = 0; },
+      sample(now, st) {
+        if (!t0) { t0 = now; frames = 0; return null; }
+        frames++;
+        const el = now - t0; if (el < 1500) return null;
+        const fps = frames * 1000 / el; t0 = now; frames = 0;
+        if (now < hold || now - last < 3000) return null;
+        let q = st.pr;
+        if (fps < st.target * .8 && st.pr > st.floor) q = Math.max(st.floor, Math.round((st.pr - .15) * 1000) / 1000);
+        else if (fps > st.target * .95 && st.pr < st.cap) q = Math.min(st.cap, Math.round((st.pr + .1) * 1000) / 1000);
+        if (q === st.pr) return null;
+        last = now; return { pr: q, fps };
+      }
+    };
+  }
+  return { KEY, KEY_OLD, KEY_OLD_CUSTOM, PRESET_IDS, PRESET_LABEL, FPS_OPTIONS, SHADOW, SCHEMA, PLANNED, PRESETS, SUPERSAMPLE,
+    clampSetting, sanitizeValues, defaultConfig, defaultCustom, normalizeConfig, migrate, resolve, pixelRatioCap, adaptiveTarget, createLimiter, createAdaptive };
+});

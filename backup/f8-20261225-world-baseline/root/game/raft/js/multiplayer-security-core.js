@@ -1,0 +1,77 @@
+/* Pure multiplayer security rules shared by the server and regression tests. */
+'use strict';
+
+const ISLAND_RADII = Object.freeze([30, 32, 34, 34, 36, 34, 36, 34]);
+const WEAPONS = Object.freeze({
+  parang: Object.freeze({ damage: 14, range: 3.4, cooldown: 450 }),
+  tombak: Object.freeze({ damage: 20, range: 4.6, cooldown: 700 }),
+  kapak: Object.freeze({ damage: 26, range: 3.4, cooldown: 900 }),
+  tombakbesi: Object.freeze({ damage: 34, range: 4.8, cooldown: 800 }),
+  busur: Object.freeze({ damage: 18, range: 40, cooldown: 900 }),
+  belati: Object.freeze({ damage: 10, range: 2.8, cooldown: 280 }),
+  pedang: Object.freeze({ damage: 22, range: 3.8, cooldown: 450 }),
+  pedangbesi: Object.freeze({ damage: 36, range: 4, cooldown: 500 })
+});
+const MESSAGE_INTERVALS = Object.freeze({
+  s: 45, m: 90, h: 200, c: 400, vc: 300, V: 50, W: 250, S: 2500, P: 1000
+});
+
+function plainObject(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+function allowMessage(state, type, now, interval = MESSAGE_INTERVALS[type] || 1000) {
+  if (!state || !Number.isFinite(now) || !Number.isFinite(interval) || interval < 0) return false;
+  const last = state[type];
+  if (Number.isFinite(last) && now - last < interval) return false;
+  state[type] = now;
+  return true;
+}
+function allowGlobalRate(client, now, maxPerSecond = 80) {
+  if (!client || !Number.isFinite(now)) return false;
+  if (!Number.isFinite(client.msgWindowAt) || now - client.msgWindowAt >= 1000 || now < client.msgWindowAt) {
+    client.msgWindowAt = now;
+    client.msgCount = 0;
+  }
+  client.msgCount = (client.msgCount || 0) + 1;
+  return client.msgCount <= maxPerSecond;
+}
+function validIslandPosition(index, x, z) {
+  if (!Number.isInteger(index) || index < 0 || index >= ISLAND_RADII.length
+    || !Number.isFinite(x) || !Number.isFinite(z)) return false;
+  return Math.hypot(x, z) <= ISLAND_RADII[index] * 1.05;
+}
+function validMovement(previous, next, elapsedMs, maxSpeed = 14, tolerance = 2.5) {
+  if (!next || !Number.isFinite(next.x) || !Number.isFinite(next.z)) return false;
+  if (!previous) return true;
+  if (!Number.isFinite(elapsedMs) || elapsedMs <= 0) return false;
+  const distance = Math.hypot(next.x - previous.x, next.z - previous.z);
+  return distance <= maxSpeed * Math.min(elapsedMs, 5000) / 1000 + tolerance;
+}
+function getWeaponRule(weapon, gear) {
+  if (typeof weapon !== 'string' || !Object.hasOwn(WEAPONS, weapon) || !plainObject(gear)) return null;
+  const owned = gear[weapon] === true || gear[weapon] === 1;
+  return owned ? WEAPONS[weapon] : null;
+}
+function validStory(value) {
+  return plainObject(value)
+    && Object.keys(value).every(key => key === 'D' || key === 'i' || key === 'r')
+    && Number.isFinite(value.D) && value.D >= 0 && value.D <= 1e7
+    && Number.isInteger(value.i) && value.i >= 0 && value.i <= 8
+    && Array.isArray(value.r) && value.r.length <= 8
+    && value.r.every(flag => flag === 0 || flag === 1 || flag === true || flag === false);
+}
+function sameOrigin(origin, host, allowedOrigins = []) {
+  if (origin == null || origin === '') return true; // CLI/native clients may omit Origin.
+  if (typeof origin !== 'string' || typeof host !== 'string' || !host) return false;
+  try {
+    const parsed = new URL(origin);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+    if (parsed.host.toLowerCase() === host.toLowerCase()) return true;
+    return Array.isArray(allowedOrigins) && allowedOrigins.includes(parsed.origin);
+  } catch (_) { return false; }
+}
+
+module.exports = Object.freeze({ ISLAND_RADII, WEAPONS, MESSAGE_INTERVALS, plainObject, allowMessage,
+  allowGlobalRate, validIslandPosition, validMovement, getWeaponRule, validStory, sameOrigin });

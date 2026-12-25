@@ -1,0 +1,478 @@
+/* Styling Catur */
+* {
+        box-sizing: border-box;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background:
+            radial-gradient(circle at 50% 35%, #174c50 0%, #0c3034 55%, #061d20 100%);
+        font-family: Arial, Helvetica, sans-serif;
+        user-select: none;
+        touch-action: none;
+    }
+
+    body {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+    }
+
+    #app {
+        position: relative;
+        width: 100%;
+        max-width: 760px;
+        height: 100%;
+        min-height: 100dvh;
+        overflow: hidden;
+    }
+
+    .turn-label {
+        position: absolute;
+        top: 24px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 10;
+        color: #f1dfb6;
+        font-size: 14px;
+        font-weight: 800;
+        letter-spacing: 1.5px;
+        text-shadow: 0 2px 3px rgba(0,0,0,.5);
+    }
+
+    .game-area {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        padding: 40px 14px 20px;
+    }
+
+    .board-wrap {
+        width: min(94vw, 680px);
+        aspect-ratio: 1 / 1;
+        position: relative;
+        perspective: 1000px;
+        filter: drop-shadow(0 18px 20px rgba(0,0,0,.38));
+    }
+
+    .board-wrap::before {
+        content: "";
+        position: absolute;
+        inset: -18px;
+        border-radius: 8px;
+        background:
+            linear-gradient(135deg, #8d572d, #4a2918 45%, #7a4624 70%, #3b2115);
+        box-shadow:
+            inset 0 0 0 3px rgba(228,178,99,.22),
+            0 8px 0 rgba(0,0,0,.22);
+        z-index: -1;
+    }
+
+    .board {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        grid-template-columns: repeat(8, 1fr);
+        grid-template-rows: repeat(8, 1fr);
+        border: 4px solid #2a160d;
+        background: #2a160d;
+        overflow: hidden;
+        border-radius: 2px;
+    }
+
+    .square {
+        position: relative;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        overflow: hidden;
+    }
+
+    .light {
+        background:
+            linear-gradient(135deg, #e7d29c 0%, #c7ad70 100%);
+    }
+
+    .dark {
+        background:
+            linear-gradient(135deg, #674124 0%, #382218 100%);
+    }
+
+    .square.selected::after {
+        content: "";
+        position: absolute;
+        inset: 8%;
+        border: 3px solid rgba(255, 210, 90, .9);
+        border-radius: 5px;
+        box-shadow: 0 0 14px rgba(255, 197, 55, .35);
+        pointer-events: none;
+    }
+
+    .coord-file,
+    .coord-rank {
+        position: absolute;
+        z-index: 2;
+        font-size: clamp(9px, 2.4vw, 15px);
+        font-weight: 900;
+        opacity: .8;
+        pointer-events: none;
+        text-shadow: 0 1px 2px rgba(0,0,0,.25);
+    }
+
+    .coord-file {
+        left: 4px;
+        bottom: 2px;
+    }
+
+    .coord-rank {
+        top: 2px;
+        left: 4px;
+    }
+
+    .light .coord-file,
+    .light .coord-rank {
+        color: #65421e;
+    }
+
+    .dark .coord-file,
+    .dark .coord-rank {
+        color: #e7cd94;
+    }
+
+    .piece {
+        position: relative;
+        z-index: 3;
+        display: block;
+        line-height: 1;
+        font-family:
+            "Noto Sans Symbols 2",
+            "DejaVu Sans",
+            serif;
+        font-size: clamp(34px, 9vw, 72px);
+        transition:
+            transform .48s cubic-bezier(.2,.82,.25,1),
+            filter .2s ease;
+        pointer-events: none;
+        will-change: transform;
+    }
+
+    .piece.white {
+        color: #fff4d8;
+        text-shadow:
+            0 2px 0 #c8b58f,
+            0 5px 6px rgba(0,0,0,.5);
+        filter: drop-shadow(0 3px 2px rgba(0,0,0,.34));
+    }
+
+    .piece.black {
+        color: #18120e;
+        text-shadow:
+            0 1px 0 #6d5540,
+            0 5px 7px rgba(0,0,0,.58);
+        filter: drop-shadow(0 3px 2px rgba(0,0,0,.4));
+    }
+
+    /* ---------- Sorotan langkah terakhir ---------- */
+
+    .square.last {
+        box-shadow: inset 0 0 0 100px rgba(255, 214, 90, .24);
+    }
+
+    .turn-label {
+        white-space: nowrap;
+    }
+
+
+    /* ---------- Tombol ikon ---------- */
+
+    .icon-btn {
+        position: absolute;
+        top: 14px;
+        z-index: 11;
+        width: 38px;
+        height: 38px;
+        padding: 0;
+        border: 1px solid rgba(241, 223, 182, .4);
+        border-radius: 50%;
+        background: rgba(0, 0, 0, .28);
+        color: #f1dfb6;
+        font-size: 18px;
+        font-weight: 800;
+        line-height: 1;
+        cursor: pointer;
+    }
+
+    .icon-btn:active {
+        background: rgba(241, 223, 182, .22);
+    }
+
+    .icon-back,
+    .icon-left {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        text-decoration: none;
+    }
+
+    .icon-back  { left: 14px; }
+    .icon-left  { left: 58px; }
+    .icon-right { right: 14px; }
+
+    /* ---------- Overlay umum ---------- */
+
+    .overlay {
+        position: absolute;
+        inset: 0;
+        z-index: 50;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        padding: 16px;
+        background: rgba(3, 14, 16, .72);
+    }
+
+    .overlay[hidden],
+    .promo-overlay[hidden] {
+        display: none;
+    }
+
+    .card {
+        width: 100%;
+        max-width: 420px;
+        border-radius: 12px;
+        border: 2px solid rgba(228, 178, 99, .35);
+        background: linear-gradient(160deg, #3b2115, #24130c);
+        color: #f1dfb6;
+        box-shadow: 0 20px 40px rgba(0, 0, 0, .55);
+    }
+
+    .card-btn {
+        padding: 11px 18px;
+        border: 1px solid rgba(241, 223, 182, .45);
+        border-radius: 8px;
+        background: rgba(0, 0, 0, .25);
+        color: #f1dfb6;
+        font-size: 13px;
+        font-weight: 800;
+        letter-spacing: 1px;
+        cursor: pointer;
+    }
+
+    .card-btn.primary {
+        border-color: #e4b263;
+        background: #e4b263;
+        color: #2a160d;
+    }
+
+    .card-btn:active {
+        filter: brightness(.85);
+    }
+
+    /* ---------- Hasil akhir ---------- */
+
+    .go-card {
+        padding: 22px 20px;
+        text-align: center;
+    }
+
+    .go-result {
+        padding: 8px 0;
+    }
+
+    .go-result.flip {
+        transform: rotate(180deg);
+    }
+
+    .go-result h2 {
+        margin: 0 0 6px;
+        font-size: 28px;
+        letter-spacing: 2px;
+        color: #ffd56a;
+    }
+
+    .go-result p {
+        margin: 0;
+        font-size: 14px;
+        line-height: 1.5;
+    }
+
+    .card-actions {
+        display: flex;
+        justify-content: center;
+        gap: 10px;
+        margin-top: 14px;
+    }
+
+    /* ---------- Aturan permainan ---------- */
+
+    .rules-card {
+        display: flex;
+        flex-direction: column;
+        max-width: 520px;
+        max-height: 100%;
+        overflow: hidden;
+    }
+
+    .rules-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        padding: 14px 16px;
+        border-bottom: 1px solid rgba(228, 178, 99, .25);
+    }
+
+    .rules-head h2 {
+        margin: 0;
+        font-size: 15px;
+        letter-spacing: 1.5px;
+    }
+
+    .rules-body {
+        padding: 6px 18px 18px;
+        overflow-y: auto;
+        touch-action: pan-y;
+        -webkit-overflow-scrolling: touch;
+        font-size: 14px;
+        line-height: 1.55;
+    }
+
+    .rules-body h3 {
+        margin: 16px 0 4px;
+        font-size: 13px;
+        letter-spacing: 1.2px;
+        text-transform: uppercase;
+        color: #e4b263;
+    }
+
+    .rules-body p {
+        margin: 4px 0;
+    }
+
+    .rules-body ul {
+        margin: 4px 0;
+        padding-left: 20px;
+    }
+
+    .rules-body li {
+        margin: 3px 0;
+    }
+
+    .rules-note {
+        margin-top: 14px !important;
+        opacity: .75;
+    }
+
+    /* ---------- Dialog promosi ---------- */
+
+    .promo-overlay {
+        position: absolute;
+        inset: 0;
+        z-index: 20;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        background: rgba(3, 14, 16, .6);
+    }
+
+    .promo-dialog {
+        width: 92%;
+        padding: 12px;
+        border-radius: 10px;
+        border: 2px solid rgba(228, 178, 99, .4);
+        background: linear-gradient(160deg, #3b2115, #24130c);
+        color: #f1dfb6;
+        text-align: center;
+        box-shadow: 0 14px 30px rgba(0, 0, 0, .55);
+    }
+
+    /* Menghadap pemain hitam (duduk di sisi atas). */
+    .promo-dialog.flip {
+        transform: rotate(180deg);
+    }
+
+    .promo-title {
+        margin-bottom: 10px;
+        font-size: 12px;
+        font-weight: 800;
+        letter-spacing: 1.2px;
+    }
+
+    .promo-options {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 8px;
+    }
+
+    .promo-btn {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 2px;
+        padding: 6px 2px;
+        border: 2px solid rgba(228, 178, 99, .5);
+        border-radius: 8px;
+        cursor: pointer;
+    }
+
+    .promo-btn.for-white { background: #4a2918; }
+    .promo-btn.for-black { background: #e7d29c; }
+
+    .promo-btn:active {
+        filter: brightness(.85);
+    }
+
+    .promo-symbol {
+        font-family: "Noto Sans Symbols 2", "DejaVu Sans", serif;
+        font-size: clamp(32px, 9vw, 52px);
+        line-height: 1.1;
+    }
+
+    .promo-btn.for-white .promo-symbol {
+        color: #fff4d8;
+        text-shadow: 0 2px 4px rgba(0, 0, 0, .6);
+    }
+
+    .promo-btn.for-black .promo-symbol {
+        color: #18120e;
+    }
+
+    .promo-name {
+        font-size: 11px;
+        font-weight: 800;
+    }
+
+    .promo-btn.for-white .promo-name { color: #f1dfb6; }
+    .promo-btn.for-black .promo-name { color: #3b2115; }
+
+    @media (max-width: 400px) {
+        .turn-label {
+            font-size: 11px;
+            letter-spacing: .6px;
+        }
+    }
+
+    @media (max-height: 760px) {
+        .icon-btn {
+            top: 8px;
+        }
+
+        .turn-label {
+            top: 12px;
+            font-size: 12px;
+        }
+
+        .game-area {
+            padding-top: 28px;
+        }
+
+        .board-wrap::before {
+            inset: -12px;
+        }
+    }

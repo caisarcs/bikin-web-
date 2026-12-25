@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Mini Games | fatur</title>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <!-- NAVBAR -->
+    <header>
+        <nav>
+            <a href="index.html#home" class="logo">fatur.dev</a>
+
+            <button class="menu-toggle"
+                    id="menuToggle"
+                    aria-label="Buka menu"
+                    aria-expanded="false"
+                    aria-controls="siteMenu">
+
+                <span></span>
+                <span></span>
+                <span></span>
+
+            </button>
+
+            <div class="nav-menu" id="siteMenu">
+                <a href="index.html#home">Home</a>
+                <a href="index.html#about">About</a>
+                <a href="index.html#skills">Skills</a>
+                <a href="index.html#hobbies">Hobbies</a>
+                <a href="file.html">File & Tugas</a>
+                <a href="games.html">Mini Games</a>
+                <a href="dokumentasi.html">Dokumentasi</a>
+                <a href="index.html#contact">Contact</a>
+            </div>
+        </nav>
+    </header>
+
+    <!-- PILIH MINI GAME -->
+    <section class="games-page">
+        <div class="section-title">
+            <h2>Pilih <span>Mini Game</span></h2>
+            <p>Game kecil buat hiburan. Pilih satu dan langsung main.</p>
+        </div>
+
+        <div class="grid">
+
+            <!-- ======================================================
+                 CARA MENAMBAH GAME BARU:
+                 1. Salin satu blok <article> ... </article> di bawah.
+                 2. Tempel di bawah game terakhir (masih di dalam
+                    <div class="grid">).
+                 3. Ganti emoji, judul, deskripsi, dan nama file
+                    di href (contoh: href="tictactoe.html").
+                 ====================================================== -->
+
+            <!-- GAME: CATUR -->
+            <article class="card game-card">
+                <div class="icon">♟️</div>
+                <h3>Catur</h3>
+                <p>Catur untuk 2 pemain di satu layar. Papan tetap, bidak berputar menghadap pemain yang jalan.</p>
+                <a href="catur.html" class="btn game-button">Main Sekarang</a>
+            </article>
+
+            <!-- TEMPEL GAME BARU DI SINI -->
+  <!-- GAME: RAFT -->
+            <article class="card game-card">
+                <div class="icon">🎣</div>
+                <h3>Raft</h3>
+                <p>Survival 3D di tengah laut: bangun rakit, jelajahi 8 pulau, lawan hiu, dan main bareng lewat multiplayer.</p>
+                <a href="raft.html" class="btn game-button">Main Sekarang</a>
+            </article>
+
+        </div>
+    </section>
+
+    <!-- FOOTER -->
+    <footer>
+        <p>
+            © 2026 fatur.dev |
+            Made with HTML, CSS & JavaScript
+        </p>
+    </footer>
+
+    <script>
+        // Menu hamburger (sama seperti di index.html)
+        const menuToggle = document.getElementById("menuToggle");
+        const siteMenu = document.getElementById("siteMenu");
+
+        function closeMenu() {
+            siteMenu.classList.remove("open");
+            menuToggle.classList.remove("active");
+            menuToggle.setAttribute("aria-expanded", "false");
+        }
+
+        menuToggle.addEventListener("click", () => {
+            const isOpen = siteMenu.classList.toggle("open");
+            menuToggle.classList.toggle("active", isOpen);
+            menuToggle.setAttribute("aria-expanded", String(isOpen));
+        });
+
+        document.addEventListener("click", (event) => {
+            if (!siteMenu.contains(event.target) && !menuToggle.contains(event.target)) closeMenu();
+        });
+
+        document.addEventListener("keydown", (event) => {
+            if (event.key === "Escape") closeMenu();
+        });
+    </script>
+
+</body>
+</html>

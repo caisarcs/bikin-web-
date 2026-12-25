@@ -1,0 +1,135 @@
+/* ==========================================================
+   LATAR BELAKANG GELOMBANG (dipakai semua halaman)
+
+   - Warna bergeser pelan: hitam > biru tua > biru > ungu >
+     ungu tua > abu-abu > hitam, lalu mengulang.
+   - Dua lapis gelombang bergerak berlawanan arah di bawah layar.
+
+   MENGUBAH WARNA : edit 6 variabel --wave-1 ... --wave-6 di bawah.
+   MENGUBAH KECEPATAN : edit --wave-color-speed (warna) dan
+                        --wave-speed-back / --wave-speed-front (gelombang).
+   MEMATIKAN       : hapus <link> / @import ke file ini.
+   ========================================================== */
+
+:root {
+    --wave-1: #05060b; /* hitam */
+    --wave-2: #0b1d4d; /* biru tua */
+    --wave-3: #1d3a8a; /* biru */
+    --wave-4: #4a2a9a; /* ungu */
+    --wave-5: #231046; /* ungu tua */
+    --wave-6: #2f343f; /* abu-abu */
+
+    --wave-color-speed: 60s;
+    --wave-speed-back: 28s;
+    --wave-speed-front: 18s;
+}
+
+html {
+    background: var(--wave-1);
+}
+
+/* Semua halaman: biarkan latar gelombang terlihat. */
+body {
+    background: transparent !important;
+}
+
+/* ---------- Lapisan 1: warna bergeser ---------- */
+/* Elemen selebar 4 layar berisi 2x urutan warna yang sama (1 urutan =
+   2 layar), digeser tepat 1 urutan (50%) sehingga loop-nya mulus. */
+html::before {
+    content: "";
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 400vw;
+    height: 100%;
+    z-index: -3;
+    pointer-events: none;
+    background:
+        linear-gradient(
+            180deg,
+            rgba(0, 0, 0, .35) 0%,
+            rgba(0, 0, 0, 0) 45%,
+            rgba(0, 0, 0, .25) 100%
+        ),
+        linear-gradient(
+            90deg,
+            var(--wave-1) 0%,
+            var(--wave-2) 8.33%,
+            var(--wave-3) 16.67%,
+            var(--wave-4) 25%,
+            var(--wave-5) 33.33%,
+            var(--wave-6) 41.67%,
+            var(--wave-1) 50%,
+            var(--wave-2) 58.33%,
+            var(--wave-3) 66.67%,
+            var(--wave-4) 75%,
+            var(--wave-5) 83.33%,
+            var(--wave-6) 91.67%,
+            var(--wave-1) 100%
+        );
+    animation: wave-color-shift var(--wave-color-speed) linear infinite;
+    will-change: transform;
+}
+
+/* ---------- Lapisan 2: gelombang belakang ---------- */
+html::after {
+    content: "";
+    position: fixed;
+    left: 0;
+    bottom: 0;
+    width: calc(100vw + 1600px);
+    height: 42vh;
+    min-height: 240px;
+    z-index: -2;
+    pointer-events: none;
+    background-repeat: repeat-x;
+    background-position: left bottom;
+    background-size: 1600px 100%;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 200' preserveAspectRatio='none'%3E%3Cpath d='M0,100 C200,40 400,40 800,100 S1400,160 1600,100 V200 H0 Z' fill='white' fill-opacity='0.07'/%3E%3C/svg%3E");
+    animation: wave-slide-back var(--wave-speed-back) linear infinite;
+    will-change: transform;
+}
+
+/* ---------- Lapisan 3: gelombang depan ---------- */
+body::after {
+    content: "";
+    position: fixed;
+    left: 0;
+    bottom: 0;
+    width: calc(100vw + 1200px);
+    height: 28vh;
+    min-height: 170px;
+    z-index: -1;
+    pointer-events: none;
+    background-repeat: repeat-x;
+    background-position: left bottom;
+    background-size: 1200px 100%;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 200' preserveAspectRatio='none'%3E%3Cpath d='M0,120 C150,70 300,70 600,120 S1050,170 1200,120 V200 H0 Z' fill='white' fill-opacity='0.09'/%3E%3C/svg%3E");
+    animation: wave-slide-front var(--wave-speed-front) linear infinite;
+    will-change: transform;
+}
+
+@keyframes wave-color-shift {
+    from { transform: translateX(0); }
+    to   { transform: translateX(-200vw); }
+}
+
+@keyframes wave-slide-back {
+    from { transform: translateX(-1600px); }
+    to   { transform: translateX(0); }
+}
+
+@keyframes wave-slide-front {
+    from { transform: translateX(0); }
+    to   { transform: translateX(-1200px); }
+}
+
+/* Hormati pengaturan "kurangi gerakan" di perangkat. */
+@media (prefers-reduced-motion: reduce) {
+    html::before,
+    html::after,
+    body::after {
+        animation: none;
+    }
+}
