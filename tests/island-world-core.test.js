@@ -13,12 +13,16 @@ assert.equal(I.adjacentIslands(0, 8), true, 'pulau opsional pertama berada di an
 assert.equal(I.adjacentIslands(0, 1), true, 'dua pulau cerita berurutan tetap dapat dicapai');
 assert.equal(I.adjacentIslands(0, 2), false, 'lompatan rute yang terlalu jauh ditolak');
 assert.equal(I.adjacentIslands(0, 15), false, 'ujung peta tidak dianggap berdekatan');
-assert.ok(extras.every(x => I.BIOMES[x.biome] && x.radius >= 24 && x.radius <= 29), 'bioma dan ukuran pulau valid');
+assert.ok(extras.every(x => I.BIOMES[x.biome] && x.radius >= 36 && x.radius <= 48), 'bioma dan pulau eksplorasi yang diperbesar valid');
 for (let i = 0; i < 16; i++) {
   const layout = I.treeLayout(i);
-  assert.equal(layout.length, 4 + i % 3, `jumlah pohon pulau ${i} konsisten`);
+  assert.equal(layout.length, 8 + i % 5, `jumlah pohon pulau ${i} konsisten`);
   assert.deepEqual(I.treeLayout(i), layout, `posisi pohon pulau ${i} deterministik`);
-  assert.ok(layout.every(t => Number.isFinite(t.angle) && t.radius >= 2.5 && t.radius < I.radii()[i] * .5 && t.height >= 3.2 && t.height <= 4.6), `pohon pulau ${i} berada dalam area pulau`);
+  assert.ok(layout.every(t => Number.isFinite(t.angle) && t.radius >= 2.5 && t.radius < I.radii()[i] * .7 && t.height >= 3.2 && t.height <= 5.6), `pohon pulau ${i} berada dalam area pulau`);
+  const flora = I.floraLayout(i);
+  assert.equal(flora.length, 14 + i % 7, `vegetasi pulau ${i} deterministik`);
+  assert.deepEqual(I.floraLayout(i), flora, `posisi vegetasi pulau ${i} stabil`);
+  assert.ok(flora.every(f => I.FLORA_BY_BIOME[I.allIslands()[i].biome].includes(f.type) && f.radius <= I.radii()[i] * .68), `flora pulau ${i} cocok dengan bioma`);
   const offsets = I.cacheOffsets(i);
   assert.equal(offsets.length, 3, `pulau ${i} punya tiga peti`);
   assert.deepEqual(I.cacheOffsets(i), offsets, `lokasi peti pulau ${i} deterministik`);
@@ -43,4 +47,4 @@ for (const [biome, definition] of Object.entries(I.BIOMES)) {
 }
 const html = fs.readFileSync(require.resolve('../game/raft/index.html'), 'utf8');
 assert.ok(html.indexOf('island-world-core.js') < html.indexOf('islands.js') && html.indexOf('islands.js') < html.indexOf('raft.js'), 'island core dimuat sebelum helper pulau dan game');
-console.log('island-world-core: PASS (16 pulau, 48 peti, 79 posisi pohon deterministik)');
+console.log('island-world-core: PASS (16 pulau diperbesar, 48 peti, pohon dan flora deterministik)');

@@ -3,7 +3,7 @@
   'use strict';
 
   const FIRST_REMOVABLE_TYPE = 1;
-  const LAST_REMOVABLE_TYPE = 30;
+  const LAST_REMOVABLE_TYPE = 31;
 
   function isRemovableType(type) {
     return Number.isInteger(type) && type >= FIRST_REMOVABLE_TYPE && type <= LAST_REMOVABLE_TYPE;

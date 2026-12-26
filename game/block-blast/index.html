@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#11142b">
+  <meta name="description" content="Block Blast — susun balok, bersihkan baris dan kolom, kumpulkan skor, dan masuk leaderboard.">
+  <title>Block Blast | fatur.dev</title>
+  <link rel="stylesheet" href="/game/block-blast/style.css">
+</head>
+<body>
+  <div class="page-shell">
+    <header class="topbar">
+      <a class="back-link" href="/games.html" aria-label="Kembali ke daftar mini game">← <span>Mini Games</span></a>
+      <div class="brand"><span class="brand-mark">▦</span> fatur.dev <span class="brand-separator">/</span> Arcade</div>
+      <span class="soundless-pill">GLOBAL LEADERBOARD</span>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div>
+          <p class="eyebrow">PUZZLE ARCADE</p>
+          <h1>BLOCK <span>BLAST</span></h1>
+          <p class="hero-copy">Susun balok, bersihkan baris dan kolom, lalu kumpulkan total skor setinggi mungkin.</p>
+        </div>
+        <div class="hero-cubes" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </section>
+
+      <section class="game-layout" aria-label="Permainan Block Blast">
+        <section class="play-panel panel">
+          <div class="play-topline">
+            <div class="score-block"><span>SKOR RUN INI</span><strong id="runScore">0</strong></div>
+            <div class="score-block score-total"><span>TOTAL SKOR</span><strong id="totalScore">0</strong></div>
+            <div class="score-block score-lines"><span>GARIS</span><strong id="lineScore">0</strong></div>
+          </div>
+
+          <div class="board-wrap">
+            <div class="board-heading"><span>PAPAN 8 × 8</span><span id="boardHint" aria-live="polite">Pilih balok untuk mulai</span></div>
+            <div id="board" class="board" role="grid" aria-label="Papan permainan 8 kali 8"></div>
+          </div>
+
+          <div class="rack-heading"><div><span class="eyebrow">BALOK BERIKUTNYA</span><h2>Pilih & letakkan</h2></div><span class="rack-tip">Seret balok ke kotak papan</span></div>
+          <div id="rack" class="rack" aria-label="Pilihan balok"></div>
+          <div class="mobile-actions">
+            <button id="newGameButton" class="primary-button" type="button" hidden>Main Baru</button>
+          </div>
+        </section>
+
+        <aside class="side-column">
+          <section class="panel profile-panel">
+            <div class="panel-title"><div><span class="eyebrow">PEMAIN</span><h2>Profil skor</h2></div><span class="avatar">✦</span></div>
+            <label for="playerName">Nama leaderboard</label>
+            <div class="name-row"><input id="playerName" maxlength="16" autocomplete="nickname" placeholder="Nama kamu"><button id="saveNameButton" type="button" aria-label="Simpan nama">✓</button></div>
+            <p class="small-note" id="profileNote">Skor tersimpan di perangkat ini dan masuk papan peringkat global server.</p>
+          </section>
+
+          <section class="panel leaderboard-panel">
+            <div class="panel-title"><div><span class="eyebrow">GLOBAL RANKING</span><h2>Leaderboard</h2></div><span class="trophy">🏆</span></div>
+            <p class="leaderboard-sub">Peringkat berdasarkan akumulasi total skor dari setiap permainan.</p>
+            <ol id="leaderboard" class="leaderboard"><li class="leaderboard-empty">Memuat peringkat…</li></ol>
+            <button id="refreshLeaderboard" class="refresh-button" type="button">↻ Perbarui papan</button>
+          </section>
+
+          <section class="panel howto-panel">
+            <span class="eyebrow">CARA BERMAIN</span>
+            <h2>Susun. Bersihkan. Ulangi.</h2>
+            <ul>
+              <li>Angkat salah satu dari tiga balok.</li>
+              <li>Seret dan lepaskan ke kotak kosong di papan.</li>
+              <li>Penuhi satu baris atau kolom untuk membersihkannya.</li>
+              <li>Permainan selesai jika tidak ada balok yang bisa dipasang.</li>
+            </ul>
+            <div class="scoring-note"><b>+10</b> tiap kotak <span>·</span> <b>+100</b> tiap garis <span>·</span> <b>+50</b> bonus combo beruntun</div>
+          </section>
+        </aside>
+      </section>
+
+      <footer>BLOCK BLAST <span>•</span> Mini game fatur.dev <span>•</span> Total skor tersimpan di server</footer>
+    </main>
+  </div>
+
+  <div id="startOverlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="startTitle">
+    <div class="dialog-card">
+      <div class="dialog-icon">▦</div>
+      <p class="eyebrow">PUZZLE ARCADE</p>
+      <h2 id="startTitle">Siap pecahkan rekor?</h2>
+      <p>Masukkan nama leaderboard, lalu mulai susun balok. Skor setiap permainan akan ditambahkan ke total skor akun perangkat ini.</p>
+      <label for="startName">Nama pemain</label>
+      <input id="startName" maxlength="16" autocomplete="nickname" placeholder="Contoh: Fatur" value="">
+      <p class="form-error" id="startError" aria-live="polite"></p>
+      <button id="startButton" class="primary-button full-button" type="button">Mulai bermain <span>→</span></button>
+      <small>2–16 karakter · huruf, angka, spasi, titik, garis bawah, atau strip</small>
+    </div>
+  </div>
+
+  <div id="gameOverOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="gameOverTitle">
+    <div class="dialog-card result-card">
+      <div class="dialog-icon medal">🏆</div>
+      <p class="eyebrow">RUN SELESAI</p>
+      <h2 id="gameOverTitle">Nice run!</h2>
+      <p>Sudah tidak ada balok yang muat di papan.</p>
+      <div class="result-score"><span>SKOR RUN INI</span><strong id="finalScore">0</strong></div>
+      <p class="total-after">Total skor kamu sekarang <b id="finalTotal">0</b></p>
+      <button id="playAgainButton" class="primary-button full-button" type="button">Main lagi <span>↻</span></button>
+      <button id="closeResultButton" class="text-button" type="button">Lihat leaderboard</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/game/block-blast/engine.js"></script>
+  <script src="/game/block-blast/game.js" defer></script>
+</body>
+</html>

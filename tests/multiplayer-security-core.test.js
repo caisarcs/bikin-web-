@@ -14,7 +14,7 @@ for (let i = 0; i < 80; i++) assert.equal(S.allowGlobalRate(client, 1000), true)
 assert.equal(S.allowGlobalRate(client, 1000), false, 'banjir pesan per detik dibatasi');
 assert.equal(S.allowGlobalRate(client, 2000), true, 'jendela rate limit direset');
 assert.equal(S.validIslandPosition(0, 0, 0), true);
-assert.equal(S.validIslandPosition(0, 32, 0), false, 'posisi di luar batas pulau ditolak');
+assert.equal(S.validIslandPosition(0, 41, 0), false, 'posisi di luar batas pulau ditolak');
 assert.equal(S.validIslandPosition(8, 0, 0), true, 'pulau eksplorasi pertama dikenali server');
 assert.equal(S.validIslandPosition(15, 0, 0), true, 'pulau eksplorasi terakhir dikenali server');
 assert.equal(S.validIslandPosition(16, 0, 0), false, 'indeks setelah seluruh pulau ditolak');
@@ -36,6 +36,9 @@ assert.equal(S.sameOrigin('https://evil.test', 'example.test'), false, 'origin l
 assert.equal(S.sameOrigin('null', 'example.test'), false, 'origin opaque ditolak');
 assert.equal(S.sameOrigin('', 'example.test'), true, 'klien native tanpa Origin tetap didukung');
 assert.equal(S.validStory({ D: 10, i: 2, r: [1, 0] }), true);
+assert.equal(S.validStory({ D: 10, i: 2, r: [1, 0], X: -48 }), true, 'haluan kiri valid');
+assert.equal(S.validStory({ D: 10, i: 2, r: [1, 0], X: 48 }), true, 'haluan kanan valid');
+assert.equal(S.validStory({ D: 10, i: 2, r: [1, 0], X: 48.1 }), false, 'haluan di luar batas ditolak');
 assert.equal(S.validStory({ D: -1, i: 2, r: [] }), false);
 assert.equal(S.validStory({ D: 1, i: 2, r: [], admin: true }), false, 'field tambahan story ditolak');
 assert.equal(S.validStory({ D: 10, i: 2, r: Array(16).fill(1), cut: ['0:0', '15:3'] }), true, 'penemuan dan pohon dari seluruh pulau valid');

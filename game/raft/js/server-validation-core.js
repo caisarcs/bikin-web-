@@ -3,7 +3,7 @@
   'use strict';
 
   const DIFFICULTIES = new Set(['Mudah', 'Normal', 'Sulit', 'Bertahan Hidup', 'Raja Hiu']);
-  const PROP_TYPES = new Set([1, 6, 7, 8, ...Array.from({ length: 22 }, (_, i) => i + 9)]);
+  const PROP_TYPES = new Set([1, 6, 7, 8, ...Array.from({ length: 23 }, (_, i) => i + 9)]);
   const FENCE_TYPES = new Set([2, 3, 4, 5]);
   const FORBIDDEN_KEYS = new Set(['__proto__', 'prototype', 'constructor']);
   const WORLD_KEYS = new Set(['cells', 'floors', 'decks', 'fences', 'props', 'rg']);

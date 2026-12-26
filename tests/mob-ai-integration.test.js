@@ -7,12 +7,15 @@ const raft = fs.readFileSync(path.join(__dirname, '../game/raft/js/raft.js'), 'u
 assert.match(server, /style: 'charge'/, 'babi hutan punya pola seruduk');
 assert.match(server, /style: 'venom'/, 'kalajengking punya efek racun');
 assert.match(server, /style: 'heavy'/, 'beruang punya serangan berat');
-assert.match(server, /const fleeing = T\.style === 'skittish'/, 'kepiting kabur saat terluka');
+for (const species of ['goat','deer','turtle','parrot','snake']) assert.match(server, new RegExp('\\b'+species+'\\s*:'), species+' terdaftar di server');
+assert.match(server, /passiveFlee/, 'fauna pasif menghindari pemain tanpa menyerang');
+assert.match(server, /T\.style === 'skittish' && m\.hp < T\.hp \* \.45/, 'kepiting kabur saat terluka');
 assert.match(server, /MobLoot\.roll\(mo\.ty\)/, 'loot dibuat oleh server saat mob tumbang');
 assert.match(raft, /if\(ty==='crab'\)/, 'kepiting memiliki model 3D khusus dan bukan model humanoid pedagang');
 assert.match(raft, /if\(ty==='boar'\)/, 'babi hutan memiliki model khusus');
 assert.match(raft, /if\(ty==='scorp'\)/, 'kalajengking memiliki model khusus');
 assert.match(raft, /if\(ty==='bear'\)/, 'beruang memiliki model khusus');
+for (const species of ['goat','deer','turtle','parrot','snake']) assert.match(raft, new RegExp("ty==='"+species+"'"), species+' memiliki model 3D');
 assert.match(raft, /staggerTime=Math\.max\(staggerTime,1\.8\)/, 'serangan berat memberi efek lambat sementara');
 assert.match(raft, /if\(id==='perbanherbal'\)st\.venom=0/, 'perban herbal menghilangkan efek racun');
 assert.match(raft, /c:\{talikuat:2,lidahbuaya:2,ingotbesi:2\}/, 'upgrade zirah memakai hasil tanaman rami');

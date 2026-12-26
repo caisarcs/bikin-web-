@@ -87,7 +87,7 @@
   function fixMat(m) {                                   // tanpa alokasi; hanya sekali per versi pengaturan
     if (!m.isMeshStandardMaterial) return;
     const u = m.userData; if (u.gfxV === ver) return; u.gfxV = ver;
-    if (FX.rf && m.envMapIntensity !== .45) m.envMapIntensity = .45;
+    if (FX.rf) { const intensity = ctx.water && m === ctx.water.material ? (FX.rf === 2 ? 1.6 : 1.25) : .8; if (m.envMapIntensity !== intensity) m.envMapIntensity = intensity; }
     if (FX.px) { if (!m.bumpMap && !u.rb) { m.bumpMap = bump || (bump = makeBump()); m.bumpScale = .9; u.rb = 1; m.needsUpdate = true; } }
     else if (u.rb) { m.bumpMap = null; u.rb = 0; m.needsUpdate = true; }
   }
@@ -96,12 +96,37 @@
     if (!ctx || !ctx.started()) return;
     const T = ctx.T, R = ctx.R, S = ctx.S, C = ctx.C;
     if (FX.rf) {
-      const sz = FX.rf === 2 ? 256 : 128;
-      if (!cc || rs !== sz) { rs = sz; if (cc) cc.dispose(); cc = new T.WebGLCubeRenderTarget(sz, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter }); ca = new T.CubeCamera(.5, 2000, cc); }
-      S.environment = null; inCube = 1; const a = R.shadowMap.autoUpdate; R.shadowMap.autoUpdate = false;
-      try { ca.position.copy(C.position); ca.update(R, S); } finally { R.shadowMap.autoUpdate = a; inCube = 0; }
-      S.environment = cc.texture;
-    } else if (S.environment) S.environment = null;
+      const sz = Core.reflectionTargetSize(FX.rf, coarse());
+      if (!cc || rs !== sz) { rs = sz; if (cc) cc.dispose(); cc = new T.WebGLCubeRenderTarget(sz, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter }); ca = new T.CubeCamera(.1, 900, cc); }
+      const previousEnvironment = S.environment;
+      const previousTarget = R.getRenderTarget ? R.getRenderTarget() : null;
+      const previousWaterVisible = ctx.water ? ctx.water.visible : null;
+      const previousAutoUpdate = R.shadowMap.autoUpdate;
+      const previousShadowEnabled = R.shadowMap.enabled;
+      let captured = false;
+      try {
+        // Capture dari permukaan air, bukan dari kepala pemain. Air disembunyikan agar tidak memantulkan dirinya sendiri.
+        if (ctx.water) ctx.water.visible = false;
+        S.environment = null; R.shadowMap.autoUpdate = false; R.shadowMap.enabled = false; inCube = 1;
+        ca.position.set(C.position.x, ctx.water ? ctx.water.position.y + .22 : .35, C.position.z);
+        ca.update(R, S); captured = true;
+      } catch (err) {
+        console.warn('[RAFT] Reflection capture gagal; renderer dipulihkan.', err);
+        S.environment = previousEnvironment || null;
+      } finally {
+        inCube = 0; R.shadowMap.autoUpdate = previousAutoUpdate; R.shadowMap.enabled = previousShadowEnabled;
+        if (ctx.water && previousWaterVisible !== null) ctx.water.visible = previousWaterVisible;
+        // CubeCamera dapat meninggalkan render target aktif saat WebGL gagal; selalu kembalikan layar utama.
+        try { R.setRenderTarget(previousTarget || null); } catch (_) { try { R.setRenderTarget(null); } catch (_) { } }
+      }
+      if (captured) {
+        S.environment = cc.texture;
+        if (ctx.water && ctx.water.material) { ctx.water.material.envMap = cc.texture; ctx.water.material.envMapIntensity = FX.rf === 2 ? 1.6 : 1.25; ctx.water.material.needsUpdate = true; }
+      }
+    } else {
+      if (S.environment) S.environment = null;
+      if (ctx.water && ctx.water.material && ctx.water.material.envMap) { ctx.water.material.envMap = null; ctx.water.material.needsUpdate = true; }
+    }
     if (FX.rf || FX.px || pending) { S.traverse(visit); pending = false; }
   }
   function fxApply() {
@@ -114,6 +139,7 @@
     if (FX.mb) { cm = cm || mkCanvas('normal'); cm.style.display = 'block'; cm.style.filter = R.domElement.style.filter || ''; }
     else if (cm) cm.style.display = 'none';
     if (!FX.rf && ctx.S.environment) ctx.S.environment = null;
+    if (!FX.rf && ctx.water && ctx.water.material && ctx.water.material.envMap) { ctx.water.material.envMap = null; ctx.water.material.needsUpdate = true; }
     pending = true;
     clearTimeout(tickTimer); tickTimer = setTimeout(fxTick, 40);  // terapkan segera bila game sedang berjalan
   }
@@ -126,11 +152,12 @@
     if (!ctx) return;
     const T = ctx.T, R = ctx.R, sun = ctx.sun;
     cur = Core.resolve(resolvedConfig()); ver++;
-    cap = Core.pixelRatioCap(cur, window.devicePixelRatio || 1); PR = cap;
+    cap = Core.devicePixelRatioCap(cur, window.devicePixelRatio || 1, coarse()); PR = cap;
     R.setPixelRatio(PR); R.setSize(innerWidth, innerHeight);
     adaptive.reset(performance.now(), 4000);
-    const sh = cur.shadow;                                // castShadow diatur per frame oleh raft.js lewat shadowsOn()
-    if (sh.size > 0) { sun.shadow.mapSize.set(sh.size, sh.size); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } sun.shadow.bias = -.0003; }
+    const sh = coarse() ? Core.SHADOW[Math.min(cur.shadowQuality, 2)] : cur.shadow; // perangkat sentuh maksimal shadow map 1024
+    if (sh.size > 0) { R.shadowMap.enabled = true; sun.castShadow = true; sun.shadow.mapSize.set(sh.size, sh.size); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } sun.shadow.bias = -.00012; sun.shadow.normalBias = .035; }
+    else { sun.castShadow = false; R.shadowMap.enabled = false; if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
     const type = sh.soft ? T.PCFSoftShadowMap : T.PCFShadowMap;
     if (R.shadowMap.type !== type) { R.shadowMap.type = type; recompileAll(); }
     R.shadowMap.needsUpdate = true;
@@ -142,13 +169,13 @@
     if (ctx) return; ctx = c; detectRecommendation();
     vg = document.createElement('div'); vg.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:5;display:none;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 58%,rgba(0,0,0,.34) 100%)';
     document.body.appendChild(vg);
-    setInterval(fxTick, 2500);
+    setInterval(fxTick, coarse() ? 6000 : 4000);
     apply();
   }
   const gate = now => limiter.pass(now);
   function frame(now) {
     if (!ctx || !cur.adaptiveResolution) { adaptive.idle(); return; }
-    const r = adaptive.sample(now, { pr: PR, cap, floor: Math.min(cap, .6), target: Core.adaptiveTarget(cfg.fps) });
+    const r = adaptive.sample(now, { pr: PR, cap, floor: Core.adaptiveFloor(cap, coarse()), target: Core.adaptiveTarget(cfg.fps) });
     if (r) { PR = r.pr; ctx.R.setPixelRatio(PR); ctx.R.setSize(innerWidth, innerHeight); }
   }
   const idle = () => adaptive.idle();
@@ -169,7 +196,7 @@
   }
   function setCustom(key, val) { const v = Core.clampSetting(key, val); if (v === undefined) return false; cfg.custom[key] = v; save(); if (activePreset() === 'custom') apply(); refresh(); return true; }
   function setFps(f) { f = Number(f); if (Core.FPS_OPTIONS.indexOf(f) < 0) return false; cfg.fps = f; limiter.set(f); save(); refresh(); return true; }
-  function reset() { cfg = Core.defaultConfig(coarse()); detectRecommendation(); limiter.set(0); save(); apply(); refresh(); }
+  function reset() { cfg = Core.defaultConfig(coarse()); detectRecommendation(); limiter.set(cfg.fps); save(); apply(); refresh(); }
   const state = () => ({ profile: cfg.profile, profileLabel: Core.PROFILE_LABEL[cfg.profile], preset: activePreset(), manualPreset: cfg.preset, autoPreset, recommendation: Object.assign({}, recommendation), fps: cfg.fps, custom: Object.assign({}, cfg.custom), effective: Object.assign({}, cur), pixelRatio: PR, cap, source: mig.source, attached: !!ctx, fx: Object.assign({}, FX), version: ver });
   const stats = () => Object.assign({ pixelRatio: PR, cap }, limiter.stats());
 

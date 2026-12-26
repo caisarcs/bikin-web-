@@ -13,6 +13,8 @@ assert.equal(fist.range, 2.8, 'jangkauan pukulan sesuai jarak dekat');
 assert.equal(security.getWeaponRule('pedangbesi', {}), null, 'senjata lain tetap butuh kepemilikan');
 assert.equal(security.getWeaponRule('tangan', null), null, 'profil gear tetap harus berupa objek valid');
 assert.match(raft, /const FIST=\['tangan',8,2\.8,\.6\]/, 'tangan kosong masuk rotasi serangan klien');
+assert.match(raft, /NI=\{tangan:\['👊','Tangan Kosong'\]/, 'label Tangan Kosong tersedia agar pembaruan HUD tidak crash dan tombol serang tetap tampil');
 assert.match(raft, /owned=\(\)=>\[FIST,\.\.\.WP\.filter/, 'tangan tersedia sebelum senjata craft');
 assert.match(server, /MPSEC\.getWeaponRule\(m\.weapon, profile && profile\.gear\)/, 'server tetap memvalidasi serangan tangan');
+assert.match(raft, /if\(!mobHit&&!sharkHit\)toast\(w\[0\]==='tangan'/, 'serangan memberikan umpan balik bila tidak ada target');
 console.log('unarmed-combat: PASS — tangan kosong bisa menyerang tanpa membuka senjata lain');

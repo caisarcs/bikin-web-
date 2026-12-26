@@ -257,6 +257,23 @@ async function nextJson(reader, predicate, timeout = 1000) {
     const duplicateChest = await nextJson(b, m => m.t === 'ED' && m.i === 0 && m.c === 0);
     assert.match(duplicateChest.m, /sudah dibuka/, 'peti yang sama tidak bisa diklaim dua kali');
 
+    // F10.2: death creates a 15-minute server-owned drop, clears the profile inventory, and allows one-time recovery.
+    const doomedProfile = { inventory: { kayu: 7, plastik: 2 }, gear: { kapak: 1 }, researched: { kayu: true },
+      status: { hp: 0, f: 42, w: 35, s: 21 }, hotbar: ['hook', 'kapak', null, null, null], selected: 1, difficulty: 'Normal' };
+    // F10.3: death request carries the validated zero-HP profile atomically;
+    // no preceding rate-limited P snapshot is required.
+    a.sendJson({ t: 'X', me: doomedProfile, y: 1.7 });
+    const deathCreated = await nextJson(a, m => m.t === 'KD' && m.ok === true);
+    assert.ok(deathCreated.drop, 'server membuat peti kematian berisi item');
+    assert.equal(deathCreated.drop.expiresAt - deathCreated.drop.createdAt, 15 * 60 * 1000, 'peti kedaluwarsa tepat 15 menit');
+    assert.deepEqual(deathCreated.drop.items, doomedProfile.inventory);
+    assert.ok(Object.values(deathCreated.inventory).every(value => value === 0), 'inventaris profil dikosongkan sesudah item dipindahkan');
+    await nextJson(b, m => m.t === 'GD' && m.drop?.id === deathCreated.drop.id);
+    a.sendJson({ t: 'Y', id: deathCreated.drop.id });
+    const deathClaimed = await nextJson(a, m => m.t === 'YD' && m.ok === true);
+    assert.deepEqual(deathClaimed.items, doomedProfile.inventory, 'item peti kembali ke pemilik yang mengambil');
+    await nextJson(b, m => m.t === 'GX' && m.id === deathCreated.drop.id);
+
     // A non-host can report discovery only for the island they are currently on.
     await delay(120);
     b.sendJson({ t: 'S', s: { D: 0, i: 0, r: [1, 1], cut: [] } });
@@ -298,11 +315,12 @@ async function nextJson(reader, predicate, timeout = 1000) {
     const savedWorld = JSON.parse(fs.readFileSync(path.join(dataDir, 'world.json'), 'utf8'));
     const probe = Object.values(savedPlayers).find(p => p.n === 'F5ProbeA');
     assert.ok(probe && probe.me, 'profil valid tersimpan meskipun server berhenti sebelum debounce 4 detik');
-    assert.deepEqual(probe.me, profile, 'payload profil ekstra tidak tersimpan');
+    assert.deepEqual(probe.me, { ...doomedProfile, status: { hp: 70, f: 60, w: 60, s: 100 } }, 'profil hasil respawn tersimpan tanpa menghidupkan ulang peti lama');
     assert.deepEqual(savedWorld.w, raft, 'snapshot dunia tersimpan saat shutdown cepat');
     assert.equal(savedWorld.rev, 3, 'revisi dunia ikut tersimpan');
     assert.equal(savedWorld.v, 2, 'skema dunia F8 tersimpan');
     assert.equal(savedWorld.e[0], 1, 'klaim peti tersimpan setelah server shutdown');
+    assert.deepEqual(savedWorld.deaths, [], 'peti yang sudah diklaim tidak tersimpan lagi setelah shutdown');
     assert.equal(savedWorld.s.r[0], 1, 'penemuan pulau tersimpan di server');
     console.log('server-integration: HTTP/WebSocket, world proposals, server combat, 16-island cache claims, deterministic loot, anti-duplicate claims, authoritative discovery, host migration, persistence PASS');
   } finally {

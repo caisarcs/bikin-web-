@@ -18,7 +18,7 @@ canvas{position:fixed;inset:0;touch-action:none}
 .tk i{display:block;height:100%;transition:width .3s}
 .tk b{position:absolute;left:0;top:0;bottom:0;z-index:1;display:flex;align-items:center;padding-left:13px;font:700 10px system-ui;color:#fff;text-shadow:0 1px 2px #000,0 0 3px #000;pointer-events:none}
 .tk.lo i{animation:lo .7s infinite alternate}@keyframes lo{to{filter:brightness(1.8)}}
-.fr{background:linear-gradient(#ee5a4e,#a8231b)}.fb{background:linear-gradient(#5cc0f0,#1f78b0)}.fg{background:linear-gradient(#e4a64a,#a8681c)}.fs{background:linear-gradient(#f7dc72,#a77c17)}
+.fr{background:linear-gradient(#ee5a4e,#a8231b)}.fb{background:linear-gradient(#5cc0f0,#1f78b0)}.fg{background:linear-gradient(#e4a64a,#a8681c)}
 #tp button{width:46px;height:46px;padding:0;font-size:22px;border-radius:14px;box-shadow:0 2px 5px #0008}
 #cr{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;opacity:.8;box-shadow:0 0 0 1px #0008}
 #inv{position:absolute;left:10px;top:128px;display:none;flex-direction:column;align-items:flex-start;gap:3px;font-size:11px}
@@ -206,6 +206,5 @@ button:disabled{opacity:.4}
 #sgi{width:20px;height:20px;vertical-align:-4px}
 #ma{right:16px;bottom:210px}
 #bChop{right:86px;bottom:224px;width:52px;height:52px;font-size:22px}
-#bSprint{right:86px;bottom:286px;width:52px;height:52px;font-size:24px;touch-action:none}
 #mg2{right:104px;bottom:150px}
 #mc{left:12px;bottom:150px;width:44px;height:44px;font-size:18px}

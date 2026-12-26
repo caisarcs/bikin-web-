@@ -37,10 +37,10 @@ game/raft/
 - Mode Bongkar nonaktif secara default; memilihnya tidak langsung menghapus objek.
 
 ## Sistem grafis (F1 + F2)
-- Profil perangkat: Auto, Manual, Performance, Quality. Instalasi baru memakai Auto dan menaksir kemampuan dari memori browser, jumlah logical core, serta batas tekstur/renderbuffer WebGL dari renderer yang sudah ada. Ini heuristik, bukan benchmark atau identifikasi GPU.
-- Auto memilih Very Low/Low/Medium/High (otomatis dibatasi maksimum High); Performance satu tingkat di bawah Auto; Quality satu tingkat di atas Auto (maksimum High); Manual mempertahankan preset yang dipilih langsung. Extreme tetap tersedia di Manual.
+- Profil perangkat: Auto, Manual, Performance, Quality. Instalasi baru memakai Auto dan menaksir kemampuan dari memori browser, jumlah logical core, serta batas tekstur/renderbuffer WebGL dari renderer yang sudah ada. Ini heuristik, bukan benchmark atau identifikasi GPU. Pada perangkat sentuh, Auto dibatasi maksimum Medium. Perubahan F11.7 menaikkan batas pixel ratio maksimal menjadi 1,75, menjaga resolusi adaptif minimal 0,85, shadow maksimum 1024, dan batas FPS default/reset 60. Nilai aktual tetap mengikuti preset dan pengaturan manual.
+- Auto memilih Very Low/Low/Medium/High pada desktop dan dibatasi maksimum Medium pada perangkat sentuh; Performance satu tingkat di bawah Auto; Quality satu tingkat di atas Auto (maksimum High); Manual mempertahankan preset yang dipilih langsung. Extreme tetap tersedia di Manual, tetapi pixel ratio dan shadow renderer tetap dibatasi pada perangkat sentuh.
 - Menekan salah satu preset grafis langsung mengubah profil menjadi Manual. Beralih dari profil lain ke Manual mempertahankan preset yang sedang aktif.
-- Preset: Very Low, Low, Medium, High, Extreme, Kustom. Jika semua sinyal tidak tersedia, fallback: pointer sentuh → Medium, lainnya → High.
+- Preset: Very Low, Low, Medium, High, Extreme, Kustom. Jika semua sinyal tidak tersedia, fallback: pointer sentuh → Low, lainnya → High. Konfigurasi baru/reset pada perangkat sentuh memakai batas FPS awal 45; pilihan FPS tersimpan milik pengguna tetap dihormati.
 - Pengaturan Kustom: resolusi (batas pixel ratio 0,5–2,5), resolusi adaptif, shadow (Mati, 512, 1024, 2048 lembut, 4096 lembut), eksposur, warna sinematik, refleksi, bloom, motion blur, lens flare, relief permukaan.
 - Batas FPS (Bebas, 30, 45, 60, 90, 120) adalah pengaturan terpisah, tidak berubah saat ganti preset.
 - Efek refleksi/bloom/motion blur/lens flare/relief adalah kode lama yang dipindah dari "patch 2" yang sebelumnya tidak pernah berjalan (bug scope). Implementasinya masih sederhana dan diganti bertahap di F4.
@@ -66,9 +66,30 @@ Detail hasil tes serta batasan browser/perangkat ada di `PROGRESS.md`; daftar te
 
 ## F6 — Sistem survival
 
-The survival rules live in `js/survival-core.js` as a pure module shared with Node tests. The game HUD tracks health, hydration, hunger, and stamina. Shift on desktop or hold the ⚡ button on touch devices to sprint; stamina regenerates when not sprinting and recovers more slowly while hunger or hydration is low. Food items may restore stamina as well as hunger, hydration, or health. A legacy save without stamina migrates to 100 stamina. Raw meat can be cooked at a grill into cooked meat through the existing timed station job, so the work continues and persists using the F5 station state format.
+Aturan survival berada di `js/survival-core.js` dan diuji sebagai modul murni. HUD hanya menampilkan kesehatan, hidrasi, dan rasa lapar. Bar stamina dan tombol petir di HUD/touch telah disembunyikan; nilai stamina tetap disimpan, divalidasi, pulih, dan digunakan oleh mekanik lari agar save lama tetap kompatibel. Sprint tersedia melalui Shift di desktop/keyboard. Makanan tetap dapat memulihkan stamina. Save lama tanpa nilai stamina dimigrasikan menjadi 100. Daging mentah dapat dimasak di panggangan melalui proses stasiun bertimer yang tetap tersimpan dengan format F5.
 
 
 ## Eksplorasi F8
 
 Dunia kini memiliki delapan pulau cerita dan delapan pulau opsional dengan bioma berbeda. Tiap pulau menyediakan tiga peti perbekalan; di multiplayer, server mengatur hadiah dan status peti agar peti yang sudah dibuka pemain lain tidak dapat diambil ulang. Posisi pohon tetap antar-load sehingga pohon yang ditebang tidak berpindah setelah simpan/muat. Detail rute, bioma, penyimpanan, dan batas pengujian ada di `F8-WORLD-EXPLORATION.md`.
+
+
+## Optimasi performa F11.6
+
+- Perangkat pointer sentuh: WebGL antialias dinonaktifkan, pixel ratio renderer maksimal 1,1, Auto maksimal Medium, shadow map aktual maksimal 1024, dan konfigurasi baru/reset memakai 45 FPS. Pengaturan Manual tetap bisa memilih preset lain, tetapi batas render mobile tetap aktif.
+- Sky shader mobile memakai varian lebih ringan dengan lebih sedikit noise/fractal, hujan memakai 220 partikel dibanding 500 di desktop, dan geometri air memakai grid 40×40 dibanding 64×64. Posisi/normal/warna air dihitung dan diunggah setiap tiga frame, bukan setiap frame.
+- Shadow map dibuat dengan ukuran awal 512 pada pointer sentuh dan pembaruan dinamis dibuat lebih jarang (setiap 12 tick; desktop setiap 4 tick). Shadow auto-update tetap nonaktif sehingga flag `needsUpdate` mengendalikan refresh.
+- Stabilitas rakit: titik sampel buoyancy dibuat saat sel rakit ditambahkan, lalu elevasi dihitung ulang setiap 0,12 detik. Pose rakit tetap dihaluskan tiap frame.
+- Animasi kosmetik avatar multiplayer diperbarui maksimal sekitar 15 kali per detik dan dilewati saat tab tersembunyi, game belum mulai, jeda, atau menu terbuka. Poll pencarian peti menjadi 250 ms dan pencarian ulang socket menjadi 750 ms; protokol/snapshot server tidak diubah.
+- HUD kini hanya menampilkan HP, hidrasi, dan lapar. Bar stamina dan tombol petir dihapus dari UI; data stamina, pemulihan, validasi, mekanik sprint, dan kompatibilitas save dipertahankan. Sprint tetap dapat dipicu dengan Shift pada keyboard.
+- Optimasi ini adalah pengurangan kerja CPU/GPU yang terukur lewat sumber dan tes regresi; FPS aktual belum diukur pada perangkat fisik.
+
+
+## Peta, layar, dan kemudi (F11.8)
+- Menemukan catatan Menara Radio di pulau pertama membuka Peta Navigasi. Penemuan langsung disimpan, termasuk save lama yang tetap kompatibel. Tombol Peta di layar dan tombol `M` pada keyboard membuka peta 16 pulau dengan penanda pemain.
+- Layar adalah sumber daya dorong; setiap layar menambah kecepatan. Roda Kemudi dan modul Rakit Kedua membuka panel arah: kiri, kanan, lurus ke pulau target, serta tengah. Keyboard `A/D` atau panah bekerja saat panel kemudi terbuka; HP memakai tombol panel.
+- Rakit Kedua (tipe bangunan 31) membutuhkan 14 Kayu, 10 Plastik, dan 6 Tali; dapat dibuat sekali. Modul apung ini menyatu dengan rakit utama, memiliki layar kecil dan roda kemudi; bukan kendaraan kedua terpisah.
+- Multiplayer: hanya host/kapten mengubah jalur. Nilai haluan `story.X` divalidasi server pada rentang -48 sampai 48 dan dikirim pada sinkronisasi berkala; save sebelum F11.8 otomatis memakai haluan tengah.
+- `navigation-core.js` memuat helper pure untuk mengatur batas haluan, steering, pemetaan marker pemain, dan perhitungan jalur.
+- Ikon khusus sudah tersedia untuk Atap, Balkon, Furnitur, Mesin Kapal, Workshop, Penyiram Otomatis, Gudang Panen, Roda Kemudi, dan Rakit Kedua.
+- Uji otomatis ada di `tests/navigation-core.test.js` dan `tests/raft-navigation.test.js`. Uji visual dan performa fisik HP tetap perlu dilakukan setelah deploy.

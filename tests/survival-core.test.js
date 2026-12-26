@@ -37,8 +37,12 @@ assert.equal(recovery.status.hp, 50.8, 'HP pulih perlahan saat kebutuhan terpenu
 
 const lowNeeds = S.advance({ hp: 100, f: 10, w: 10, s: 50 }, 1, { active: true, moving: true });
 assert.equal(lowNeeds.status.s, 54.95, 'stamina pulih lebih lambat saat lapar/haus');
-const faint = S.advance({ hp: 1, f: 0, w: 0, s: 5 }, 1, { active: true });
-assert.equal(faint.fainted, true);
-assert.deepEqual(faint.status, { hp: 100, f: 60, w: 60, s: 100 }, 'pingsan menerapkan penalti tanpa menghapus inventaris');
+const dead = S.advance({ hp: 1, f: 0, w: 0, s: 5 }, 1, { active: true, starvationDamage: 2 });
+assert.equal(dead.dead, true, 'HP nol memicu status mati');
+assert.equal(dead.fainted, false, 'kematian tidak lagi disamarkan sebagai pingsan');
+assert.equal(dead.status.hp, 0, 'HP tidak dipulihkan otomatis setelah kematian');
+const remainsDead = S.advance(dead.status, 1, { active: true });
+assert.equal(remainsDead.dead, true, 'karakter tidak bangkit sendiri karena regenerasi HP');
+assert.equal(remainsDead.status.hp, 0, 'HP nol tetap terminal hingga respawn');
 
 console.log('survival-core: 24 pemeriksaan lulus');

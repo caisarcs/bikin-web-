@@ -12,10 +12,8 @@ const validation = read('game/raft/js/server-validation-core.js');
 
 assert.ok(html.indexOf('survival-core.js') < html.indexOf('survival.js'), 'core survival dimuat sebelum registrasi modul');
 assert.ok(html.indexOf('survival.js') < html.indexOf('raft.js'), 'integrasi survival dimuat sebelum game utama');
-assert.match(html, /id="bs"/);
-assert.match(html, /id="bSprint"/);
-assert.match(css, /#bSprint\{/);
-assert.match(css, /\.fs\{/);
+assert.doesNotMatch(html, /id="bs"|id="bst"|id="bSprint"/, 'meter stamina dan tombol petir tidak ditampilkan di HUD');
+assert.doesNotMatch(css, /#bSprint\{|\.fs\{/, 'style khusus bar/tombol stamina tidak ada');
 assert.match(game, /SURVIVAL\.advance\(st,dt/);
 assert.match(game, /SURVIVAL\.applyFood\(st,F\)/);
 assert.match(game, /SURVIVAL\.canSprint\(st\)/);
@@ -25,9 +23,9 @@ assert.match(game, /dagingpanggang/);
 assert.match(game, /i:'daging',o:'dagingpanggang',n:'Panggang Daging'/);
 assert.match(game, /dagingpanggang:45/);
 assert.match(game, /FOOD\.daging=\[22,0,'Daging mentah, lumayan mengenyangkan!',2,4\]/, 'patch multiplayer tidak menghapus pemulihan stamina daging');
-assert.match(game, /setPointerCapture\(e\.pointerId\)/);
-assert.match(game, /ShiftRight\|\|sprintHeld/);
+assert.match(game, /const wantsSprint=!inW&&\(K\.ShiftLeft\|\|K\.ShiftRight\)/, 'sprint keyboard desktop tetap bekerja');
+assert.doesNotMatch(game, /bSprint|sprintHeld|sw\('bs'|stx\('bst'/, 'gameplay tidak merujuk elemen HUD stamina yang telah dihilangkan');
 assert.match(survival, /status: core \? "active" : "planned"/);
 assert.match(validation, /'s' in value\.status && !finite\(value\.status\.s, 0, 100\)/);
 
-console.log('raft-survival-integration: 19 pemeriksaan lulus');
+console.log('raft-survival-integration: HUD stamina dihapus, sistem stamina internal tetap teruji');

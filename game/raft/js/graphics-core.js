@@ -34,7 +34,7 @@
   const PRESETS = {
     verylow: { resolution: .5,   adaptiveResolution: 1, shadowQuality: 0, exposure: 1,    colorGrade: 0, reflection: 0, bloom: 0, motionBlur: 0, lensFlare: 0, surfaceRelief: 0 },
     low:     { resolution: .75,  adaptiveResolution: 1, shadowQuality: 1, exposure: 1,    colorGrade: 0, reflection: 0, bloom: 0, motionBlur: 0, lensFlare: 0, surfaceRelief: 0 },
-    medium:  { resolution: 1,    adaptiveResolution: 1, shadowQuality: 2, exposure: 1,    colorGrade: 0, reflection: 0, bloom: 0, motionBlur: 0, lensFlare: 1, surfaceRelief: 0 },
+    medium:  { resolution: 1,    adaptiveResolution: 1, shadowQuality: 2, exposure: 1,    colorGrade: 0, reflection: 1, bloom: 0, motionBlur: 0, lensFlare: 1, surfaceRelief: 0 },
     high:    { resolution: 1.5,  adaptiveResolution: 1, shadowQuality: 3, exposure: 1.04, colorGrade: 1, reflection: 1, bloom: 1, motionBlur: 0, lensFlare: 1, surfaceRelief: 1 },
     extreme: { resolution: 2.25, adaptiveResolution: 1, shadowQuality: 4, exposure: 1.1,  colorGrade: 2, reflection: 2, bloom: 2, motionBlur: 1, lensFlare: 1, surfaceRelief: 1 }
   };
@@ -56,15 +56,18 @@
   }
   const defaultPreset = coarse => coarse ? 'medium' : 'high';
   const defaultCustom = () => sanitizeValues(PRESETS.high);
-  const defaultConfig = coarse => ({ v: 3, profile: 'auto', preset: defaultPreset(coarse), fps: 0, custom: defaultCustom() });
+  const defaultConfig = coarse => ({ v: 3, profile: 'auto', preset: defaultPreset(coarse), fps: coarse ? 60 : 0, custom: defaultCustom() });
   function normalizeConfig(raw, coarse) {
     const d = defaultConfig(coarse);
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return d;
     const preset = PRESET_IDS.indexOf(raw.preset) >= 0 ? raw.preset : d.preset;
-    const f = Number(raw.fps), fps = FPS_OPTIONS.indexOf(f) >= 0 ? f : 0;
+    const f = Number(raw.fps); let fps = FPS_OPTIONS.indexOf(f) >= 0 ? f : 0;
     // A v2 record already contains explicit user settings, so migrate it to Manual.
     const profile = raw.v === 2 ? 'manual' : (PROFILE_IDS.indexOf(raw.profile) >= 0 ? raw.profile : 'manual');
-    return { v: 3, profile, preset, fps, custom: sanitizeValues(raw.custom) };
+    const custom = sanitizeValues(raw.custom);
+    // F11.6 mobile default was 45 FPS; lift that exact untouched default to 60 FPS in F11.7.
+    if (coarse && raw.v === 3 && profile === 'auto' && preset === 'medium' && f === 45 && JSON.stringify(custom) === JSON.stringify(defaultCustom())) fps = 60;
+    return { v: 3, profile, preset, fps, custom };
   }
   const isPositive = v => isNum(v) && v > 0;
   function tierFor(n, limits) {
@@ -81,12 +84,13 @@
     const rb = tierFor(c.maxRenderbufferSize, [2048, 4096, 8192, 16384]);
     [ram, cpu, tex, rb].forEach(v => { if (v !== null) tiers.push(v); });
     if (!tiers.length) {
-      const tier = coarse ? 2 : 3;
+      const tier = coarse ? 1 : 3;
       return { tier, preset: AUTO_PRESETS[tier], fallback: true };
     }
     const average = Math.floor(tiers.reduce((a, b) => a + b, 0) / tiers.length + .5);
     const weakest = Math.min.apply(null, tiers);
-    const tier = Math.max(0, Math.min(4, average, weakest + 2)); // satu sinyal lemah membatasi optimisme skor
+    const measuredTier = Math.max(0, Math.min(4, average, weakest + 2)); // satu sinyal lemah membatasi optimisme skor
+    const tier = coarse ? Math.min(2, measuredTier) : measuredTier; // perangkat sentuh dibatasi maksimum Medium di Auto
     return { tier, preset: AUTO_PRESETS[tier], fallback: false };
   }
   function resolveProfile(profile, autoPreset, manualPreset) {
@@ -139,6 +143,16 @@
     const out = Object.assign({}, vals); out.ss = SUPERSAMPLE[cfg.preset] || 1; out.shadow = SHADOW[out.shadowQuality]; return out;
   }
   function pixelRatioCap(s, dpr) { const d = isNum(dpr) && dpr > 0 ? dpr : 1; return Math.min(s.resolution, d * (s.ss || 1)); }
+  // Batasi supersampling mobile tanpa mengunci resolusi ke 1.1x; tetap jaga detail pada layar HD.
+  function devicePixelRatioCap(s, dpr, coarse) { return Math.min(pixelRatioCap(s, dpr), coarse ? 1.75 : 2.25); }
+  function adaptiveFloor(cap, coarse) { return Math.min(cap, coarse ? .85 : .6); }
+  // Snap pusat shadow ke texel agar peta bayangan tidak bergetar saat kamera bergerak.
+  function snapShadowCenter(x, z, mapSize, halfExtent) {
+    const size = isPositive(mapSize) ? mapSize : 512, extent = isPositive(halfExtent) ? halfExtent : 20;
+    const texel = (extent * 2) / size;
+    return { x: Math.round((isNum(x) ? x : 0) / texel) * texel, z: Math.round((isNum(z) ? z : 0) / texel) * texel, texel };
+  }
+  function reflectionTargetSize(level, coarse) { if (!(level > 0)) return 0; return coarse ? (level >= 2 ? 128 : 96) : (level >= 2 ? 256 : 128); }
   const adaptiveTarget = fpsLimit => Math.min(fpsLimit > 0 ? fpsLimit : 60, 60);
 
   // Pembatas FPS (accumulator). pass(now) true = jalankan frame. Frame yang dilewati tidak mengubah waktu game.
@@ -176,5 +190,5 @@
     };
   }
   return { KEY, KEY_OLD, KEY_OLD_CUSTOM, PRESET_IDS, PRESET_LABEL, PROFILE_IDS, PROFILE_LABEL, AUTO_PRESETS, FPS_OPTIONS, SHADOW, SCHEMA, PLANNED, PRESETS, SUPERSAMPLE,
-    clampSetting, sanitizeValues, defaultConfig, defaultCustom, normalizeConfig, migrate, recommendPreset, resolveProfile, resolve, pixelRatioCap, adaptiveTarget, createLimiter, createAdaptive };
+    clampSetting, sanitizeValues, defaultConfig, defaultCustom, normalizeConfig, migrate, recommendPreset, resolveProfile, resolve, pixelRatioCap, devicePixelRatioCap, adaptiveFloor, snapShadowCenter, reflectionTargetSize, adaptiveTarget, createLimiter, createAdaptive };
 });

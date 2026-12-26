@@ -9,7 +9,8 @@ assert.equal(demolition.isRemovableType(0), false, 'pondasi/fondasi sel dilindun
 assert.equal(demolition.isRemovableType(1), true, 'meja kerja dapat dibongkar');
 assert.equal(demolition.isRemovableType(22), true, 'obor dapat dibongkar');
 assert.equal(demolition.isRemovableType(-1), false, 'indeks negatif ditolak');
-assert.equal(demolition.isRemovableType(31), false, 'indeks di luar katalog ditolak');
+assert.equal(demolition.isRemovableType(31), true, 'rakit kedua dapat dibongkar');
+assert.equal(demolition.isRemovableType(32), false, 'indeks setelah rakit kedua ditolak');
 const catalog = [{ c: { kayu: 2, plastik: 1 } }, { c: { obor: 1 } }];
 const refund = demolition.refundFor(1, catalog);
 assert.deepEqual(refund, { obor: 1 });

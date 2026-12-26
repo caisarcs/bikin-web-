@@ -245,3 +245,166 @@ F8 berikutnya berfokus pada world/exploration. Sebelum implementasi, audit ulang
 - Replaced the generic mob placeholder with distinct crab, boar, scorpion, and bear models.
 - Build catalog and placement ghost now visibly indicate insufficient materials; valid placements remain green and invalid placements with enough materials are amber.
 - JavaScript syntax checks and all non-server-integration test suites pass. `server-integration.test.js` was not completed because `express` was unavailable in the build container and dependency installation timed out. Browser/device/public deployment checks remain outstanding.
+
+## F10.2 — World, wildlife, AI, and survival recovery (26 Desember 2026)
+
+**Status: implementasi dan regresi otomatis lulus; visual browser, Android/GPU, serta deployment publik belum diuji.**
+
+- HP pemain pada nilai nol kini tetap nol dan mengembalikan status `dead`, bukan dipulihkan otomatis sebagai efek pingsan. Lapisan F10.2 memindahkan pemain ke respawn setelah membuat peti kematian.
+- Peti kematian berisi inventaris yang dibawa pemain, memiliki TTL tepat 15 menit, dibersihkan server saat kedaluwarsa, dan hanya dapat diklaim sekali. Server memeriksa posisi pulau/rakit, jarak, profil, dan TTL. Isi peti baru digabungkan kembali ke inventaris server setelah klaim valid.
+- State peti ditambahkan sebagai field opsional `deaths` pada world snapshot skema 2; world lama tanpa field ini tetap dapat dibaca. Save lokal lama tetap memakai field yang sama dan peti lokal tersimpan pada key localStorage terpisah.
+- Radius pulau cerita diperbesar menjadi 38–52 unit dan pulau eksplorasi 36–48 unit. Tanah datar diperluas agar pohon/flora yang lebih menyebar tetap berada di permukaan pulau.
+- Setiap pulau kini memiliki 8–12 pohon dan 14–20 tumbuhan dekoratif deterministik berbasis bioma, termasuk tanaman beracun. Sentuhan tanaman beracun memicu status venom; Perban Herbal yang sudah ada dapat menghentikannya.
+- Fauna pulau bertambah dari 4 menjadi 9 spesies aktif: kepiting, babi hutan, kalajengking, beruang, kambing, rusa, penyu, burung nuri, dan ular karang. Lima spesies tambahan memiliki model procedural, sebaran spawn, dan tabel drop server.
+- Mob pasif/penakut menjauh dari pemain; ular karang bergaya venom. NPC pedagang menerima model 3D dan animasi idle/look sederhana, tanpa mengubah validasi barter server. Hiu mengejar dengan prediksi arah gerak, gerak melingkar, dan fase lunge.
+- Ikon khusus mesin dan arus air ditambahkan pada canvas icon registry dengan alias `arus`, `waterflow`, dan `current`.
+- File baru: `game/raft/js/death-core.js`, `game/raft/js/hazard-core.js`, `game/raft/js/f10.2-world.js`, `tests/death-core.test.js`, `tests/hazard-core.test.js`, dan `F10.2-WORLD-SURVIVAL-UPGRADE.md`.
+- PASS `npm test`, termasuk tes death TTL/claim, hazard tanaman beracun, test multiplayer-security, NPC trade, mob loot/AI, persistence, serta HTTP/WebSocket integration dua klien. PASS `node --check` seluruh JavaScript proyek di luar `node_modules/`.
+- **Batas verifikasi:** belum ada uji visual browser, perangkat Android, GPU/FPS, atau server publik. Archive basis hanya memuat marker `data/DO-NOT-OVERWRITE-SAVES.txt`, bukan save pemain/world live; deployment wajib menjaga `data/` live di server.
+
+## F10.2.1 — Health, unarmed combat, and chest interaction hotfix (26 Desember 2026)
+
+**Status: perbaikan kode diterapkan; seluruh tes otomatis dan pemeriksaan sintaks lulus. Browser visual/perangkat fisik belum diuji.**
+
+### Akar masalah dan perbaikan
+
+- **Tombol serang/tangan kosong tidak muncul di perangkat sentuh.** HUD combat mengakses `NI['tangan']`, tetapi label tersebut tidak ada. Exception terjadi sebelum bagian yang menampilkan tombol `ma` dan `mg2`. Label `👊 Tangan Kosong` ditambahkan; serangan sekarang memberi umpan balik saat tidak ada target; helper melee mengembalikan status berhasil/gagal.
+- **Sinkronisasi darah/profil multiplayer gagal setelah terkena racun.** Status lokal menyimpan `venom`, tetapi validator server hanya menerima `hp`, `f`, `w`, dan `s`. Proyeksi profil sekarang hanya mengirim field status server yang diizinkan, tanpa menghapus efek racun dari state lokal.
+- **Peti pulau tidak memiliki tombol interaksi yang bisa ditekan.** Prompt sebelumnya adalah `div` dengan `pointer-events:none`. Kini prompt menjadi tombol `Buka Peti [E]` yang bisa diklik/disentuh; target peti terdekat dipindai ulang dari posisi pemain dan tombol E tetap didukung.
+- **Pembuatan peti kematian multiplayer rentan memakai snapshot HP lama.** Klien sekarang mengirim snapshot profil HP nol dalam pesan `X` yang sama; server memvalidasi dan menyimpan snapshot itu secara atomik sebelum memindahkan inventaris. Jalur `P` lama tetap tersedia untuk sinkronisasi biasa.
+- Notifikasi peti server dideduplikasi di klien, dan kegagalan mengirim klaim peti kini memberi pesan yang jelas.
+
+### Pengujian
+
+- PASS `npm test` seluruh rangkaian, termasuk tes baru `raft-interaction-ui`, profil beracun, serangan tangan kosong, dan server integration yang menguji request kematian atomik tanpa pesan `P` sebelumnya.
+- PASS `node --check` untuk seluruh file JavaScript proyek di luar `node_modules/`.
+- PASS perbandingan preservasi terhadap baseline F10.1: 760/760 file lama tetap ada; tidak ada path lama yang hilang; 566 file `node_modules/` byte-for-byte tidak berubah; `data/` byte-for-byte tidak berubah.
+- ZIP hasil build diuji dengan `unzip -t`; checksum SHA-256 dibuat dari arsip final.
+- **NOT TESTED:** sesi browser visual, perangkat Android/touch fisik, GPU/FPS, deployment server publik. Manual testing tetap dibutuhkan setelah instalasi.
+
+### Paket
+
+- `proyek-F10.2.1-health-combat-chest-full-preserved.zip` — seluruh proyek dan `node_modules/`, seluruh backup, aset, konfigurasi, data template, dan perubahan hotfix.
+- Jangan menimpa folder `data/` live saat deployment; arsip sumber hanya memiliki marker `DO-NOT-OVERWRITE-SAVES.txt`, bukan save dunia/pemain aktual.
+
+
+## F10.2.2 — Stair placement and full regression audit (26 Desember 2026)
+
+**Status: perbaikan tangga dan kompatibilitas save diterapkan; seluruh tes otomatis, sintaks, HTTP route, dan pemeriksaan aset lokal lulus. Uji visual WebGL pada browser sandbox tidak dapat dijalankan karena Chromium gagal menginisialisasi EGL/ANGLE tanpa display.**
+
+### Temuan dan perbaikan
+
+- **Tangga tidak bisa dipasang lebih dulu.** Aturan lama mengharuskan lantai atas sudah ada sebelum tangga dipasang, tetapi jalur penempatan lantai atas juga menolak jika tangga sudah ada. Sekarang tangga dapat dipasang di fondasi/lantai penyangga yang valid sebelum lantai atas, dan lantai atas dapat menyusul. Penempatan tetap menolak level di luar batas, penyangga yang tidak ada, tangga duplikat, dan tabrakan dengan bangunan lain.
+- **Save tangga lama dapat kehilangan arah pijakan.** Save yang tidak memuat `dx/dz` sekarang memulihkan vektor arah dari rotasi tangga; nilai arah dari save baru tetap dipertahankan.
+- **Bidikan bangun dapat menerima titik di belakang kamera.** Jarak ray sekarang harus finite, positif, dan tidak melebihi 12 meter.
+- Pesan kegagalan penempatan dibuat lebih spesifik untuk bahan, riset, dan tangga.
+
+### Audit regresi
+
+- PASS seluruh `npm test`, termasuk suite baru `building-placement-core` (17 pemeriksaan) dan server integration HTTP/WebSocket dua klien.
+- PASS `node --check` untuk seluruh JavaScript aktif di luar `node_modules/` dan backup.
+- PASS `npm ls --depth=0` (express terpasang sesuai package lock).
+- PASS HTTP GET `/game/raft/` (200); 25 referensi lokal script/style/icon dari halaman Raft tidak ada yang hilang.
+- PASS pemeriksaan arsip: semua path F10.2.1 dipertahankan; `node_modules/` dan `data/` tetap identik dengan basis.
+- **NOT TESTED:** interaksi mouse/touch dan preview tangga visual di browser/Android serta GPU/FPS. Chromium headless pada container tidak dapat menginisialisasi EGL/ANGLE, sehingga tidak ada klaim visual browser lulus.
+
+### Paket
+
+- `proyek-F10.2.2-build-stairs-full-preserved.zip` — arsip proyek penuh, bukan patch. Mempertahankan seluruh file lama, backup, website/Catur/Raft, `node_modules/`, data template, konfigurasi, dan save marker.
+- Folder `data/` live pada server tetap harus dipertahankan terpisah saat deployment.
+
+
+## F11 — Block Blast mini game dan leaderboard total skor (26 Desember 2026)
+
+**Status: game playable, API server-authoritative, leaderboard kumulatif dan seluruh tes proyek lulus. Uji visual interaktif browser/Android belum tersedia di lingkungan build.**
+
+### Implementasi
+
+- Mini game baru dipasang pada `game/block-blast/` dan terhubung ke menu `public/games.html`; game Raft dan Catur tidak dipindah atau dihapus.
+- Gameplay saat ini memakai papan 8×8 dengan 24 bentuk balok dan tiga slot. F11.1 mengubah ukuran awal papan; F11.3 menyamakan ukuran drag ghost dengan sel papan. Balok dapat diseret memakai mouse/sentuh atau dipilih melalui tap/keyboard.
+- Baris dan kolom penuh dibersihkan sekaligus; skor run dihitung dari 10 poin per blok, 100 poin per garis, serta bonus combo bertingkat.
+- Leaderboard global menampilkan 10 pemain teratas berdasarkan total skor dari semua run. Data setiap pemain memuat nama, total skor, skor terbaik, jumlah permainan, dan waktu pembaruan.
+- Identitas anonim menggunakan cookie HTTP-only perangkat. Karena website belum memiliki sistem akun/login, total skor terikat ke browser/perangkat yang sama; belum ada sinkronisasi akun lintas perangkat.
+- Server menghasilkan bentuk dan state permainan, memvalidasi semua posisi, menghitung skor, membatasi run ke pemilik cookie, dan menyimpan tambahan skor setelah setiap langkah berhasil. Klien tidak dapat mengirim nilai skor secara langsung.
+- Leaderboard disimpan terpisah pada `data/block-blast-leaderboard.json`; file ini tidak memakai atau mengubah `players.json` dan `world.json` Raft. Run aktif tidak disimpan bila server restart/halaman direfresh, tetapi poin dari langkah yang sudah diterima server tetap tersimpan. `gamesPlayed` bertambah satu kali saat Game Over.
+- Animasi UI F11.5 meliputi pop penempatan, burst/fade clear, banner LINE CLEAR/COMBO, pulse skor, animasi masuk balok baru di rak, shake untuk drop tidak valid, dan transisi dialog hasil. `prefers-reduced-motion` dihormati.
+- Tidak menambah dependency; seluruh `node_modules/` dan `package-lock.json` tetap tersedia tanpa perubahan.
+
+### Pengujian
+
+- PASS `tests/block-blast-engine.test.js`: deterministic seed, batas papan, validasi placement, skor, pembersihan baris/kolom serentak, pengisian ulang rack, game over, dan state immutable.
+- PASS `tests/block-blast-server.test.js`: validasi nama, server menghitung skor sendiri meski klien mengirim field palsu, isolasi run antar-cookie, penyelesaian game, akumulasi total dari dua run, leaderboard, dan persistensi setelah restart server.
+- PASS seluruh `npm test` termasuk seluruh suite Raft yang sudah ada.
+- PASS `node --check` untuk file JavaScript baru dan server; GET `/game/block-blast/` mengembalikan HTTP 200 pada server integration.
+- **NOT TESTED:** visual gameplay dengan mouse/touch fisik, ukuran viewport Android, dan deployment di host publik.
+
+### File baru/berubah
+
+- Baru pada implementasi awal: `game/block-blast/index.html`, `style.css`, `game.js`, `engine.js`, tes engine/server, dan dokumentasi implementasi.
+- File terkait versi terbaru juga mencakup `tests/block-blast-drag-ui.test.js`, `F11.1`/`F11.3`/`F11.4`/`F11.5` notes, dokumentasi web, README, serta update pada game dan server. File lama tetap disertakan dalam full-preserved ZIP.
+
+
+## F11.1 — Block Blast 8×8 + Drag & Drop (2026-12-26)
+- Papan diubah menjadi 8×8 pada engine, antarmuka, dan tes.
+- Balok dapat diangkat/drag memakai pointer mouse atau sentuh dan dilepas pada papan; tap/keyboard tetap berfungsi.
+- Leaderboard total skor dan API server dipertahankan.
+- Tes baru `block-blast-drag-ui` ditambahkan ke `npm test`.
+- Seluruh suite `npm test` lulus setelah perubahan.
+
+## F11.2 — Percobaan penyamaan ukuran drag (2026-12-26)
+- Perubahan F11.2 mengambil ukuran preview dari balok kecil pada rak. Video uji HP memperlihatkan hasilnya masih tidak sesuai dengan kotak papan.
+- Temuan tersebut dikoreksi pada F11.3: sumber ukuran ghost wajib berasal dari sel papan, bukan ikon rak.
+
+## F11.3 — Drag ghost disamakan dengan ukuran kotak papan (2026-12-26)
+- Ukuran tiap kotak ghost sekarang diambil dari `getBoundingClientRect()` sel papan yang sedang tampil, sehingga ukuran responsif mengikuti viewport HP/desktop dan sama dengan balok yang sudah ditempatkan.
+- Jarak horizontal dan vertikal ghost mengikuti computed `columnGap`/`rowGap` grid papan, bukan gap preview di rak.
+- Baris grid ghost dikunci ke ukuran sel papan; sel transparan tetap menyimpan ruang bentuk agar pola balok tidak bergeser.
+- Tes regresi memastikan ukuran tidak lagi dibaca dari `.piece-cell` di rak dan sumber ukuran/gap berasal dari papan.
+- Seluruh `npm test` lulus. Uji video pengguna menjadi dasar diagnosis; uji browser visual baru dan uji fisik setelah deploy tetap belum dilakukan.
+
+
+## F11.4 — Skor leaderboard tersimpan per langkah (26 Desember 2026)
+- Server menyimpan selisih skor dari setiap langkah yang valid, sehingga total skor dan best score langsung bertambah walau run belum Game Over.
+- `gamesPlayed` tetap hanya bertambah satu kali pada akhir run; penambahan skor tidak dihitung ganda.
+- UI memperbarui leaderboard setelah setiap penempatan berhasil.
+- Tes server memastikan skor sudah persisten sebelum Game Over dan tetap benar setelah restart.
+
+## F11.5 — Animasi terhubung dan dokumentasi lengkap (26 Desember 2026)
+- Animasi penempatan, clear baris/kolom, combo, skor, isi ulang rack, drop tidak valid, dan dialog hasil dihubungkan ke event gameplay.
+- Sel yang dibersihkan dihitung dari papan setelah penempatan simulasi, mengikuti aturan engine; visual tidak mengubah state maupun perhitungan skor server.
+- CSS menghormati `prefers-reduced-motion`; tidak ada library animasi/dependency baru.
+- `public/dokumentasi.html`, `BLOCK-BLAST-IMPLEMENTATION.md`, `game/README.md`, `tests/README.md`, `README.txt`, dan catatan packaging disinkronkan dengan implementasi 8×8 serta leaderboard terbaru.
+- `npm test`, pengecekan sintaks JavaScript, pemeriksaan anchor dokumentasi, dan pemeriksaan struktur CSS lulus. Uji tampilan fisik di Android/desktop setelah deploy tetap diperlukan.
+
+
+## F11.6 — Optimasi Raft dan HUD energi (2026-12-26)
+
+- Mobile render guardrails: antialias off untuk pointer sentuh, pixel ratio maksimal 1,1, Auto maksimal Medium, shadow map aktual maksimal 1024, default/reset 45 FPS.
+- Mengurangi kompleksitas sky shader mobile, jumlah rain particle, segmen air, frekuensi update vertex/normal/warna air, frekuensi refresh shadow, dan frekuensi kalkulasi buoyancy rakit.
+- Menurunkan frekuensi animasi kosmetik avatar remote ke sekitar 15 Hz dan memperlambat polling proximity peti/socket discovery tanpa mengubah protokol server.
+- Menghapus referensi JavaScript ke elemen HUD stamina/tombol petir yang sudah tidak ada di HTML; stamina internal, save, validasi, dan sprint keyboard tetap aktif.
+- Menambah tes regresi `raft-performance-optimization.test.js`; memperbarui tes profil perangkat dan integrasi survival.
+- Catatan keterbatasan: belum ada benchmark FPS pada HP/GPU fisik dalam sesi ini.
+
+
+## F11.7 — Raft Render Stability & Reflection Fix
+- Memperbaiki shadow shimmer dengan shadow target mengikuti pemain, texel snapping, perluasan frustum, serta bias/normal bias yang lebih stabil.
+- Memastikan renderer selalu kembali ke render target layar setelah cubemap capture, termasuk saat terjadi error; memulihkan visibilitas air dan status shadow map.
+- Memperbaiki refleksi air melalui cubemap dekat permukaan air, mengecualikan permukaan air dari capture, dan menghubungkan cubemap langsung ke material air.
+- Mengurangi spike capture cubemap (96/128 px mobile; interval 6 detik) dan menonaktifkan shadow selama capture refleksi.
+- Menaikkan batas pixel ratio mobile dari 1.1x menjadi 1.75x, adaptive floor mobile 0.85x, batas FPS default 60, dan migrasi F11.6 Auto/Medium default 45 FPS.
+- Mengurangi grid air mobile menjadi 32×32.
+- Validasi: graphics-core 108 PASS, device profile PASS, raft performance PASS, npm test seluruh suite PASS. FPS fisik belum diukur.
+
+
+## F11.8 — Peta, kemudi, rakit kedua, ikon
+- Peta navigasi terbuka setelah Menara Radio (pulau pertama) ditemukan dan menampilkan penanda pemain serta 16 pulau.
+- Roda Kemudi dan Rakit Kedua memiliki kontrol haluan kiri/kanan, lurus ke target, dan tengah.
+- Rakit Kedua ditambahkan sebagai modul apung tambahan yang tersambung ke rakit utama, dengan layar kecil dan kemudi.
+- Haluan disinkronkan oleh host multiplayer dan disimpan secara kompatibel di story save.
+- Ikon unik ditambahkan untuk katalog bangunan F10 dan Rakit Kedua.
+- Perbaikan audit akhir: penemuan peta langsung disimpan; sync cerita multiplayer berkala selalu membawa `X` supaya kemudi tidak kembali ke tengah; deteksi pulau untuk peti kematian mengikuti offset jalur; animasi peta tidak menjalankan RAF saat modal tertutup.
+- Model pelampung Rakit Kedua diperbaiki orientasinya agar tiga batang apung memanjang horizontal di bawah platform.
+- Tes F11.8: navigation-core 10 assertion, raft-navigation 17 assertion, f10-systems 26 checks, raft-demolition 32 checks, security-story bounds, plus seluruh suite proyek lulus.
+- Batasan: Rakit Kedua adalah modul tambahan yang menyatu dengan rakit utama, bukan kapal kedua yang terlepas dengan fisika dan kontrol independen. Layar menambah daya dorong; kemudi mengatur jalur.
+- Belum dilakukan uji visual di perangkat HP atau benchmark FPS fisik; tetap lakukan hard refresh setelah deploy.

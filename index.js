@@ -12,7 +12,9 @@ const { writeJsonAtomic } = require('./game/raft/js/persistence-core.js');
 const WebSocketFrames = require('./game/raft/js/websocket-frame-core.js');
 const IslandWorld = require('./game/raft/js/island-world-core.js');
 const MobLoot = require('./game/raft/js/mob-loot-core.js');
+const DeathCore = require('./game/raft/js/death-core.js');
 const Trade = require('./game/raft/js/npc.js');
+const BlockBlast = require('./game/block-blast/engine.js');
 fs.mkdirSync(DATA, { recursive: true });
 const rd = (f, d) => { try { return JSON.parse(fs.readFileSync(path.join(DATA, f), 'utf8')); } catch (_) { return d; } };
 const SCHEMA = 2;   // versi skema: { v, rev, w: rakit, s: pelayaran, e: peti pulau }
@@ -28,7 +30,8 @@ const rawWorld = rd('world.json', { v: SCHEMA, w: null, s: null });
 if (!rawWorld || typeof rawWorld !== 'object' || Array.isArray(rawWorld)) throw new Error('world.json rusak');
 const validStory = MPSEC.validStory;
 const world = { v: SCHEMA, rev: Number.isSafeInteger(rawWorld.rev) && rawWorld.rev >= 0 ? rawWorld.rev : 0, w: null, s: null,
-  e: Array.from({ length: IslandWorld.radii().length * 3 }, (_, i) => Array.isArray(rawWorld.e) && (rawWorld.e[i] === 1 || rawWorld.e[i] === true) ? 1 : 0) };
+  e: Array.from({ length: IslandWorld.radii().length * 3 }, (_, i) => Array.isArray(rawWorld.e) && (rawWorld.e[i] === 1 || rawWorld.e[i] === true) ? 1 : 0),
+  deaths: DeathCore.expireDrops(rawWorld.deaths, Date.now()) };
 if (rawWorld.w == null || isRaft(rawWorld.w)) world.w = rawWorld.w;
 else console.warn('[F5] world.w tidak valid; snapshot rakit diabaikan agar server tidak crash.');
 if (rawWorld.s == null || validStory(rawWorld.s)) world.s = rawWorld.s;
@@ -47,6 +50,39 @@ const flush = () => {
 const save = () => { if (!tm) tm = setTimeout(flush, 4000); };
 const ck = h => Object.fromEntries(String(h || '').split(';').map(s => s.trim().split('=')).filter(a => a[0]).map(a => [a[0], a.slice(1).join('=')]));
 const okId = s => /^[a-f0-9]{24}$/.test(s || '');
+
+// ===== Block Blast leaderboard (terpisah dari save Raft) =====
+const BB_FILE = 'block-blast-leaderboard.json';
+const bbRaw = rd(BB_FILE, { v: 1, players: {} });
+const bbScores = Object.create(null);
+if (bbRaw && typeof bbRaw === 'object' && bbRaw.players && typeof bbRaw.players === 'object' && !Array.isArray(bbRaw.players)) {
+  for (const [id, row] of Object.entries(bbRaw.players)) {
+    if (!okId(id) || !row || typeof row !== 'object' || Array.isArray(row)) continue;
+    const name = String(row.name || '').trim();
+    if (!/^[\p{L}\p{N} _.-]{2,16}$/u.test(name)) continue;
+    bbScores[id] = {
+      name,
+      totalScore: Number.isSafeInteger(row.totalScore) && row.totalScore >= 0 ? row.totalScore : 0,
+      bestScore: Number.isSafeInteger(row.bestScore) && row.bestScore >= 0 ? row.bestScore : 0,
+      gamesPlayed: Number.isSafeInteger(row.gamesPlayed) && row.gamesPlayed >= 0 ? row.gamesPlayed : 0,
+      updatedAt: Number.isSafeInteger(row.updatedAt) && row.updatedAt >= 0 ? row.updatedAt : 0
+    };
+  }
+}
+const bbRuns = new Map();
+const bbName = value => {
+  const name = String(value || '').replace(/[\u0000-\u001f]/g, '').trim();
+  return /^[\p{L}\p{N} _.-]{2,16}$/u.test(name) ? name : null;
+};
+const bbRecord = id => bbScores[id] || { name: 'Pemain', totalScore: 0, bestScore: 0, gamesPlayed: 0, updatedAt: 0 };
+const bbPersist = () => writeJsonAtomic(DATA, BB_FILE, { v: 1, players: bbScores });
+const bbLeaderboard = id => Object.entries(bbScores)
+  .map(([playerId, row]) => ({ id: playerId, ...row }))
+  .filter(row => row.totalScore > 0 || row.gamesPlayed > 0)
+  .sort((a, b) => b.totalScore - a.totalScore || b.bestScore - a.bestScore || a.updatedAt - b.updatedAt)
+  .slice(0, 10)
+  .map(({ name, totalScore, bestScore, gamesPlayed }) => ({ name, totalScore, bestScore, gamesPlayed }));
+const bbState = state => BlockBlast.publicState(state);
 // Snapshot rakit dan profil pemain divalidasi oleh helper F5 sebelum diterima.
 const okRaft = isRaft;
 
@@ -54,8 +90,89 @@ const okRaft = isRaft;
 app.disable('x-powered-by');
 app.use((req, res, next) => {
   if (/^\/(server\.js|package(-lock)?\.json)$/i.test(req.path)) return res.sendStatus(404);
-  if (!okId(ck(req.headers.cookie).rid)) res.cookie('rid', crypto.randomBytes(12).toString('hex'), { maxAge: 31536e6, httpOnly: true, sameSite: 'lax', secure: !!req.secure });
+  const existingId = ck(req.headers.cookie).rid;
+  if (okId(existingId)) req.blockBlastId = existingId;
+  else {
+    req.blockBlastId = crypto.randomBytes(12).toString('hex');
+    res.cookie('rid', req.blockBlastId, { maxAge: 31536e6, httpOnly: true, sameSite: 'lax', secure: !!req.secure });
+  }
   next();
+});
+app.use(express.json({ limit: '8kb', strict: true }));
+
+// Block Blast: server menentukan bentuk, papan, dan skor. Klien hanya mengirim pilihan posisi.
+app.get('/api/block-blast/leaderboard', (req, res) => {
+  res.set('Cache-Control', 'no-store').json({
+    entries: bbLeaderboard(req.blockBlastId),
+    me: bbScores[req.blockBlastId] ? { ...bbScores[req.blockBlastId] } : null
+  });
+});
+app.post('/api/block-blast/name', (req, res) => {
+  const name = bbName(req.body && req.body.name);
+  if (!name) return res.status(400).json({ error: 'Nama harus 2–16 karakter: huruf, angka, spasi, titik, garis bawah, atau strip.' });
+  const previous = bbScores[req.blockBlastId];
+  bbScores[req.blockBlastId] = { ...bbRecord(req.blockBlastId), name, updatedAt: Date.now() };
+  for (const run of bbRuns.values()) if (run.owner === req.blockBlastId) run.name = name;
+  try { bbPersist(); }
+  catch (error) {
+    if (previous) bbScores[req.blockBlastId] = previous; else delete bbScores[req.blockBlastId];
+    console.error('[Block Blast] Gagal menyimpan nama:', error);
+    return res.status(500).json({ error: 'Nama gagal disimpan ke server.' });
+  }
+  res.set('Cache-Control', 'no-store').json({ name, totalScore: bbScores[req.blockBlastId].totalScore });
+});
+app.post('/api/block-blast/start', (req, res) => {
+  const id = req.blockBlastId;
+  const name = bbName(req.body && req.body.name) || (bbScores[id] && bbScores[id].name);
+  if (!name) return res.status(400).json({ error: 'Masukkan nama pemain 2–16 karakter terlebih dahulu.' });
+  for (const [runId, run] of bbRuns) if (run.owner === id) bbRuns.delete(runId);
+  const runId = crypto.randomBytes(16).toString('hex');
+  const seed = crypto.randomBytes(4).readUInt32BE(0) || 1;
+  const game = BlockBlast.createGame(seed);
+  bbRuns.set(runId, { owner: id, name, game, startedAt: Date.now(), persistedScore: 0 });
+  while (bbRuns.size > 2000) bbRuns.delete(bbRuns.keys().next().value);
+  res.status(201).set('Cache-Control', 'no-store').json({ runId, name, state: bbState(game), totalScore: bbRecord(id).totalScore });
+});
+app.post('/api/block-blast/move', (req, res) => {
+  const body = req.body || {};
+  const runId = typeof body.runId === 'string' ? body.runId : '';
+  const run = bbRuns.get(runId);
+  if (!run || run.owner !== req.blockBlastId) return res.status(404).json({ error: 'Sesi permainan tidak ditemukan. Mulai permainan baru.' });
+  const slot = body.slot, x = body.x, y = body.y;
+  if (!Number.isInteger(slot) || !Number.isInteger(x) || !Number.isInteger(y) || slot < 0 || slot > 2 || x < 0 || x >= BlockBlast.SIZE || y < 0 || y >= BlockBlast.SIZE) {
+    return res.status(400).json({ error: 'Posisi balok tidak valid.' });
+  }
+  const placed = BlockBlast.placePiece(run.game, slot, x, y);
+  if (!placed.ok) return res.status(409).json({ error: placed.error });
+  const nextGame = placed.state;
+  // Simpan skor setiap langkah, bukan menunggu game over. Dengan begitu skor
+  // tetap masuk walau pemain menutup tab/server sebelum run selesai.
+  const previous = bbScores[req.blockBlastId];
+  const base = bbRecord(req.blockBlastId);
+  const earnedSinceLastSave = Math.max(0, nextGame.score - (run.persistedScore || 0));
+  const updated = {
+    name: run.name,
+    totalScore: Math.min(Number.MAX_SAFE_INTEGER, base.totalScore + earnedSinceLastSave),
+    bestScore: Math.max(base.bestScore, nextGame.score),
+    gamesPlayed: nextGame.gameOver
+      ? Math.min(Number.MAX_SAFE_INTEGER, base.gamesPlayed + 1)
+      : base.gamesPlayed,
+    updatedAt: Date.now()
+  };
+  bbScores[req.blockBlastId] = updated;
+  try { bbPersist(); }
+  catch (error) {
+    if (previous) bbScores[req.blockBlastId] = previous; else delete bbScores[req.blockBlastId];
+    console.error('[Block Blast] Gagal menyimpan skor:', error);
+    return res.status(500).json({ error: 'Skor gagal disimpan. Coba lagi nanti.' });
+  }
+  const totalScore = updated.totalScore;
+  if (nextGame.gameOver) bbRuns.delete(runId);
+  else {
+    run.game = nextGame;
+    run.persistedScore = nextGame.score;
+  }
+  res.set('Cache-Control', 'no-store').json({ state: bbState(nextGame), result: placed.result, totalScore, gameOver: nextGame.gameOver });
 });
 // Mini-game dipisah dari public/ agar tiap game punya folder dan aset sendiri.
 // URL lama tetap didukung sebagai alias untuk tautan/bookmark yang sudah ada.
@@ -81,16 +198,25 @@ const server = app.listen(PORT, HOST, () => console.log(`KiosPanel + Raft multip
 // ===== monster pulau =====
 // hp/damage disetel terhadap senjata: parang 14, tombak 20, kapak 26, tombak besi 34, panah 18/30
 const MT = {
-  crab:  { n: 'Kepiting Kelapa', e: '🦀', hp: 45,  d: 6,  sp: 2.4, aggro: 8,  reach: 1.75, cd: 1.5, style: 'skittish', c: 0xd0562f, sc: .7 },
+  crab:  { n: 'Kepiting Kelapa', e: '🦀', hp: 45,  d: 6,  sp: 2.4, aggro: 8,  reach: 1.75, cd: 1.5, style: 'skittish', flee: 10, c: 0xd0562f, sc: .7 },
   boar:  { n: 'Babi Hutan',      e: '🐗', hp: 90,  d: 10, sp: 3.4, aggro: 15, reach: 2.05, cd: 1.35, style: 'charge', c: 0x7a5233, sc: 1 },
   scorp: { n: 'Kalajengking',    e: '🦂', hp: 110, d: 13, sp: 3,   aggro: 17, reach: 2.0, cd: 1.55, style: 'venom', c: 0x9a7b1f, sc: .9 },
-  bear:  { n: 'Beruang',         e: '🐻', hp: 260, d: 24, sp: 3.8, aggro: 25, reach: 2.6, cd: 1.8, style: 'heavy', c: 0x4b3a2e, sc: 1.6 }
+  bear:  { n: 'Beruang',         e: '🐻', hp: 260, d: 24, sp: 3.8, aggro: 25, reach: 2.6, cd: 1.8, style: 'heavy', c: 0x4b3a2e, sc: 1.6 },
+  goat:  { n: 'Kambing Pulau',   e: '🐐', hp: 55, d: 0, sp: 3.7, aggro: 0, reach: 0, cd: 2, style: 'passive', flee: 13, c: 0xc9b99b, sc: .82 },
+  deer:  { n: 'Rusa Tropis',     e: '🦌', hp: 70, d: 0, sp: 4.5, aggro: 0, reach: 0, cd: 2, style: 'passive', flee: 16, c: 0x9a6844, sc: 1.05 },
+  turtle:{ n: 'Penyu Pantai',    e: '🐢', hp: 95, d: 0, sp: 1.5, aggro: 0, reach: 0, cd: 2, style: 'passive', flee: 7, c: 0x3d8056, sc: 1.05 },
+  parrot:{ n: 'Burung Nuri',     e: '🦜', hp: 32, d: 0, sp: 5.1, aggro: 0, reach: 0, cd: 2, style: 'shy', flee: 18, c: 0x28a86b, sc: .58 },
+  snake: { n: 'Ular Karang',     e: '🐍', hp: 48, d: 9, sp: 3.4, aggro: 11, reach: 1.5, cd: 2.1, style: 'venom', c: 0x5b8b43, sc: .72 }
 };
 const MTC = Object.fromEntries(Object.entries(MT).map(([k, v]) => [k, { n: v.n, e: v.e, hp: v.hp, c: v.c, sc: v.sc }]));
 const ISR = MPSEC.ISLAND_RADII;   // 8 pulau cerita + 8 pulau eksplorasi dari generator seed tetap
-const SP = [['crab', 'crab'], ['crab', 'crab', 'boar'], ['boar', 'boar', 'crab'], ['boar', 'boar', 'scorp'],
-  ['scorp', 'scorp', 'boar', 'bear'], ['scorp', 'scorp', 'bear'], ['bear', 'bear', 'scorp', 'scorp'], []];
-while (SP.length < ISR.length) SP.push([]);
+const SP = [
+  ['crab','crab','goat','parrot'], ['crab','boar','deer','parrot'], ['boar','crab','deer','goat','snake'], ['boar','scorp','goat','parrot'],
+  ['scorp','boar','bear','snake','deer'], ['scorp','bear','turtle','parrot','snake'], ['bear','scorp','deer','goat','snake'], ['bear','turtle','parrot','goat'],
+  ['crab','turtle','parrot','goat'], ['crab','deer','parrot','snake'], ['goat','deer','snake','parrot'], ['boar','goat','turtle','parrot'],
+  ['deer','bear','snake','parrot'], ['turtle','crab','parrot','goat'], ['deer','bear','snake','goat'], ['turtle','parrot','deer','goat']
+];
+while (SP.length < ISR.length) SP.push(['crab','parrot']);
 let mid = 1;
 const mons = SP.map((l, i) => l.map((ty, k) => { const a = k * 2.4 + i, r = ISR[i] * .28, x = Math.cos(a) * r, z = Math.sin(a) * r;
   return { id: mid++, ty, hx: x, hz: z, x, z, hp: MT[ty].hp, ry: 0, cd: 0, rt: 0, tx: x, tz: z, wt: 0, tg: 0 }; }));
@@ -179,7 +305,7 @@ function join(c, m) {
   cl.forEach(o => { if (o.uid === c.uid && o !== c) o.s.destroy(); });   // satu akun = satu sesi
   if ([...cl.values()].filter(o => o.j && o.uid !== c.uid).length >= MAXP) return tx(c, { t: 'e', m: 'Server penuh.' });
   c.n = p.n; c.j = 1;
-  tx(c, { t: 'w', id: c.id, n: c.n, host: getHost() ? getHost().id : c.id, me: p.me, w: world.w, rev: world.rev, s: world.s, e: world.e, mt: MTC, vc: [...cl.values()].filter(o => o.j && o.vc).map(o => o.id) });
+  tx(c, { t: 'w', id: c.id, n: c.n, host: getHost() ? getHost().id : c.id, me: p.me, w: world.w, rev: world.rev, s: world.s, e: world.e, deaths: world.deaths, mt: MTC, vc: [...cl.values()].filter(o => o.j && o.vc).map(o => o.id) });
   tx(c, { t: 'hi', id: c.id, n: c.n, o: [...cl.values()].filter(o => o !== c && o.j).map(o => ({ t: 'p', id: o.id, n: o.n, x: o.x, y: o.y, z: o.z, r: o.r })) });
   bc({ t: 'c', n: 'Server', m: c.n + ' bergabung.' }, c);
 }
@@ -247,6 +373,43 @@ function msg(c, t) {
     save();
     bc({ t: 'E', i, c: cache });
     tx(c, { t: 'L', it: reward, m: '🎒 Perbekalan ' + (IslandWorld.allIslands()[i].name || 'pulau') + ':' });
+  } else if (m.t === 'X') {                            // death snapshot + crate creation are atomic to avoid a stale/rate-limited P message
+    const player = players[c.uid];
+    if (!player || now - (c.deathAt || 0) < 2500) return;
+    if (m.me !== undefined) {
+      if (!isPlayerState(m.me) || m.me.status.hp > 0) return tx(c, { t: 'KD', ok: false, m: 'Status kematian tidak valid; HP harus nol.' });
+      player.me = m.me;
+    }
+    const profile = player.me;
+    if (!profile || !isPlayerState(profile) || profile.status.hp > 0) return tx(c, { t: 'KD', ok: false, m: 'Profil pemain belum tersinkron dengan status mati.' });
+    const contents = DeathCore.cleanItems(profile.inventory);
+    if (!Object.keys(contents).length) { c.deathAt = now; profile.status = { ...profile.status, hp: 70, f: 60, w: 60, s: 100 }; save(); tx(c, { t: 'KD', ok: true, drop: null, inventory: profile.inventory, m: 'Kamu tumbang, tetapi tidak membawa item.' }); return; }
+    const island = c.il && now - c.il.t <= 1500 ? c.il.i : -1;
+    const x = island >= 0 ? c.il.x : c.x, z = island >= 0 ? c.il.z : c.z;
+    const drop = DeathCore.createDrop({ id: crypto.randomBytes(12).toString('hex'), owner: c.n, items: contents, x, y: num(m.y), z, island, now });
+    if (!drop) return tx(c, { t: 'KD', ok: false, m: 'Peti kematian gagal dibuat; inventaris belum diubah.' });
+    c.deathAt = now; world.deaths = DeathCore.expireDrops([...world.deaths, drop], now);
+    for (const key of Object.keys(profile.inventory)) profile.inventory[key] = 0;
+    profile.status = { ...profile.status, hp: 70, f: 60, w: 60, s: 100 };
+    save(); tx(c, { t: 'KD', ok: true, drop, inventory: profile.inventory, m: 'Peti kematian dibuat. Akan hilang dalam 15 menit.' });
+    bc({ t: 'GD', drop }, c);
+  } else if (m.t === 'Y') {                            // claim death chest: server checks island, distance, TTL and inventory merge
+    if (typeof m.id !== 'string') return tx(c, { t: 'YD', ok: false, m: 'ID peti tidak valid.' });
+    const drop = world.deaths.find(q => q.id === m.id);
+    if (!drop || !DeathCore.validDrop(drop, now)) { world.deaths = DeathCore.expireDrops(world.deaths, now); save(); return tx(c, { t: 'YD', ok: false, id: m.id, m: 'Peti sudah kedaluwarsa atau tidak ditemukan.' }); }
+    const onIsland = !!(c.il && now - c.il.t <= 1500);
+    const nearDrop = drop.island >= 0 ? (onIsland && drop.island === c.il.i && Math.hypot(drop.x - c.il.x, drop.z - c.il.z) <= 3.5)
+      : (!onIsland && Math.hypot(drop.x - c.x, drop.z - c.z) <= 3.5);
+    if (!nearDrop) return tx(c, { t: 'YD', ok: false, id: m.id, m: 'Kamu terlalu jauh dari peti.' });
+    const profile = players[c.uid] && players[c.uid].me;
+    if (!profile || !isPlayerState(profile)) return tx(c, { t: 'YD', ok: false, id: m.id, m: 'Profil pemain belum siap.' });
+    const taken = DeathCore.takeDrop(world.deaths, m.id, now);
+    if (!taken.items) return tx(c, { t: 'YD', ok: false, id: m.id, m: 'Peti sudah diambil pemain lain.' });
+    const inventory = { ...profile.inventory };
+    for (const [key, count] of Object.entries(taken.items)) inventory[key] = Math.min(1000000, (inventory[key] || 0) + count);
+    profile.inventory = inventory; world.deaths = taken.drops; save();
+    tx(c, { t: 'YD', ok: true, id: m.id, inventory, items: taken.items, m: 'Isi peti berhasil diambil.' });
+    bc({ t: 'GX', id: m.id }, c);
   } else if (m.t === 'T') {                            // barter NPC: jarak, pulau, biaya, dan hadiah divalidasi server
     if (typeof m.offer !== 'string' || m.offer.length > 48) return tx(c, { t: 'TR', ok: false, m: 'Penawaran barter tidak valid.' });
     const island = c.il, profile = players[c.uid] && players[c.uid].me;
@@ -312,11 +475,11 @@ function msg(c, t) {
     if (!validStory(m.s)) return;
     if (host === c) {
       const s = { D: Math.max(0, Math.min(1e7, m.s.D)), i: Math.max(0, Math.min(8, m.s.i)),
-        r: m.s.r.map(v => (v ? 1 : 0)), cut: Array.isArray(m.s.cut) ? [...new Set(m.s.cut)] : [] };
+        r: m.s.r.map(v => (v ? 1 : 0)), cut: Array.isArray(m.s.cut) ? [...new Set(m.s.cut)] : [], X: Number.isFinite(m.s.X) ? Math.max(-48, Math.min(48, m.s.X)) : 0 };
       world.s = s; save(); bc({ t: 'S', s }, c);
     } else if (c.il && now - c.il.t <= 1200) {
       const islandIndex = c.il.i, current = world.s || { D: 0, i: 0, r: [], cut: [] };
-      const next = { D: current.D || 0, i: current.i || 0, r: current.r.slice(), cut: Array.isArray(current.cut) ? current.cut.slice() : [] };
+      const next = { D: current.D || 0, i: current.i || 0, r: current.r.slice(), cut: Array.isArray(current.cut) ? current.cut.slice() : [], X: Number.isFinite(current.X) ? current.X : 0 };
       let changed = false;
       if (m.s.r[islandIndex] && !next.r[islandIndex]) { next.r[islandIndex] = 1; changed = true; }
       const prefix = islandIndex + ':';
@@ -342,16 +505,19 @@ setInterval(() => {
       let tg = null, bd = 1e9;
       for (const c of near) { const d = Math.hypot(c.il.x - m.x, c.il.z - m.z); if (d < bd) { bd = d; tg = c; } }
       let dx, dz, sp;
-      if (tg && bd < (m.tg === tg.id ? T.aggro + 7 : T.aggro)) {
+      const passiveFlee = (T.style === 'passive' || T.style === 'shy') && tg && bd < T.flee;
+      const targetRange = T.style === 'passive' || T.style === 'shy' ? T.flee : T.aggro;
+      if (tg && (passiveFlee || bd < (m.tg === tg.id ? T.aggro + 7 : T.aggro))) {
         m.tg = tg.id;
         dx = tg.il.x - m.x; dz = tg.il.z - m.z; sp = T.sp;
-        const fleeing = T.style === 'skittish' && m.hp < T.hp * .45;
+        const fleeing = passiveFlee || (T.style === 'skittish' && m.hp < T.hp * .45);
+        if (T.style === 'passive' || T.style === 'shy') sp *= 1.35;
         if (T.style === 'charge' && bd < 7) sp *= 1.7;
         if (T.style === 'heavy' && bd < 10) sp *= 1.35;
         if (fleeing) { dx = m.x - tg.il.x; dz = m.z - tg.il.z; sp *= 1.25; }
-        if (!fleeing && bd < T.reach + T.sc * .25) { sp = 0; if (m.cd <= 0) { m.cd = T.cd; const damage = Math.round(T.d * (.85 + Math.random() * .3)); tx(tg, { t: 'D', d: damage, s: T.n, fx: T.style === 'venom' ? 'venom' : T.style === 'heavy' ? 'stagger' : T.style === 'charge' ? 'charge' : '' }); } }
+        if (!fleeing && T.d > 0 && bd < T.reach + T.sc * .25) { sp = 0; if (m.cd <= 0) { m.cd = T.cd; const damage = Math.round(T.d * (.85 + Math.random() * .3)); tx(tg, { t: 'D', d: damage, s: T.n, fx: T.style === 'venom' ? 'venom' : T.style === 'heavy' ? 'stagger' : T.style === 'charge' ? 'charge' : '' }); } }
       } else {
-        if (bd > T.aggro + 7 || !tg) m.tg = 0;
+        if (bd > Math.max(T.aggro + 7, (T.flee || 0) + 2) || !tg) m.tg = 0;
         if (now > m.wt) { m.wt = now + 2500 + Math.random() * 3000; const a = Math.random() * 6.28, r = Math.random() * 9; m.tx = m.hx + Math.cos(a) * r; m.tz = m.hz + Math.sin(a) * r; }
         dx = m.tx - m.x; dz = m.tz - m.z; sp = T.sp * .3;
       }
@@ -365,3 +531,4 @@ setInterval(() => {
 }, 100);
 
 setInterval(() => cl.forEach(c => { if (!c.alive) return c.s.destroy(); c.alive = 0; if (ok(c)) c.s.write(Buffer.from([0x89, 0])); }), 30000);
+setInterval(() => { const before = world.deaths.map(d => d.id); world.deaths = DeathCore.expireDrops(world.deaths, Date.now()); const alive = new Set(world.deaths.map(d => d.id)); const expired = before.filter(id => !alive.has(id)); if (expired.length) { save(); for (const id of expired) bc({ t: 'GX', id }); } }, 5000).unref();

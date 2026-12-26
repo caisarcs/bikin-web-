@@ -9,7 +9,7 @@ const html = fs.readFileSync('game/raft/index.html', 'utf8');
 const save = {
   version: 3, savedAt: 123, difficulty: 'Normal',
   inventory: { kayu: 5, plastik: 2 }, gear: { kapak: true }, researched: { kayu: true },
-  status: { hp: 90, f: 70, w: 80 }, hotbar: ['hook', 'kapak', null, null, null], selected: 1,
+  status: { hp: 90, f: 70, w: 80, venom: 3 }, hotbar: ['hook', 'kapak', null, null, null], selected: 1,
   player: { x: 1, y: 2, z: 3 }, time: { tm: 10 }, cells: ['0,0'], props: []
 };
 const projected = PLAYER.snapshot(save);
@@ -18,6 +18,7 @@ assert.deepEqual(projected, {
   status: { hp: 90, f: 70, w: 80 }, hotbar: ['hook', 'kapak', null, null, null], selected: 1, difficulty: 'Normal'
 }, 'snapshot profil hanya mengirim bidang yang disimpan server');
 assert.equal(VALIDATION.isPlayerState(projected), true, 'hasil proyeksi diterima validator server');
+assert.deepEqual(projected.status, { hp: 90, f: 70, w: 80 }, 'efek racun lokal tidak merusak sinkronisasi status HP multiplayer');
 projected.inventory.kayu = 999;
 assert.equal(save.inventory.kayu, 5, 'snapshot tidak berbagi referensi dengan save lokal');
 assert.equal(PLAYER.snapshot(null), null, 'input kosong ditolak dengan null');

@@ -12,6 +12,16 @@
     try {
       const profile = {};
       for (const field of FIELDS) profile[field] = saveData[field];
+      // Client-only effects (for example `venom`) must never leak into the
+      // authoritative profile schema. The server accepts only hp/f/w/s.
+      const sourceStatus = saveData.status;
+      if (sourceStatus && typeof sourceStatus === 'object' && !Array.isArray(sourceStatus)) {
+        const status = {};
+        for (const key of ['hp', 'f', 'w', 's']) {
+          if (Object.prototype.hasOwnProperty.call(sourceStatus, key)) status[key] = sourceStatus[key];
+        }
+        profile.status = status;
+      }
       return JSON.parse(JSON.stringify(profile));
     } catch (_) {
       return null;

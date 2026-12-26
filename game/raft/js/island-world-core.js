@@ -6,14 +6,14 @@
 
   const DEFAULT_SEED = 0x5a17f8;
   const STORY = Object.freeze([
-    { id: 'radio-tower', name: 'Menara Radio', distance: 150, x: -14, radius: 30, biome: 'rocky' },
-    { id: 'vasagatan', name: 'Vasagatan', distance: 420, x: 14, radius: 32, biome: 'wreck' },
-    { id: 'balboa', name: 'Balboa', distance: 760, x: -14, radius: 34, biome: 'lush' },
-    { id: 'caravan', name: 'Caravan Island', distance: 1160, x: 14, radius: 34, biome: 'mangrove' },
-    { id: 'tangaroa', name: 'Tangaroa', distance: 1640, x: -14, radius: 36, biome: 'urban' },
-    { id: 'varuna', name: 'Varuna Point', distance: 2200, x: 14, radius: 34, biome: 'coral' },
-    { id: 'temperance', name: 'Temperance', distance: 2840, x: -14, radius: 36, biome: 'cold' },
-    { id: 'utopia', name: 'Utopia', distance: 3560, x: 0, radius: 40, biome: 'oasis' }
+    { id: 'radio-tower', name: 'Menara Radio', distance: 150, x: -14, radius: 38, biome: 'rocky' },
+    { id: 'vasagatan', name: 'Vasagatan', distance: 420, x: 14, radius: 42, biome: 'wreck' },
+    { id: 'balboa', name: 'Balboa', distance: 760, x: -14, radius: 44, biome: 'lush' },
+    { id: 'caravan', name: 'Caravan Island', distance: 1160, x: 14, radius: 44, biome: 'mangrove' },
+    { id: 'tangaroa', name: 'Tangaroa', distance: 1640, x: -14, radius: 48, biome: 'urban' },
+    { id: 'varuna', name: 'Varuna Point', distance: 2200, x: 14, radius: 44, biome: 'coral' },
+    { id: 'temperance', name: 'Temperance', distance: 2840, x: -14, radius: 48, biome: 'cold' },
+    { id: 'utopia', name: 'Utopia', distance: 3560, x: 0, radius: 52, biome: 'oasis' }
   ]);
   const BIOMES = Object.freeze({
     tropical: Object.freeze({ name: 'Tropis', land: 0xd9c18c, grass: 0x4c9b49, leaf: 0x30954a, pool: ['kayu', 'daun', 'kelapa', 'nanas', 'mangga', 'seednanas', 'seedaloe'] }),
@@ -62,7 +62,7 @@
         description: `Pulau opsional dengan bioma ${BIOMES[EXTRA_BIOMES[i]].name.toLowerCase()}. Jelajahi pantai dan peti perbekalannya untuk mengumpulkan material.`,
         distance,
         x: Number((side * (18 + random() * 5)).toFixed(2)),
-        radius: Number((24 + random() * 5).toFixed(2)),
+        radius: Number((36 + random() * 12).toFixed(2)),
         biome: EXTRA_BIOMES[i]
       });
     });
@@ -100,13 +100,41 @@
     const island = allIslands(seed)[index];
     if (!island) return [];
     const random = rng((Number(seed) >>> 0) ^ Math.imul(index + 1, 0x27d4eb2d));
-    const count = 4 + index % 3;
-    const maxRadius = Math.max(3, island.radius * 0.5 - 1);
+    const count = 8 + index % 5;
+    const maxRadius = Math.max(4, island.radius * 0.7 - 2);
     return Array.from({ length: count }, () => Object.freeze({
       angle: Number((random() * Math.PI * 2).toFixed(6)),
       radius: Number((2.5 + random() * Math.max(0.5, maxRadius - 2.5)).toFixed(4)),
-      height: Number((3.2 + random() * 1.4).toFixed(4))
+      height: Number((3.4 + random() * 2.2).toFixed(4))
     }));
+  }
+
+  const FLORA_BY_BIOME = Object.freeze({
+    tropical: Object.freeze(['grass', 'flower', 'fern', 'aloe', 'poison']),
+    rocky: Object.freeze(['grass', 'fern', 'cactus', 'poison']),
+    mangrove: Object.freeze(['grass', 'fern', 'mangrove', 'aloe', 'poison']),
+    coral: Object.freeze(['grass', 'flower', 'coral', 'aloe']),
+    lush: Object.freeze(['grass', 'flower', 'fern', 'aloe', 'rami', 'poison']),
+    cold: Object.freeze(['grass', 'fern', 'iceflower']),
+    wreck: Object.freeze(['grass', 'fern', 'flower', 'poison']),
+    urban: Object.freeze(['grass', 'flower', 'fern']),
+    oasis: Object.freeze(['grass', 'flower', 'aloe', 'cactus'])
+  });
+  function floraLayout(index, seed = DEFAULT_SEED) {
+    const island = allIslands(seed)[index];
+    if (!island) return [];
+    const random = rng((Number(seed) >>> 0) ^ Math.imul(index + 1, 0x165667b1));
+    const pool = FLORA_BY_BIOME[island.biome] || FLORA_BY_BIOME.tropical;
+    const count = 14 + (index % 7);
+    const maxRadius = Math.max(4, island.radius * 0.68);
+    return Array.from({ length: count }, (_, slot) => {
+      const angle = random() * Math.PI * 2;
+      const radius = 3 + random() * Math.max(1, maxRadius - 3);
+      let type = pool[Math.floor(random() * pool.length)];
+      if (slot === 0 && pool.includes('poison')) type = 'poison';
+      return Object.freeze({ angle: Number(angle.toFixed(6)), radius: Number(radius.toFixed(3)),
+        type, scale: Number((0.65 + random() * 0.7).toFixed(3)) });
+    });
   }
   function routeOrder(seed = DEFAULT_SEED) {
     return allIslands(seed).map((island, index) => ({ index, distance: island.distance }))
@@ -122,7 +150,7 @@
       && Math.abs(distance - island.distance) <= island.radius + margin;
   }
   const api = Object.freeze({ DEFAULT_SEED, STORY, BIOMES, EXTRA_DISTANCE, EXTRA_NAMES, EXTRA_BIOMES,
-    generateExtras, allIslands, radii, cacheOffsets, cacheReward, treeLayout, routeOrder, adjacentIslands, withinTravelWindow, hashSeed });
+    generateExtras, allIslands, radii, cacheOffsets, cacheReward, treeLayout, floraLayout, FLORA_BY_BIOME, routeOrder, adjacentIslands, withinTravelWindow, hashSeed });
   root.RAFT_ISLAND_WORLD = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

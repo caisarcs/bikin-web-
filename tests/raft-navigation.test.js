@@ -1,0 +1,27 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const raft = fs.readFileSync('game/raft/js/raft.js', 'utf8');
+const survival = fs.readFileSync('game/raft/js/f10.2-world.js', 'utf8');
+const html = fs.readFileSync('game/raft/index.html', 'utf8');
+const server = fs.readFileSync('index.js', 'utf8');
+const validator = require('../game/raft/js/server-validation-core.js');
+
+assert.match(html, /navigation-core\.js[\s\S]*raft\.js/, 'navigation core dimuat sebelum raft');
+assert.match(raft, /j===0\?[\s\S]*PETA NAVIGASI DIPEROLEH/, 'peta diberikan saat pulau cerita pertama ditemukan');
+assert.match(raft, /publishStory\(\);saveGame\(true\);if\(j===0\)refreshMapAccess/, 'hadiah peta dan penemuan pulau langsung disimpan');
+assert.match(raft, /id='raftMapButton'/, 'tombol peta tersedia di UI');
+assert.match(raft, /e\.code==='KeyM'[\s\S]*openMap\(\)/, 'peta dapat dibuka dengan M');
+assert.match(raft, /const minX=-80,maxX=80,maxD=4300/, 'peta mencakup semua pulau dan lintasan samping');
+assert.match(raft, /const setCourse=x=>[\s\S]*publishStory\(\)/, 'perubahan haluan disimpan dan disinkronkan');
+assert.match(raft, /Belok kiri[\s\S]*Belok kanan[\s\S]*Haluan tengah/, 'panel roda kemudi punya kontrol arah');
+assert.match(raft, /Rakit Kedua[\s\S]*once:true/, 'rakit kedua ada dalam katalog dan hanya sekali');
+assert.match(raft, /function secondRaftM\(\)/, 'model rakit kedua tersedia');
+assert.match(raft, /props\.some\(p=>p\.t===31\)\?1:0/, 'rakit kedua menambah daya dorong');
+assert.match(raft, /a3>3[\s\S]*X:window\.RAFT_NAV_CORE\?\.courseX\(SGX\.X\)/, 'sinkronisasi periodik MP tidak menghapus haluan');
+assert.match(raft, /publishStory:\(\)=>[\s\S]*X:window\.RAFT_NAV_CORE/, 'publikasi cerita menyertakan haluan');
+assert.match(survival, /entry\[2\]-\(window\.SGX\?\.X\|\|0\)/, 'deteksi pulau dan peti memperhitungkan haluan');
+assert.match(server, /X: Number\.isFinite\(m\.s\.X\)[\s\S]*Math\.max\(-48, Math\.min\(48/, 'server menerima haluan terbatas');
+assert.equal(validator.isRaft({ cells: ['0,0'], floors: [], decks: [], fences: [], props: [{ k: '0,0', x: 0, z: 0, t: 31 }], rg: {} }), true, 'server menerima struktur rakit kedua');
+assert.equal(validator.isRaft({ cells: ['0,0'], floors: [], decks: [], fences: [], props: [{ k: '0,0', x: 0, z: 0, t: 32 }], rg: {} }), false, 'server menolak tipe bangunan yang belum dikenal');
+console.log('raft-navigation: PASS (17 assertions)');

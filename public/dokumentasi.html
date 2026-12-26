@@ -240,13 +240,14 @@
                 <a href="#halaman">04 · Penjelasan halaman</a>
                 <a href="#file-tugas">05 · Sistem File & Tugas</a>
                 <a href="#catur">06 · Mini Game Catur</a>
-                <a href="#raft">07 · Raft Survival</a>
-                <a href="#server">08 · Server & multiplayer</a>
-                <a href="#teknologi">09 · Teknologi & data</a>
-                <a href="#menjalankan">10 · Cara menjalankan</a>
-                <a href="#ubah">11 · Cara mengubah website</a>
-                <a href="#pemecahan">12 · Masalah umum</a>
-                <a href="#catatan">13 · Catatan teknis</a>
+                <a href="#block-blast">07 · Mini Game Block Blast</a>
+                <a href="#raft">08 · Raft Survival</a>
+                <a href="#server">09 · Server & multiplayer</a>
+                <a href="#teknologi">10 · Teknologi & data</a>
+                <a href="#menjalankan">11 · Cara menjalankan</a>
+                <a href="#ubah">12 · Cara mengubah website</a>
+                <a href="#pemecahan">13 · Masalah umum</a>
+                <a href="#catatan">14 · Catatan teknis</a>
             </div>
         </section>
 
@@ -259,7 +260,7 @@
             <p class="doc-intro">
                 fatur.dev adalah website portofolio pribadi berbentuk beberapa halaman.
                 Selain profil dan informasi minat, situs ini menyediakan area untuk menyimpan
-                tugas di browser serta dua mini game: Catur dan Raft Survival.
+                tugas di browser serta tiga mini game: Catur, Block Blast, dan Raft Survival.
             </p>
             <div class="doc-grid">
                 <article class="doc-card">
@@ -275,7 +276,7 @@
                 <article class="doc-card">
                     <div class="doc-number">03</div>
                     <h3>Mini Games</h3>
-                    <p>Halaman pemilih game mengarahkan pengunjung ke Catur dua pemain satu perangkat dan game survival 3D bernama Raft.</p>
+                    <p>Halaman pemilih game mengarahkan pengunjung ke Catur dua pemain satu perangkat, puzzle Block Blast, dan game survival 3D bernama Raft.</p>
                 </article>
                 <article class="doc-card">
                     <div class="doc-number">04</div>
@@ -304,6 +305,7 @@
                         <tr><td><strong>file.html</strong></td><td>Halaman File & Tugas.</td><td>Memuat form tugas dan daftar tugas yang tersimpan.</td></tr>
                         <tr><td><strong>games.html</strong></td><td>Menu pemilihan mini game.</td><td>Daftar tautan game yang tersedia.</td></tr>
                         <tr><td><strong>game/catur/</strong></td><td>Mini-game Catur.</td><td>Berisi <code>catur.html</code>, <code>catur.css</code>, dan <code>catur.js</code> secara terpisah.</td></tr>
+                        <tr><td><strong>game/block-blast/</strong></td><td>Mini-game puzzle Block Blast.</td><td><code>index.html</code> membentuk halaman, <code>style.css</code> mengatur tampilan dan animasi, <code>game.js</code> menangani interaksi browser, dan <code>engine.js</code> menyimpan aturan papan serta skor.</td></tr>
                         <tr><td><strong>game/raft/</strong></td><td>Mini-game Raft Survival 3D.</td><td>Berisi <code>raft.html</code>, <code>raft.css</code>, folder <code>js/</code> untuk modul, dan <code>assets/</code> untuk aset/vendor.</td></tr>
                         <tr><td><strong>public/assets/css/style.css</strong></td><td>Gaya utama website.</td><td>Mengatur warna, navbar, tombol, kartu, form, layout, responsif, dan animasi reveal.</td></tr>
                         <tr><td><strong>public/assets/css/wave-bg.css</strong></td><td>Latar gelombang animasi.</td><td>Diimpor oleh stylesheet utama website.</td></tr>
@@ -382,11 +384,15 @@
                 </article>
                 <article class="doc-card">
                     <h3>Mini Games — <code>games.html</code></h3>
-                    <p>Menampilkan kartu Catur dan Raft. Tombol <em>Main Sekarang</em> membuka file game masing-masing.</p>
+                    <p>Menampilkan kartu Catur, Block Blast, dan Raft. Tombol <em>Main Sekarang</em> membuka halaman game masing-masing.</p>
                 </article>
                 <article class="doc-card">
                     <h3>Catur — <code>game/catur/catur.html</code></h3>
                     <p>Game dua pemain pada satu layar. Putih bermain terlebih dahulu. Papan tidak berputar; bidak diputar 180 derajat mengikuti giliran pemain.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Block Blast — <code>game/block-blast/index.html</code></h3>
+                    <p>Puzzle susun balok pada papan 8×8. Pemain memilih salah satu dari tiga balok, memasangnya ke papan, membersihkan baris/kolom, mengumpulkan skor, dan membandingkan total skor pada leaderboard global server.</p>
                 </article>
                 <article class="doc-card">
                     <h3>Raft — <code>game/raft/raft.html</code></h3>
@@ -500,10 +506,117 @@
             <p class="doc-text">Tombol <strong>?</strong> membuka panel aturan. Tombol panah melengkung di kanan atas meminta konfirmasi sebelum memulai permainan baru. Panel hasil menyediakan pilihan <strong>Main Lagi</strong> dan <strong>Lihat Papan</strong>.</p>
         </section>
 
+        <!-- BLOCK BLAST -->
+        <section id="block-blast" class="doc-section reveal doc-anchor">
+            <div class="section-title">
+                <h2>07. Mini Game <span>Block Blast</span></h2>
+                <p>Aturan, kontrol, animasi, dan penyimpanan skor pada <code>game/block-blast/</code>.</p>
+            </div>
+            <p class="doc-intro">
+                Block Blast adalah puzzle penempatan balok tanpa batas waktu. Pemain memakai tiga pilihan balok
+                untuk mengisi papan 8×8. Baris atau kolom yang penuh akan dibersihkan, membuka ruang baru dan
+                menambah skor. Game memakai server Node.js agar sesi, aturan, dan leaderboard dihitung secara konsisten.
+            </p>
+            <div class="doc-grid">
+                <article class="doc-card">
+                    <h3>Papan dan pilihan balok</h3>
+                    <ul>
+                        <li>Papan berukuran tetap 8 kolom × 8 baris, total 64 kotak.</li>
+                        <li>Tiga balok tersedia pada rak bagian bawah.</li>
+                        <li>Bentuk balok berasal dari katalog bentuk pada <code>engine.js</code>.</li>
+                        <li>Rak diisi ulang setelah ketiga balok pada giliran tersebut terpakai.</li>
+                        <li>Balok tidak dapat diputar pada implementasi saat ini.</li>
+                    </ul>
+                </article>
+                <article class="doc-card">
+                    <h3>Kontrol mouse dan layar sentuh</h3>
+                    <ul>
+                        <li>Tekan lalu seret salah satu balok dari rak ke papan.</li>
+                        <li>Balok melayang (<em>drag ghost</em>) mengikuti pointer dan ukurannya diambil dari ukuran kotak papan, termasuk jarak grid.</li>
+                        <li>Preview hijau/toska menunjukkan posisi yang valid; preview merah menandai posisi yang tidak valid.</li>
+                        <li>Lepaskan balok di dalam papan untuk mencoba memasangnya.</li>
+                        <li>Ketuk singkat atau aktifkan balok dengan keyboard sebagai alternatif drag.</li>
+                        <li>Setiap kotak papan dapat difokuskan dan dipakai untuk penempatan melalui keyboard.</li>
+                    </ul>
+                </article>
+                <article class="doc-card">
+                    <h3>Aturan dan perhitungan skor</h3>
+                    <ul>
+                        <li>Setiap kotak balok yang berhasil dipasang bernilai <strong>10 poin</strong>.</li>
+                        <li>Setiap baris penuh bernilai <strong>100 poin</strong>.</li>
+                        <li>Setiap kolom penuh bernilai <strong>100 poin</strong>.</li>
+                        <li>Baris dan kolom yang penuh pada langkah yang sama dihitung masing-masing; kotak pada persilangan hanya dibersihkan satu kali.</li>
+                        <li>Combo beruntun memberi tambahan <strong>50 poin</strong> untuk setiap tingkat combo setelah clear pertama.</li>
+                        <li>Combo kembali ke nol bila satu langkah tidak membersihkan garis.</li>
+                    </ul>
+                </article>
+                <article class="doc-card">
+                    <h3>Kondisi permainan selesai</h3>
+                    <p>Game Over terjadi ketika tidak ada satu pun balok pada rak yang dapat dipasang pada posisi mana pun di papan. Tidak ada timer. Pemain dapat memulai run baru dari dialog hasil.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Animasi dan umpan balik</h3>
+                    <ul>
+                        <li>Balok yang berhasil masuk memakai animasi pop singkat.</li>
+                        <li>Kotak pada baris/kolom yang dibersihkan menjalankan efek clear/fade.</li>
+                        <li>Balok baru yang muncul pada rak memiliki animasi masuk.</li>
+                        <li>Skor run berdenyut singkat setelah langkah tersimpan.</li>
+                        <li>Banner LINE CLEAR atau COMBO muncul saat garis berhasil dibersihkan.</li>
+                        <li>Drop yang tidak valid menggetarkan papan secara singkat dan menampilkan pesan.</li>
+                        <li>Dialog Game Over memiliki animasi masuk. Pengaturan sistem <code>prefers-reduced-motion</code> mematikan animasi dekoratif untuk pengguna yang meminta gerakan dikurangi.</li>
+                    </ul>
+                </article>
+                <article class="doc-card">
+                    <h3>Leaderboard global</h3>
+                    <ul>
+                        <li>Nama pemain dibatasi 2–16 karakter: huruf, angka, spasi, titik, garis bawah, atau strip.</li>
+                        <li>Identitas pemain memakai cookie perangkat bernama <code>rid</code>; tidak ada akun/password pada mini-game ini.</li>
+                        <li>Total skor adalah akumulasi seluruh langkah/run yang tersimpan pada identitas tersebut.</li>
+                        <li>Skor dan best score disimpan setiap langkah berhasil, bukan hanya saat Game Over.</li>
+                        <li>Jumlah permainan (<code>gamesPlayed</code>) bertambah satu kali ketika run berakhir.</li>
+                        <li>Leaderboard menampilkan hingga 10 pemain dengan total skor tertinggi.</li>
+                    </ul>
+                </article>
+                <article class="doc-card">
+                    <h3>Server memegang aturan</h3>
+                    <p>Browser hanya mengirim ID run, slot balok, serta koordinat tujuan. Server memvalidasi kepemilikan run dan posisi, menjalankan <code>engine.js</code>, menghitung skor, lalu menyimpan hasilnya. Nilai skor dari browser tidak dipercaya sebagai sumber perhitungan.</p>
+                </article>
+            </div>
+            <h3 class="doc-subtitle">File yang membentuk Block Blast</h3>
+            <div class="doc-table-wrap">
+                <table class="doc-table">
+                    <thead><tr><th>File</th><th>Tanggung jawab</th></tr></thead>
+                    <tbody>
+                        <tr><td><code>game/block-blast/index.html</code></td><td>Struktur halaman, papan, rak, skor, profil, leaderboard, dialog mulai, dan dialog Game Over.</td></tr>
+                        <tr><td><code>game/block-blast/style.css</code></td><td>Tema, layout responsif, ukuran sel, drag ghost, preview, efek penempatan, efek clear, combo, dan reduced motion.</td></tr>
+                        <tr><td><code>game/block-blast/game.js</code></td><td>Render papan/rak, interaksi pointer, drag-drop, preview, panggilan API, toast, leaderboard, dan animasi UI.</td></tr>
+                        <tr><td><code>game/block-blast/engine.js</code></td><td>Ukuran papan, katalog bentuk, generator balok, validasi posisi, pembersihan garis, combo, skor, dan kondisi Game Over.</td></tr>
+                        <tr><td><code>index.js</code></td><td>Endpoint API, sesi run, identitas cookie, validasi server, dan penyimpanan leaderboard.</td></tr>
+                        <tr><td><code>data/block-blast-leaderboard.json</code></td><td>Data nama pemain, total skor, best score, jumlah permainan, dan waktu pembaruan. File dibuat/diisi oleh server saat data tersimpan.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <h3 class="doc-subtitle">Endpoint API</h3>
+            <div class="doc-table-wrap">
+                <table class="doc-table">
+                    <thead><tr><th>Metode dan path</th><th>Fungsi</th></tr></thead>
+                    <tbody>
+                        <tr><td><code>GET /api/block-blast/leaderboard</code></td><td>Mengambil 10 peringkat teratas dan ringkasan pemain pada cookie saat ini.</td></tr>
+                        <tr><td><code>POST /api/block-blast/name</code></td><td>Menyimpan atau mengganti nama leaderboard setelah validasi.</td></tr>
+                        <tr><td><code>POST /api/block-blast/start</code></td><td>Membuat sesi run baru dan mengirim keadaan awal papan serta tiga balok.</td></tr>
+                        <tr><td><code>POST /api/block-blast/move</code></td><td>Memvalidasi dan menjalankan satu langkah; skor dan leaderboard disimpan di server.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="doc-callout">
+                <strong>Catatan data:</strong> leaderboard Block Blast berada di file tersendiri dan tidak memakai <code>players.json</code> atau <code>world.json</code> milik Raft. Saat deploy versi baru, pertahankan <code>data/block-blast-leaderboard.json</code> yang aktif agar skor tidak hilang. Identitas cookie browser berbeda tidak otomatis berbagi total skor.
+            </div>
+        </section>
+
         <!-- RAFT -->
         <section id="raft" class="doc-section reveal doc-anchor">
             <div class="section-title">
-                <h2>07. Raft <span>Survival</span></h2>
+                <h2>08. Raft <span>Survival</span></h2>
                 <p>Ringkasan sistem yang terdapat pada <code>raft.html</code>.</p>
             </div>
             <p class="doc-intro">
@@ -669,6 +782,7 @@
                 </table>
             </div>
             <div class="doc-callout"><strong>Catatan progres:</strong> cerita dan urutan lokasi didefinisikan dalam kode game. Perangkat navigasi serta material yang diperlukan menjadi bagian dari progres. Game juga menyimpan indeks cerita dan catatan pulau saat menyimpan permainan.</div>
+            <p class="doc-text"><strong>Peta dan kendali pelayaran:</strong> temukan catatan di Menara Radio (pulau pertama) untuk memperoleh Peta Navigasi. Peta menampilkan 16 pulau dan penanda posisi pemain; buka melalui tombol Peta atau tombol M. Layar memberi tenaga dorong, sedangkan Roda Kemudi atau modul Rakit Kedua mengubah jalur ke kiri/kanan, menuju pulau cerita berikutnya, atau kembali ke jalur tengah. Saat panel kemudi terbuka, desktop memakai A/D atau panah; HP memakai tombol panel. Modul Rakit Kedua merupakan platform tambahan yang menyatu dengan rakit utama, bukan kapal terpisah.</p>
 
             <h3 class="doc-subtitle">Grafik dan simpanan Raft</h3>
             <div class="doc-grid">
@@ -678,7 +792,7 @@
                 </article>
                 <article class="doc-card">
                     <h3>Pengaturan yang diingat</h3>
-                    <p>Pilihan grafis disimpan pada LocalStorage dengan key <code>rakit_gfx</code>. Pengaturan dibuka melalui tombol roda gigi atau tombol <strong>O</strong>.</p>
+                    <p>Pilihan grafis disimpan pada LocalStorage dengan key <code>rakit_gfx2</code>. Pengaturan dibuka melalui tombol roda gigi atau tombol <strong>O</strong>.</p>
                 </article>
                 <article class="doc-card">
                     <h3>Simpan dan lanjutkan</h3>
@@ -689,12 +803,31 @@
                     <p>Data mencakup inventaris, perlengkapan, riset, status pemain, posisi, waktu, cuaca, rakit, bangunan, peti, tanaman, proses stasiun, barang di laut, hiu, kesulitan, dan progres cerita.</p>
                 </article>
             </div>
+            <h3 class="doc-subtitle">Optimasi performa dan HUD (F11.6)</h3>
+            <div class="doc-grid">
+                <article class="doc-card">
+                    <h3>Profil perangkat sentuh</h3>
+                    <p>Profil Auto dibatasi maksimum Medium. Renderer membatasi pixel ratio ke 1,1 dan shadow map ke 1024; instalasi baru atau Reset memakai batas awal 45 FPS. Pilihan Manual tetap tersedia dengan pembatas renderer mobile.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Scene 3D lebih ringan</h3>
+                    <p>Sky memakai shader mobile yang lebih sederhana, geometri air menggunakan grid 40×40, pembaruan vertex air lebih jarang, hujan memakai jumlah partikel lebih rendah, dan buoyancy rakit dihitung berkala.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>Animasi dan multiplayer</h3>
+                    <p>Animasi kosmetik avatar remote dibatasi sekitar 15 pembaruan per detik dan dilewati saat game tidak aktif. Poll pencarian peti serta penemuan ulang socket diperlambat tanpa mengubah protokol atau otoritas server.</p>
+                </article>
+                <article class="doc-card">
+                    <h3>HUD survival</h3>
+                    <p>HUD hanya menampilkan HP, hidrasi, dan lapar. Bar stamina dan tombol petir disembunyikan, sementara data stamina dan kompatibilitas save tetap dipertahankan. Sprint dengan keyboard menggunakan Shift.</p>
+                </article>
+            </div>
         </section>
 
         <!-- SERVER / MULTIPLAYER -->
         <section id="server" class="doc-section reveal doc-anchor">
             <div class="section-title">
-                <h2>08. Server & <span>Multiplayer</span></h2>
+                <h2>09. Server & <span>Multiplayer</span></h2>
                 <p>Fungsi <code>index.js</code> dan syarat mode online.</p>
             </div>
             <div class="doc-grid">
@@ -737,7 +870,7 @@
         <!-- TEKNOLOGI -->
         <section id="teknologi" class="doc-section reveal doc-anchor">
             <div class="section-title">
-                <h2>09. Teknologi & <span>Data</span></h2>
+                <h2>10. Teknologi & <span>Data</span></h2>
                 <p>Komponen teknis yang dipakai proyek saat ini.</p>
             </div>
             <div class="doc-table-wrap">
@@ -745,13 +878,14 @@
                     <thead><tr><th>Teknologi</th><th>Dipakai untuk</th><th>Lokasi</th></tr></thead>
                     <tbody>
                         <tr><td><strong>HTML5</strong></td><td>Struktur konten dan tiap halaman.</td><td>Semua file HTML.</td></tr>
-                        <tr><td><strong>CSS3</strong></td><td>Layout, warna, responsif, transisi, animasi, dan latar.</td><td><code>public/assets/css/</code>, <code>game/catur/catur.css</code>, dan <code>game/raft/raft.css</code>.</td></tr>
-                        <tr><td><strong>JavaScript</strong></td><td>Interaksi menu, animasi scroll, pengelolaan tugas, aturan game, dan logika permainan.</td><td><code>public/assets/js/script.js</code>, <code>game/catur/catur.js</code>, dan modul di <code>game/raft/js/</code>.</td></tr>
+                        <tr><td><strong>CSS3</strong></td><td>Layout, warna, responsif, transisi, animasi, dan latar.</td><td><code>public/assets/css/</code>, <code>game/catur/catur.css</code>, <code>game/block-blast/style.css</code>, dan <code>game/raft/raft.css</code>.</td></tr>
+                        <tr><td><strong>JavaScript</strong></td><td>Interaksi menu, animasi scroll, pengelolaan tugas, aturan game, dan logika permainan.</td><td><code>public/assets/js/script.js</code>, <code>game/catur/catur.js</code>, <code>game/block-blast/game.js</code>, <code>game/block-blast/engine.js</code>, dan modul di <code>game/raft/js/</code>.</td></tr>
                         <tr><td><strong>IndexedDB</strong></td><td>Penyimpanan catatan dan Blob lampiran File & Tugas.</td><td><code>public/assets/js/script.js</code>.</td></tr>
                         <tr><td><strong>LocalStorage</strong></td><td>Simpanan Raft dan preset grafik.</td><td><code>game/raft/js/raft.js</code> dan modul Raft.</td></tr>
                         <tr><td><strong>Three.js r128</strong></td><td>Scene 3D, kamera, objek, air, rakit, pulau, dan rendering Raft.</td><td>Dimuat dari file lokal <code>game/raft/assets/vendor/three.r128.min.js</code>, dengan CDN sebagai fallback.</td></tr>
                         <tr><td><strong>WebSocket (ws)</strong></td><td>Komunikasi real-time multiplayer.</td><td><code>index.js</code> dan <code>game/raft/js/multiplayer.js</code>.</td></tr>
                         <tr><td><strong>WebRTC</strong></td><td>Voice chat antar pemain.</td><td><code>game/raft/js/multiplayer.js</code>.</td></tr>
+                        <tr><td><strong>JSON server-side</strong></td><td>Leaderboard Block Blast dan data dunia/profil Raft.</td><td><code>data/block-blast-leaderboard.json</code>, <code>data/players.json</code>, dan <code>data/world.json</code>.</td></tr>
                         <tr><td><strong>Node.js</strong></td><td>Menjalankan server web dan WebSocket.</td><td><code>index.js</code>, <code>package.json</code>.</td></tr>
                     </tbody>
                 </table>
@@ -766,6 +900,7 @@
                         <tr><td><strong>rakit_gfx</strong></td><td>LocalStorage</td><td>Indeks preset grafis yang dipilih.</td></tr>
                         <tr><td><strong>rakit_pro</strong></td><td>LocalStorage</td><td>Penanda bahwa pembuka cerita awal Raft sudah pernah ditampilkan.</td></tr>
                         <tr><td><strong>rname</strong></td><td>Cookie</td><td>Nama multiplayer yang diingat browser selama cookie berlaku.</td></tr>
+                        <tr><td><strong>rid</strong></td><td>Cookie HTTP-only</td><td>Identitas anonim perangkat/browser untuk total skor Block Blast; berlaku sekitar satu tahun.</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -775,7 +910,7 @@
         <!-- MENJALANKAN -->
         <section id="menjalankan" class="doc-section reveal doc-anchor">
             <div class="section-title">
-                <h2>10. Cara <span>Menjalankan</span></h2>
+                <h2>11. Cara <span>Menjalankan</span></h2>
                 <p>Pilih cara menjalankan sesuai fitur yang dibutuhkan.</p>
             </div>
             <div class="doc-grid">
@@ -787,7 +922,7 @@
                         <li>Buka <code>index.html</code> melalui browser, atau unggah folder ke hosting statis.</li>
                         <li>Gunakan menu untuk berpindah halaman.</li>
                     </ol>
-                    <p>Metode ini cocok untuk portofolio, File & Tugas pada browser, Catur, dan Raft single-player. Multiplayer Raft tidak berjalan tanpa server.</p>
+                    <p>Metode ini cocok untuk portofolio, File & Tugas pada browser, dan Catur. Block Blast tetap membutuhkan API Node.js untuk sesi serta leaderboard; Raft dapat berjalan single-player tanpa server tetapi multiplayer tidak aktif.</p>
                 </article>
                 <article class="doc-card">
                     <h3>Opsi B — Jalankan dengan Node.js</h3>
@@ -797,7 +932,7 @@
                         <li>Jalankan perintah instalasi dependensi.</li>
                         <li>Jalankan server dan buka alamat localhost pada browser.</li>
                     </ol>
-                    <p>Mode ini diperlukan untuk mengaktifkan WebSocket multiplayer Raft.</p>
+                    <p>Mode ini diperlukan untuk API Block Blast (run dan leaderboard) serta WebSocket multiplayer Raft. Data skor Block Blast disimpan di sisi server.</p>
                 </article>
             </div>
             <h3 class="doc-subtitle">Perintah Node.js</h3>
@@ -819,7 +954,7 @@ MAX_PLAYERS=12 npm start</pre>
         <!-- MENGUBAH WEBSITE -->
         <section id="ubah" class="doc-section reveal doc-anchor">
             <div class="section-title">
-                <h2>11. Cara Mengubah <span>Website</span></h2>
+                <h2>12. Cara Mengubah <span>Website</span></h2>
                 <p>Lokasi pengeditan konten dan tampilan.</p>
             </div>
             <div class="doc-grid">
@@ -856,7 +991,7 @@ MAX_PLAYERS=12 npm start</pre>
         <!-- PEMECAHAN MASALAH -->
         <section id="pemecahan" class="doc-section reveal doc-anchor">
             <div class="section-title">
-                <h2>12. Masalah <span>Umum</span></h2>
+                <h2>13. Masalah <span>Umum</span></h2>
                 <p>Pemeriksaan awal saat ada bagian yang tidak berfungsi.</p>
             </div>
             <div class="doc-grid">
@@ -881,6 +1016,10 @@ MAX_PLAYERS=12 npm start</pre>
                     <p>Periksa koneksi internet dan apakah Three.js berhasil dimuat dari CDN. Pastikan browser mendukung WebGL dan perangkat tidak memblokir skrip eksternal.</p>
                 </article>
                 <article class="doc-card">
+                    <h3>Skor Block Blast tidak muncul</h3>
+                    <p>Pastikan game dibuka melalui server Node.js, endpoint <code>/api/block-blast/leaderboard</code> dapat dijangkau, cookie browser tidak diblokir, dan file data dapat ditulis oleh proses server. Jangan menimpa file leaderboard aktif saat deploy.</p>
+                </article>
+                <article class="doc-card">
                     <h3>Multiplayer tidak tersambung</h3>
                     <p>Pastikan server Node.js aktif, port bisa dijangkau dari jaringan, WebSocket diizinkan firewall/proxy, dan reverse proxy meneruskan koneksi Upgrade.</p>
                 </article>
@@ -898,7 +1037,7 @@ MAX_PLAYERS=12 npm start</pre>
         <!-- CATATAN TEKNIS -->
         <section id="catatan" class="doc-section reveal doc-anchor">
             <div class="section-title">
-                <h2>13. Catatan <span>Teknis</span></h2>
+                <h2>14. Catatan <span>Teknis</span></h2>
                 <p>Hal-hal yang penting diketahui sebelum mengembangkan proyek lebih jauh.</p>
             </div>
             <div class="doc-card">
@@ -909,6 +1048,8 @@ MAX_PLAYERS=12 npm start</pre>
                     <li><strong>GitHub Pages adalah hosting statis:</strong> halaman utama dan game satu pemain dapat disajikan, tetapi Node.js/WebSocket multiplayer harus dijalankan pada server terpisah yang mendukung koneksi WebSocket.</li>
                     <li><strong>Raft memakai aset eksternal:</strong> Three.js r128 dan Google Fonts dimuat dari layanan luar, sehingga koneksi internet dapat dibutuhkan.</li>
                     <li><strong>Catur memiliki aturan khusus:</strong> raja tidak dilindungi oleh aturan skak; raja dapat dimakan dan itu langsung mengakhiri game.</li>
+                    <li><strong>Block Blast memakai backend:</strong> run dan leaderboard global tidak berfungsi pada hosting statis murni tanpa API Node.js.</li>
+                    <li><strong>Identitas Block Blast berbasis cookie:</strong> menghapus cookie situs atau berpindah browser dapat membuat identitas leaderboard baru.</li>
                     <li><strong>Server menyembunyikan file tertentu:</strong> <code>index.js</code> tidak menyajikan file server, <code>package.json</code>, <code>package-lock.json</code>, direktori <code>node_modules</code>, serta path tersembunyi.</li>
                 </ul>
             </div>

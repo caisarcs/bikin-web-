@@ -15,7 +15,23 @@
   function canPlaceUpperDeck(level, hasSupport, alreadyBuilt) {
     return level === 1 && hasSupport === true && alreadyBuilt === false;
   }
-  const api = Object.freeze({ DECK_HEIGHT, MAX_LEVEL, heightForLevel, levelFromHeight, canPlaceUpperDeck });
+  // A stair connects the current support surface to the next level. It may be
+  // installed before the upper floor; the floor can be placed afterwards.
+  function canPlaceStair(level, hasSupport, alreadyBuilt, obstructed = false) {
+    return (level === 0 || level === 1) && hasSupport === true && alreadyBuilt === false && obstructed === false;
+  }
+  // Floor/deck placement must not be locked by a stair occupying the same cell.
+  function canPlaceFloor(level, hasSupport, alreadyBuilt) {
+    return (level === 0 || level === 1) && hasSupport === true && alreadyBuilt === false;
+  }
+  function stairDirection(rotation, dx, dz) {
+    const angle = Number.isFinite(rotation) ? rotation : 0;
+    return Object.freeze({
+      dx: Number.isFinite(dx) ? dx : Math.cos(angle),
+      dz: Number.isFinite(dz) ? dz : -Math.sin(angle)
+    });
+  }
+  const api = Object.freeze({ DECK_HEIGHT, MAX_LEVEL, heightForLevel, levelFromHeight, canPlaceUpperDeck, canPlaceStair, canPlaceFloor, stairDirection });
   root.RAFT_BUILDING = api;
   if (root.RAFT) root.RAFT.register('building', { version: 2, status: 'active', desc: 'Aturan dek bertingkat dan penempatan bangunan.', api });
   if (typeof module === 'object' && module.exports) module.exports = api;

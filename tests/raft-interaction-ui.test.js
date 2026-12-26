@@ -1,0 +1,12 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const raft = fs.readFileSync('game/raft/js/raft.js', 'utf8');
+const death = fs.readFileSync('game/raft/js/f10.2-world.js', 'utf8');
+assert.match(raft, /document\.createElement\('button'\);hint\.id='raftCacheAction'/, 'prompt peti pulau harus berupa tombol yang benar-benar bisa ditekan');
+assert.match(raft, /hint\.addEventListener\('click',open\)/, 'tombol prompt membuka peti saat disentuh/diklik');
+assert.match(raft, /findNear=\(\)=>\{let best=null,dist=3\.2/, 'target peti dicari ulang dari posisi terkini, bukan mengandalkan pointer lama');
+assert.match(raft, /e\.code==='KeyE'.*open\(\)/, 'tombol E tetap membuka peti pulau');
+assert.match(death, /panel\.addEventListener\('click'/, 'peti kematian memiliki tombol klaim');
+assert.match(death, /e\.code!=='KeyE'/, 'tombol E mengklaim peti kematian');
+console.log('raft-interaction-ui: PASS — prompt peti interaktif, E, dan tombol klaim');

@@ -66,16 +66,17 @@ function getWeaponRule(weapon, gear) {
 }
 function validStory(value) {
   return plainObject(value)
-    && Object.keys(value).every(key => key === 'D' || key === 'i' || key === 'r' || key === 'cut')
+    && Object.keys(value).every(key => key === 'D' || key === 'i' || key === 'r' || key === 'cut' || key === 'X')
     && Number.isFinite(value.D) && value.D >= 0 && value.D <= 1e7
     && Number.isInteger(value.i) && value.i >= 0 && value.i <= 8
+    && (value.X === undefined || (Number.isFinite(value.X) && value.X >= -48 && value.X <= 48))
     && Array.isArray(value.r) && value.r.length <= 16
     && value.r.every(flag => flag === 0 || flag === 1 || flag === true || flag === false)
-    && (value.cut === undefined || (Array.isArray(value.cut) && value.cut.length <= 128
+    && (value.cut === undefined || (Array.isArray(value.cut) && value.cut.length <= 192 && new Set(value.cut).size === value.cut.length
       && value.cut.every(key => {
         if (typeof key !== 'string' || !/^(?:[0-9]|1[0-5]):(?:[0-9]|[1-9][0-9])$/.test(key)) return false;
         const [island, tree] = key.split(':').map(Number);
-        return island < ISLAND_RADII.length && tree < 4 + island % 3;
+        return island < ISLAND_RADII.length && tree < 8 + island % 5;
       })));
 }
 function sameOrigin(origin, host, allowedOrigins = []) {

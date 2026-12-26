@@ -33,8 +33,10 @@
     const next = normalizeStatus(status);
     const step = clamp(numeric(dt, 0), 0, 1);
     if (!options || options.active !== true || step === 0) {
-      return { status: next, fainted: false, sprinting: false };
+      return { status: next, fainted: false, dead: next.hp <= 0, sprinting: false };
     }
+
+    if (next.hp <= 0) return { status: next, fainted: false, dead: true, sprinting: false };
 
     const difficulty = clamp(numeric(options.difficultyMultiplier, 1), 0.25, 3);
     const hungerDrain = clamp(numeric(options.hungerDrain, 0.12), 0, 10);
@@ -62,15 +64,9 @@
       next.s = clamp(next.s + baseRegen * (needsLow ? 0.55 : 1) * step);
     }
 
-    let fainted = false;
-    if (next.hp <= 0) {
-      next.hp = 100;
-      next.f = 60;
-      next.w = 60;
-      next.s = 100;
-      fainted = true;
-    }
-    return { status: next, fainted, sprinting };
+    const dead = next.hp <= 0;
+    if (dead) next.hp = 0;
+    return { status: next, fainted: false, dead, sprinting };
   }
 
   const api = Object.freeze({ normalizeStatus, applyFood, canSprint, advance });

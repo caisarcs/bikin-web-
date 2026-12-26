@@ -17,6 +17,7 @@
 - `torch-core.test.js` — resep obor, katalog bangunan, dan intensitas malam/siang.
 - `raft-torch-integration.test.js` — kontrak integrasi helper, inventaris, crafting, model, pemasangan, restore, dan save.
 - `three-fallback.test.js` — sintaks fallback dan dua jalur pemuatan (Three lokal tersedia/tidak tersedia).
+- `block-blast-drag-ui.test.js` — kontrak UI 8×8, pointer drag, ghost sesuai ukuran papan, animasi penempatan/clear/combo/rack/skor, dan reduced motion.
 - `npm test` menjalankan seluruh tes otomatis yang tersedia.
 
 - `world-state-core.test.js` — signature snapshot dunia mencakup isi peti/proses dan merge snapshot server yang kompatibel dengan payload lama.
@@ -41,3 +42,8 @@
 - `multiplayer-security-core.test.js` — recognizes 16 island radii, validates traversal order/travel distance, and validates discoveries/tree cut keys across all islands.
 - `server-integration.test.js` — checks the 48-cache state in multiplayer welcome, server-side cache proximity/reward/one-time claim, broadcast to a second player, discovery restricted to the island currently occupied, and persistence through immediate shutdown.
 - `npm test` includes the F8 checks and the existing F0–F7 regression suite.
+
+## F11.8 — Navigasi, peta, rakit kedua, dan kemudi
+
+- `navigation-core.test.js` — helper navigasi murni: batas haluan, belok kiri/kanan, luruskan ke pulau tujuan, dan posisi marker peta.
+- `raft-navigation.test.js` — integrasi tombol/panel peta, hadiah peta setelah Menara Radio, simpan/muat course, kendali layar sentuh dan keyboard, sinkronisasi host, validasi tipe rakit kedua, serta ikon bangunan pada palu.

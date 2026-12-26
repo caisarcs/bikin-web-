@@ -12,7 +12,7 @@ for (const id of Object.keys(core.PRESETS)) {
 const P = core.PRESETS;
 t('High = tabel lama (1.5, exp 1.04, grade 1, refl 1, bloom 1, mb 0, lf 1, relief 1)', P.high.resolution === 1.5 && P.high.exposure === 1.04 && P.high.colorGrade === 1 && P.high.reflection === 1 && P.high.bloom === 1 && P.high.motionBlur === 0 && P.high.lensFlare === 1 && P.high.surfaceRelief === 1);
 t('Extreme = tabel lama (2.25, exp 1.1, grade 2, refl 2, bloom 2, mb 1, shadow 4096)', P.extreme.resolution === 2.25 && P.extreme.exposure === 1.1 && P.extreme.colorGrade === 2 && P.extreme.reflection === 2 && P.extreme.bloom === 2 && P.extreme.motionBlur === 1 && core.SHADOW[P.extreme.shadowQuality].size === 4096);
-t('Medium = 1024 PCF, lens flare saja', core.SHADOW[P.medium.shadowQuality].size === 1024 && !core.SHADOW[P.medium.shadowQuality].soft && P.medium.lensFlare === 1 && P.medium.bloom === 0 && P.medium.reflection === 0);
+t('Medium = 1024 PCF, refleksi ringan dan lens flare', core.SHADOW[P.medium.shadowQuality].size === 1024 && !core.SHADOW[P.medium.shadowQuality].soft && P.medium.lensFlare === 1 && P.medium.bloom === 0 && P.medium.reflection === 1);
 t('Very Low tanpa shadow & efek; Low shadow sederhana 512', P.verylow.shadowQuality === 0 && P.low.shadowQuality === 1 && core.SHADOW[1].size === 512 && P.verylow.lensFlare === 0 && P.low.lensFlare === 0);
 t('High/Extreme shadow PCFSoft, Medium/Low PCF', core.SHADOW[3].soft && core.SHADOW[4].soft && !core.SHADOW[2].soft && !core.SHADOW[1].soft);
 t('tidak ada pengaturan VSync di skema/preset/peta jalan', ![].concat(core.SCHEMA.map(s => s.key), core.PLANNED, Object.keys(P.high)).some(k => /vsync/i.test(k)));
@@ -28,9 +28,10 @@ t('kunci tak dikenal -> undefined', c('vsync', 1) === undefined);
 
 // 3. normalizeConfig
 const D = core.defaultConfig(false), DM = core.defaultConfig(true);
-t('default desktop = Auto/High fallback, HP = Auto/Medium fallback, fps 0', D.profile === 'auto' && DM.profile === 'auto' && D.preset === 'high' && DM.preset === 'medium' && D.fps === 0 && D.v === 3 && eq(D.custom, core.PRESETS.high));
+t('default desktop = Auto/High fallback, HP = Auto/Medium fallback, fps 0', D.profile === 'auto' && DM.profile === 'auto' && D.preset === 'high' && DM.preset === 'medium' && D.fps === 0 && DM.fps === 60 && D.v === 3 && eq(D.custom, core.PRESETS.high));
 for (const bad1 of [null, undefined, 5, 'x', [], true]) t('normalize sampah ' + J(bad1) + ' -> default', eq(core.normalizeConfig(bad1, false), D));
 t('normalize preset tak valid -> default perangkat', core.normalizeConfig({ preset: 'ultra' }, true).preset === 'medium');
+t('F11.6 default Auto/Medium 45 FPS naik ke 60 tanpa mengubah custom yang diedit', core.normalizeConfig({ v: 3, profile: 'auto', preset: 'medium', fps: 45, custom: core.defaultCustom() }, true).fps === 60 && core.normalizeConfig({ v: 3, profile: 'auto', preset: 'medium', fps: 45, custom: Object.assign({}, core.defaultCustom(), { resolution: 2 }) }, true).fps === 45);
 t('normalize fps tak valid -> 0; valid dipertahankan', core.normalizeConfig({ fps: 77 }, false).fps === 0 && core.normalizeConfig({ fps: 45 }, false).fps === 45 && core.normalizeConfig({ fps: '60' }, false).fps === 60);
 t('normalize custom sebagian rusak', eq(core.normalizeConfig({ preset: 'custom', custom: { resolution: 99, shadowQuality: 'x', bloom: 2, junk: 1 } }, false).custom, Object.assign({}, core.PRESETS.high, { resolution: 2.5, bloom: 2 })));
 
@@ -62,6 +63,10 @@ t('PR High: dpr 3 -> 1.5, dpr 1 -> 1', core.pixelRatioCap(core.resolve(cfg('high
 t('PR Extreme: dpr 1 -> 1.25, dpr 2 -> 2.25, dpr 3 -> 2.25', core.pixelRatioCap(core.resolve(cfg('extreme')), 1) === 1.25 && core.pixelRatioCap(core.resolve(cfg('extreme')), 2) === 2.25 && core.pixelRatioCap(core.resolve(cfg('extreme')), 3) === 2.25);
 t('PR Very Low selalu .5; Kustom 2.5 dpr 2 -> 2 (tanpa supersample)', core.pixelRatioCap(core.resolve(cfg('verylow')), 3) === .5 && core.pixelRatioCap(Object.assign(core.resolve(cfg('custom')), { resolution: 2.5 }), 2) === 2);
 t('dpr tak valid -> dianggap 1', core.pixelRatioCap(core.resolve(cfg('high')), 0) === 1 && core.pixelRatioCap(core.resolve(cfg('high')), NaN) === 1);
+t('mobile tidak lagi terkunci di 1.1x; batas 1.5x, desktop 2.25x', core.devicePixelRatioCap(core.resolve(cfg('extreme')), 3, true) === 1.75 && core.devicePixelRatioCap(core.resolve(cfg('extreme')), 3, false) === 2.25);
+t('adaptive mobile menjaga resolusi minimum .85x', core.adaptiveFloor(1.5, true) === .85 && core.adaptiveFloor(.7, true) === .7);
+{ const a = core.snapShadowCenter(1.234, -2.345, 512, 24), step = 48 / 512; t('shadow center snap ke texel yang stabil', Math.abs(a.x / step - Math.round(a.x / step)) < 1e-9 && Math.abs(a.z / step - Math.round(a.z / step)) < 1e-9); }
+t('refleksi mobile pakai cubemap ringan, tetap aktif pada level rendah', core.reflectionTargetSize(1, true) === 96 && core.reflectionTargetSize(2, true) === 128 && core.reflectionTargetSize(1, false) === 128 && core.reflectionTargetSize(0, true) === 0);
 
 // 6. pembatas FPS (simulasi rAF)
 function sim(limit, hz, secs, jit) {

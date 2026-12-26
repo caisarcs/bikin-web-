@@ -6,14 +6,14 @@ assert.deepEqual(core.PROFILE_IDS, ['auto', 'manual', 'performance', 'quality'])
 assert.equal(core.PROFILE_LABEL.auto, 'Auto');
 
 // Capability tier scoring and safe fallbacks.
-assert.deepEqual(core.recommendPreset({}, true), { tier: 2, preset: 'medium', fallback: true });
+assert.deepEqual(core.recommendPreset({}, true), { tier: 1, preset: 'low', fallback: true });
 assert.deepEqual(core.recommendPreset({}, false), { tier: 3, preset: 'high', fallback: true });
 assert.equal(core.recommendPreset({ deviceMemory: 2 }).preset, 'verylow');
 assert.equal(core.recommendPreset({ deviceMemory: 4 }).preset, 'low');
 assert.equal(core.recommendPreset({ deviceMemory: 8 }).preset, 'medium');
 assert.equal(core.recommendPreset({ deviceMemory: 16 }).preset, 'high');
 assert.equal(core.recommendPreset({ deviceMemory: 64 }).preset, 'high'); // Auto is capped at High.
-assert.deepEqual(core.recommendPreset({ deviceMemory: NaN, hardwareConcurrency: 0, maxTextureSize: -1 }, true), { tier: 2, preset: 'medium', fallback: true });
+assert.deepEqual(core.recommendPreset({ deviceMemory: NaN, hardwareConcurrency: 0, maxTextureSize: -1 }, true), { tier: 1, preset: 'low', fallback: true });
 assert.deepEqual(core.recommendPreset({ deviceMemory: 2, hardwareConcurrency: 2, maxTextureSize: 2048, maxRenderbufferSize: 2048 }), { tier: 0, preset: 'verylow', fallback: false });
 assert.deepEqual(core.recommendPreset({ deviceMemory: 4, hardwareConcurrency: 4, maxTextureSize: 4096, maxRenderbufferSize: 4096 }), { tier: 1, preset: 'low', fallback: false });
 assert.deepEqual(core.recommendPreset({ deviceMemory: 8, hardwareConcurrency: 6, maxTextureSize: 8192, maxRenderbufferSize: 8192 }), { tier: 2, preset: 'medium', fallback: false });
@@ -39,6 +39,9 @@ assert.equal(migratedV2.source, 'v2');
 assert.equal(migratedV2.cfg.profile, 'manual');
 assert.deepEqual(migratedV2.cfg.custom, oldCustom);
 assert.equal(core.defaultConfig(true).profile, 'auto');
+assert.equal(core.defaultConfig(true).fps, 60, 'perangkat sentuh memakai batas awal 60 FPS');
+assert.equal(core.defaultConfig(false).fps, 0, 'desktop tetap bebas FPS secara default');
+assert.equal(core.recommendPreset({ deviceMemory: 64, hardwareConcurrency: 16, maxTextureSize: 32768, maxRenderbufferSize: 32768 }, true).preset, 'medium', 'Auto perangkat sentuh tidak memilih preset di atas Medium');
 assert.equal(core.defaultConfig(false).profile, 'auto');
 
 console.log('device-profiles: PASS');

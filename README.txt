@@ -8,6 +8,7 @@ STRUKTUR UTAMA
 - game/: seluruh mini-game, berada di luar public/
   - game/raft/: index.html, css/, js/, assets/, dan shaders/
   - game/catur/: catur.html, catur.css, dan catur.js
+  - game/block-blast/: index.html, style.css, game.js, dan engine.js (papan 8×8 + leaderboard server-side)
 - data/: data pemain dan dunia Raft
 
 CARA MENJALANKAN
@@ -20,12 +21,24 @@ URL GAME
 - Menu mini-game: /games.html
 - Raft: /game/raft/ (multiplayer aktif melalui server Node.js)
 - Catur: /game/catur/catur.html
+- Block Blast: /game/block-blast/ (leaderboard total skor disimpan server-side di data/block-blast-leaderboard.json)
 - URL lama /raft.html, /game/raft/raft.html, dan /catur.html tetap diarahkan ke lokasi baru.
 
 CATATAN
-- Paket F8 menyertakan node_modules, template data/, checkpoint F5–F8, seluruh halaman website, game Raft dan Catur, aset, serta tes.
+- Paket full-preserved menyertakan node_modules, template data/, checkpoint F5–F8, seluruh halaman website, game Raft, Catur, dan Block Blast, aset, serta tes.
 - Data File & Tugas masih memakai penyimpanan browser (IndexedDB). Hosting statis tidak menjalankan server multiplayer Raft. Jika memakai reverse proxy, aktifkan dukungan WebSocket.
 - Data pemain dan dunia pada data/ akan terisi saat server dipakai. Cadangkan folder data/ sebelum memperbarui proyek; jangan mengganti data aktif dengan template kosong. Untuk lokasi data lain, set environment `RAFT_DATA_DIR` ke folder yang dapat ditulis.
 - F5–F7 memperkuat sinkronisasi, validasi multiplayer, otoritas host dan keamanan WebSocket. F8 menambahkan 8 pulau eksplorasi, bioma, posisi pohon deterministik, 48 peti perbekalan dengan klaim server, serta persistence penemuan pulau/pohon. Detail ada di PROGRESS.md dan tests/README.md.
 - Catatan kontrol dan fitur Raft ada di game/raft/README.md, game/raft/F8-WORLD-EXPLORATION.md, dan PROGRESS.md.
 - Checkpoint F5–F8 tersedia di folder `backup/`. Rollback F8 (khusus source, bukan data runtime): `bash backup/f8-20261225-world-baseline/rollback-f8.sh`. Cadangkan `data/` sebelum mengganti versi.
+
+- Block Blast memakai server Node.js untuk membuat sesi permainan, memvalidasi langkah, menghitung skor, dan menyimpan leaderboard global. Skor ditulis pada setiap langkah berhasil. Animasi penempatan, clear, combo, rack, dan hasil memakai CSS tanpa dependency tambahan.
+
+
+F11.7 Raft Render Fix: jika bayangan berkedip atau layar sempat hitam, rilis ini memuat perbaikan shadow follow/texel snapping dan pemulihan render target saat capture refleksi. Pixel ratio mobile maksimum 1.75x, batas FPS default mobile 60, dan refleksi cubemap aktif di preset Medium. Refleksi bukan SSR.
+
+F11.8 NAVIGASI RAFT:
+- Setelah menemukan catatan di Menara Radio (pulau cerita pertama), peta navigasi terbuka. Tombol Peta tersedia di layar; desktop juga bisa memakai M. Peta menampilkan 16 pulau dan penanda lokasi pemain.
+- Layar memberi dorongan kecepatan. Roda Kemudi atau modul Rakit Kedua membuka kontrol belok kiri/kanan, lurus ke tujuan, dan kembali ke haluan tengah. Saat panel kemudi terbuka gunakan A/D atau tombol panah; HP memakai tombol di panel.
+- Rakit Kedua adalah platform apung tambahan yang menyatu dengan rakit utama, memiliki layar dan kemudi kecil; bukan kapal otonom yang dapat dilepas.
+- Ikon vektor khusus ditambahkan pada item bangunan Atap, Balkon, Furnitur, Mesin Kapal, Workshop, Penyiram Otomatis, Gudang Panen, Roda Kemudi, dan Rakit Kedua.
