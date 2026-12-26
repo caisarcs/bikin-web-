@@ -238,3 +238,10 @@ F8 berikutnya berfokus pada world/exploration. Sebelum implementasi, audit ulang
 
 - `proyek-F8-world-exploration-complete.zip` — paket lengkap berdasarkan F7, menyertakan website, Catur, Raft, vendor Three.js, dependency, data template, backup, tes, dan dokumentasi.
 - Arsip final harus lulus `unzip -t`, lalu `npm test` di folder hasil ekstraksi. SHA-256 ada di file pendamping `.sha256`.
+
+## F10.1 — combat, mob visuals, build-preview fix
+
+- Added a server-validated always-available unarmed attack (`tangan`).
+- Replaced the generic mob placeholder with distinct crab, boar, scorpion, and bear models.
+- Build catalog and placement ghost now visibly indicate insufficient materials; valid placements remain green and invalid placements with enough materials are amber.
+- JavaScript syntax checks and all non-server-integration test suites pass. `server-integration.test.js` was not completed because `express` was unavailable in the build container and dependency installation timed out. Browser/device/public deployment checks remain outstanding.

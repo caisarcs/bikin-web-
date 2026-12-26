@@ -1,0 +1,15 @@
+'use strict';
+const assert = require('node:assert/strict');
+const B = require('../game/raft/js/building.js');
+assert.equal(B.heightForLevel(0), 0);
+assert.equal(B.heightForLevel(1), 3);
+assert.equal(B.heightForLevel(2), 6);
+assert.equal(B.heightForLevel(3), null);
+assert.equal(B.levelFromHeight(3.1), 1);
+assert.equal(B.levelFromHeight(6.1), 2);
+assert.equal(B.levelFromHeight(1.5), -1, 'tengah tangga bukan level lantai');
+assert.equal(B.canPlaceUpperDeck(1, true, false), true);
+assert.equal(B.canPlaceUpperDeck(1, false, false), false);
+assert.equal(B.canPlaceUpperDeck(1, true, true), false);
+assert.equal(B.canPlaceUpperDeck(0, true, false), false);
+console.log('building-level-core: 10 pemeriksaan lulus');

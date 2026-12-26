@@ -1,0 +1,2 @@
+This package intentionally does not include world.json or players.json.
+Keep the existing KiosPanel data files here when deploying an update.

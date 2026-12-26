@@ -3,12 +3,12 @@
   'use strict';
 
   const DIFFICULTIES = new Set(['Mudah', 'Normal', 'Sulit', 'Bertahan Hidup', 'Raja Hiu']);
-  const PROP_TYPES = new Set([1, 6, 7, 8, ...Array.from({ length: 14 }, (_, i) => i + 9)]);
+  const PROP_TYPES = new Set([1, 6, 7, 8, ...Array.from({ length: 22 }, (_, i) => i + 9)]);
   const FENCE_TYPES = new Set([2, 3, 4, 5]);
   const FORBIDDEN_KEYS = new Set(['__proto__', 'prototype', 'constructor']);
-  const WORLD_KEYS = new Set(['cells', 'floors', 'fences', 'props', 'rg']);
-  const PROP_KEYS = new Set(['k', 'key', 'x', 'z', 'r', 't', 'cell', 'dx', 'dz', 'hx', 'hz', 'rot', 'storage', 'crop', 'job', 'dryJob', 'res', 'cook']);
-  const FENCE_KEYS = new Set(['k', 'ax', 'p', 'c', 't', 'open', 'x', 'z', 'cell']);
+  const WORLD_KEYS = new Set(['cells', 'floors', 'decks', 'fences', 'props', 'rg']);
+  const PROP_KEYS = new Set(['k', 'key', 'x', 'z', 'r', 't', 'cell', 'dx', 'dz', 'hx', 'hz', 'rot', 'storage', 'crop', 'job', 'dryJob', 'res', 'cook', 'level', 'tank', 'fuel']);
+  const FENCE_KEYS = new Set(['k', 'ax', 'p', 'c', 't', 'open', 'x', 'z', 'cell', 'level']);
   const ITEM_KEY = /^[A-Za-z][A-Za-z0-9]{0,39}$/;
   const CELL_KEY = /^(-?\d{1,3}),(-?\d{1,3})$/;
   const MAX_BYTES = 1e6;
@@ -52,9 +52,12 @@
     if ('cell' in prop && prop.cell !== null && !(prop.cell === 0 || prop.cell === 1 || prop.cell === false || prop.cell === true)) return false;
     const numeric = ['r', 'dx', 'dz', 'hx', 'hz', 'rot'];
     for (const key of numeric) if (key in prop && !finite(prop[key], -100, 100)) return false;
+    if ('level' in prop && (!Number.isInteger(prop.level) || prop.level < 0 || prop.level > 2)) return false;
     if ('storage' in prop && !validItemMap(prop.storage, 80)) return false;
+    if ('tank' in prop && !finite(prop.tank, 0, 100)) return false;
+    if ('fuel' in prop && !finite(prop.fuel, 0, 1e7)) return false;
     if ('crop' in prop && prop.crop != null) {
-      if (!validProgress(prop.crop, new Set(['seed', 'produce', 'remaining', 'ready']))) return false;
+      if (!validProgress(prop.crop, new Set(['seed', 'produce', 'remaining', 'total', 'ready']))) return false;
       if (!('seed' in prop.crop) || !('produce' in prop.crop) || !('remaining' in prop.crop)) return false;
     }
     if ('job' in prop && !validProgress(prop.job, new Set(['out', 'remaining', 'name']))) return false;
@@ -71,6 +74,14 @@
       const cells = new Set(value.cells);
       if (!Array.isArray(value.props) || value.props.length > 1500 || !value.props.every(prop => validProp(prop, cells))) return false;
       if (value.floors !== undefined && (!Array.isArray(value.floors) || value.floors.length > 800 || !value.floors.every(k => cellKey(k) && cells.has(k)) || new Set(value.floors).size !== value.floors.length)) return false;
+      if (value.decks !== undefined) {
+        if (!Array.isArray(value.decks) || value.decks.length > 800) return false;
+        const deckKeys = new Set();
+        for (const deck of value.decks) {
+          if (!plainObject(deck) || Object.keys(deck).some(key => !['k', 'level'].includes(key)) || !cellKey(deck.k) || !cells.has(deck.k) || deck.level !== 2 || deckKeys.has(deck.k) || !(value.floors || []).includes(deck.k)) return false;
+          deckKeys.add(deck.k);
+        }
+      }
       if (value.fences !== undefined) {
         if (!Array.isArray(value.fences) || value.fences.length > 1600) return false;
         for (const fence of value.fences) {
@@ -81,6 +92,7 @@
           if ('open' in fence && !(fence.open === 0 || fence.open === 1 || fence.open === false || fence.open === true)) return false;
           if ('p' in fence && !finite(fence.p)) return false;
           if ('c' in fence && !finite(fence.c)) return false;
+          if ('level' in fence && (!Number.isInteger(fence.level) || fence.level < 0 || fence.level > 2)) return false;
         }
       }
       if (value.rg !== undefined) {

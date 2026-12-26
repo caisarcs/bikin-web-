@@ -11,6 +11,8 @@ const MPSEC = require('./game/raft/js/multiplayer-security-core.js');
 const { writeJsonAtomic } = require('./game/raft/js/persistence-core.js');
 const WebSocketFrames = require('./game/raft/js/websocket-frame-core.js');
 const IslandWorld = require('./game/raft/js/island-world-core.js');
+const MobLoot = require('./game/raft/js/mob-loot-core.js');
+const Trade = require('./game/raft/js/npc.js');
 fs.mkdirSync(DATA, { recursive: true });
 const rd = (f, d) => { try { return JSON.parse(fs.readFileSync(path.join(DATA, f), 'utf8')); } catch (_) { return d; } };
 const SCHEMA = 2;   // versi skema: { v, rev, w: rakit, s: pelayaran, e: peti pulau }
@@ -79,10 +81,10 @@ const server = app.listen(PORT, HOST, () => console.log(`KiosPanel + Raft multip
 // ===== monster pulau =====
 // hp/damage disetel terhadap senjata: parang 14, tombak 20, kapak 26, tombak besi 34, panah 18/30
 const MT = {
-  crab:  { n: 'Kepiting Kelapa', e: '🦀', hp: 45,  d: 6,  sp: 2.4, c: 0xd0562f, sc: .7,  dr: { daging: [1, 1] } },
-  boar:  { n: 'Babi Hutan',      e: '🐗', hp: 90,  d: 10, sp: 3.4, c: 0x7a5233, sc: 1,   dr: { daging: [2, 3], kulit: [1, 1] } },
-  scorp: { n: 'Kalajengking',    e: '🦂', hp: 110, d: 13, sp: 3,   c: 0x9a7b1f, sc: .9,  dr: { daging: [1, 2], kulit: [0, 1] } },
-  bear:  { n: 'Beruang',         e: '🐻', hp: 260, d: 24, sp: 3.8, c: 0x4b3a2e, sc: 1.6, dr: { daging: [4, 6], kulit: [2, 3] } }
+  crab:  { n: 'Kepiting Kelapa', e: '🦀', hp: 45,  d: 6,  sp: 2.4, aggro: 8,  reach: 1.75, cd: 1.5, style: 'skittish', c: 0xd0562f, sc: .7 },
+  boar:  { n: 'Babi Hutan',      e: '🐗', hp: 90,  d: 10, sp: 3.4, aggro: 15, reach: 2.05, cd: 1.35, style: 'charge', c: 0x7a5233, sc: 1 },
+  scorp: { n: 'Kalajengking',    e: '🦂', hp: 110, d: 13, sp: 3,   aggro: 17, reach: 2.0, cd: 1.55, style: 'venom', c: 0x9a7b1f, sc: .9 },
+  bear:  { n: 'Beruang',         e: '🐻', hp: 260, d: 24, sp: 3.8, aggro: 25, reach: 2.6, cd: 1.8, style: 'heavy', c: 0x4b3a2e, sc: 1.6 }
 };
 const MTC = Object.fromEntries(Object.entries(MT).map(([k, v]) => [k, { n: v.n, e: v.e, hp: v.hp, c: v.c, sc: v.sc }]));
 const ISR = MPSEC.ISLAND_RADII;   // 8 pulau cerita + 8 pulau eksplorasi dari generator seed tetap
@@ -245,6 +247,18 @@ function msg(c, t) {
     save();
     bc({ t: 'E', i, c: cache });
     tx(c, { t: 'L', it: reward, m: '🎒 Perbekalan ' + (IslandWorld.allIslands()[i].name || 'pulau') + ':' });
+  } else if (m.t === 'T') {                            // barter NPC: jarak, pulau, biaya, dan hadiah divalidasi server
+    if (typeof m.offer !== 'string' || m.offer.length > 48) return tx(c, { t: 'TR', ok: false, m: 'Penawaran barter tidak valid.' });
+    const island = c.il, profile = players[c.uid] && players[c.uid].me;
+    if (!island || now - island.t > 1200 || !profile || !isPlayerState(profile))
+      return tx(c, { t: 'TR', ok: false, m: 'Profil belum tersinkron. Coba lagi sebentar.' });
+    if (!Trade.nearVendor(island.i, island.x, island.z, 4.2))
+      return tx(c, { t: 'TR', ok: false, m: 'Dekati pedagang di tengah pulau.' });
+    const result = Trade.applyTrade(profile.inventory, m.offer);
+    if (!result.ok) return tx(c, { t: 'TR', ok: false, m: result.reason });
+    profile.inventory = result.inventory;
+    save();
+    tx(c, { t: 'TR', ok: true, offer: result.offer.id, inventory: profile.inventory, m: 'Barter berhasil: ' + result.offer.name });
   } else if (m.t === 'h') {                            // serang monster: damage/jarak ditentukan server
     const i = m.i, il = c.il;
     if (!Number.isInteger(i) || !Number.isInteger(m.id) || typeof m.weapon !== 'string'
@@ -260,9 +274,8 @@ function msg(c, t) {
     mo.hp -= damage; mo.tg = c.id;
     if (mo.hp <= 0) {
       mo.hp = 0; mo.rt = now + 120000;
-      const it = {}, T = MT[mo.ty];
-      for (const k in T.dr) { const [a, b] = T.dr[k], n = a + Math.floor(Math.random() * (b - a + 1)); if (n) it[k] = n; }
-      tx(c, { t: 'L', it, m: '🏆 ' + T.n + ' tumbang!' });
+      const T = MT[mo.ty], it = MobLoot.roll(mo.ty);
+      tx(c, { t: 'L', it, m: '🏆 ' + T.n + ' tumbang! Loot berhasil didapat.' });
     }
   } else if (m.t === 'vc') {                           // voice chat: status nyala/mati
     c.vc = m.on ? 1 : 0; bc({ t: 'vc', id: c.id, on: c.vc }, c);
@@ -329,10 +342,16 @@ setInterval(() => {
       let tg = null, bd = 1e9;
       for (const c of near) { const d = Math.hypot(c.il.x - m.x, c.il.z - m.z); if (d < bd) { bd = d; tg = c; } }
       let dx, dz, sp;
-      if (tg && bd < (m.hp < T.hp || m.tg === tg.id ? 24 : 15)) {
+      if (tg && bd < (m.tg === tg.id ? T.aggro + 7 : T.aggro)) {
+        m.tg = tg.id;
         dx = tg.il.x - m.x; dz = tg.il.z - m.z; sp = T.sp;
-        if (bd < 1.5 + T.sc * .7) { sp = 0; if (m.cd <= 0) { m.cd = 1.3; tx(tg, { t: 'D', d: Math.round(T.d * (.8 + Math.random() * .4)), s: T.n }); } }
+        const fleeing = T.style === 'skittish' && m.hp < T.hp * .45;
+        if (T.style === 'charge' && bd < 7) sp *= 1.7;
+        if (T.style === 'heavy' && bd < 10) sp *= 1.35;
+        if (fleeing) { dx = m.x - tg.il.x; dz = m.z - tg.il.z; sp *= 1.25; }
+        if (!fleeing && bd < T.reach + T.sc * .25) { sp = 0; if (m.cd <= 0) { m.cd = T.cd; const damage = Math.round(T.d * (.85 + Math.random() * .3)); tx(tg, { t: 'D', d: damage, s: T.n, fx: T.style === 'venom' ? 'venom' : T.style === 'heavy' ? 'stagger' : T.style === 'charge' ? 'charge' : '' }); } }
       } else {
+        if (bd > T.aggro + 7 || !tg) m.tg = 0;
         if (now > m.wt) { m.wt = now + 2500 + Math.random() * 3000; const a = Math.random() * 6.28, r = Math.random() * 9; m.tx = m.hx + Math.cos(a) * r; m.tz = m.hz + Math.sin(a) * r; }
         dx = m.tx - m.x; dz = m.tz - m.z; sp = T.sp * .3;
       }

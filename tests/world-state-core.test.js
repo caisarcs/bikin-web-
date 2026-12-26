@@ -7,18 +7,20 @@ const raftSource = fs.readFileSync(path.join(__dirname, '../game/raft/js/raft.js
 const raftHtml = fs.readFileSync(path.join(__dirname, '../game/raft/index.html'), 'utf8');
 
 const base = {
-  cells: ['0,0'], floors: [], fences: [],
+  cells: ['0,0'], floors: ['0,0'], decks: [], fences: [],
   props: [{ t: 13, k: '0,0', x: 0, z: 0, storage: { kayu: 2 } }],
   rg: { antena: 1 }
 };
 const signature = WORLD.signature(base);
 assert.notEqual(WORLD.signature({ ...base, props: [{ ...base.props[0], storage: { kayu: 3 } }] }), signature,
   'perubahan isi peti harus mengubah signature');
+assert.notEqual(WORLD.signature({ ...base, decks: [{ k: '0,0', level: 2 }] }), signature, 'perubahan dek tingkat dua harus mengubah signature');
+assert.notEqual(WORLD.signature({ ...base, props: [{ ...base.props[0], level: 1 }] }), signature, 'level bangunan harus mengubah signature');
 assert.notEqual(WORLD.signature({ ...base, props: [{ ...base.props[0], cook: { out: 'air', remaining: 15 } }] }), signature,
   'perubahan proses stasiun harus mengubah signature');
 assert.equal(WORLD.signature(base), WORLD.signature({
   rg: { antena: 1 }, props: [{ z: 0, x: 0, k: '0,0', storage: { kayu: 2 }, t: 13 }],
-  fences: [], floors: [], cells: ['0,0']
+  fences: [], floors: ['0,0'], decks: [], cells: ['0,0']
 }), 'perbedaan urutan key objek tidak boleh mengubah signature');
 
 const existing = [{ t: 13, k: '0,0', x: 0, z: 0, storage: { kayu: 8 }, cook: { out: 'air', remaining: 10 } }];
@@ -38,4 +40,6 @@ assert.match(raftSource, /w\.props=RAFT_WORLD_STATE\.mergeMissingProps\(w\.props
 assert.doesNotMatch(raftSource, /if\(o\[k\]!==undefined\)p\[k\]=o\[k\]/, 'state lokal lama tidak menimpa state server');
 assert.match(raftHtml, /world-state-core\.js[\s\S]*raft\.js/, 'helper dimuat sebelum gameplay');
 
-console.log('world-state-core: 14 pemeriksaan lulus');
+assert.match(raftSource, /decks:\[\.\.\.decks\]/, 'save dunia menyimpan dek lantai dua');
+assert.match(raftSource, /level:p\.level\|\|0/, 'save dunia menyimpan level bangunan');
+console.log('world-state-core: 16 pemeriksaan lulus');

@@ -19,6 +19,7 @@
     return JSON.stringify(stableValue({
       cells: Array.isArray(value.cells) ? value.cells : [],
       floors: Array.isArray(value.floors) ? value.floors : [],
+      decks: Array.isArray(value.decks) ? value.decks : [],
       fences: Array.isArray(value.fences) ? value.fences : [],
       props: Array.isArray(value.props) ? value.props : [],
       rg: value.rg && typeof value.rg === 'object' ? value.rg : {}
@@ -28,7 +29,7 @@
   function propKey(prop) {
     if (!prop || typeof prop !== 'object') return null;
     if (!Number.isFinite(Number(prop.t)) || !Number.isFinite(Number(prop.x)) || !Number.isFinite(Number(prop.z))) return null;
-    return `${Number(prop.t)}|${Number(prop.x)}|${Number(prop.z)}`;
+    return `${Number(prop.t)}|${Number(prop.level) || 0}|${Number(prop.x)}|${Number(prop.z)}`;
   }
 
   function mergeMissingProps(incomingProps, existingProps) {

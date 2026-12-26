@@ -4,6 +4,7 @@
 const ISLAND_WORLD = require('./island-world-core.js');
 const ISLAND_RADII = Object.freeze(ISLAND_WORLD.radii());
 const WEAPONS = Object.freeze({
+  tangan: Object.freeze({ damage: 8, range: 2.8, cooldown: 600 }),
   parang: Object.freeze({ damage: 14, range: 3.4, cooldown: 450 }),
   tombak: Object.freeze({ damage: 20, range: 4.6, cooldown: 700 }),
   kapak: Object.freeze({ damage: 26, range: 3.4, cooldown: 900 }),
@@ -14,7 +15,7 @@ const WEAPONS = Object.freeze({
   pedangbesi: Object.freeze({ damage: 36, range: 4, cooldown: 500 })
 });
 const MESSAGE_INTERVALS = Object.freeze({
-  s: 45, m: 90, h: 200, c: 400, vc: 300, V: 50, W: 250, S: 2500, P: 1000, E: 350
+  s: 45, m: 90, h: 200, c: 400, vc: 300, V: 50, W: 250, S: 2500, P: 200, E: 350, T: 1200
 });
 
 function plainObject(value) {
@@ -59,7 +60,8 @@ function validMovement(previous, next, elapsedMs, maxSpeed = 14, tolerance = 2.5
 }
 function getWeaponRule(weapon, gear) {
   if (typeof weapon !== 'string' || !Object.hasOwn(WEAPONS, weapon) || !plainObject(gear)) return null;
-  const owned = gear[weapon] === true || gear[weapon] === 1;
+  // Tangan kosong selalu tersedia; semua senjata lain tetap wajib dimiliki.
+  const owned = weapon === 'tangan' || gear[weapon] === true || gear[weapon] === 1;
   return owned ? WEAPONS[weapon] : null;
 }
 function validStory(value) {

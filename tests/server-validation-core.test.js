@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const V = require('../game/raft/js/server-validation-core.js');
 
 const validRaft = {
-  cells: ['0,0', '1,0'], floors: ['0,0'],
+  cells: ['0,0', '1,0'], floors: ['0,0'], decks: [{ k: '0,0', level: 2 }],
   fences: [{ k: 'x1.5,0', ax: 1, p: 1.5, c: 0, t: 2, x: 1.5, z: 0, cell: '0,0' }],
   props: [
     { k: '0,0', t: 13, x: 0, z: 0, storage: { kayu: 3 } },
@@ -20,6 +20,9 @@ assert.equal(V.isRaft({ ...validRaft, props: [{ ...validRaft.props[0], x: 'bukan
 assert.equal(V.isRaft({ ...validRaft, props: [{ ...validRaft.props[0], k: '9,9' }] }), false, 'prop di luar sel rakit ditolak');
 assert.equal(V.isRaft({ ...validRaft, cells: ['0,0', '0,0'] }), false, 'sel duplikat ditolak');
 assert.equal(V.isRaft({ ...validRaft, floors: ['9,9'] }), false, 'lantai di sel yang tidak ada ditolak');
+assert.equal(V.isRaft({ ...validRaft, decks: [{ k: '1,0', level: 2 }] }), false, 'dek tingkat dua harus punya lantai penyangga');
+assert.equal(V.isRaft({ ...validRaft, decks: [{ k: '0,0', level: 1 }] }), false, 'level dek tidak valid ditolak');
+assert.equal(V.isRaft({ ...validRaft, props: [{ ...validRaft.props[0], level: 3 }] }), false, 'bangunan di atas batas level ditolak');
 assert.equal(V.isRaft({ ...validRaft, fences: [{ ...validRaft.fences[0], t: 22 }] }), false, 'tipe prop tidak boleh dipakai sebagai pagar');
 assert.equal(V.isRaft({ ...validRaft, props: [{ ...validRaft.props[0], storage: { kayu: -5 } }] }), false, 'jumlah item peti negatif ditolak');
 assert.equal(V.isRaft({ ...validRaft, props: [{ ...validRaft.props[1], job: { out: 'ingotbesi', remaining: -1 } }] }), false, 'durasi pekerjaan negatif ditolak');
@@ -44,4 +47,4 @@ assert.equal(V.isPlayerState({ ...player, selected: 9 }), false, 'slot aktif di 
 assert.equal(V.isPlayerState({ ...player, difficulty: 'GodMode' }), false, 'kesulitan tidak dikenal ditolak');
 assert.equal(V.isPlayerState({ ...player, gear: { ['__proto__']: { admin: 1 } } }), false, 'key khusus ditolak');
 
-console.log('server-validation-core: 24 pemeriksaan lulus');
+console.log('server-validation-core: 27 pemeriksaan lulus');

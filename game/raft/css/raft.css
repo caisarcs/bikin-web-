@@ -76,6 +76,9 @@ button:disabled{opacity:.4}
 #bb{gap:5px;overflow-x:auto;padding:0 8px;pointer-events:auto;justify-content:safe center;scrollbar-width:none}
 #bb::-webkit-scrollbar{display:none}
 #bb button{flex:none;min-width:58px;padding:4px 6px;font-size:10px;line-height:1.2}
+#bb button.low-mats{border-color:#ef6464;background:rgba(92,18,18,.78);color:#ffd0d0}
+#bb button.low-mats small{color:#ff9d9d;opacity:1;font-weight:800}
+#bb button.low-mats img{filter:grayscale(.7) sepia(1) saturate(2.8) hue-rotate(315deg);opacity:.85}
 #bb img{width:30px;height:30px}
 .sl img,.r img,#pv img,#bb img{image-rendering:auto}
 
