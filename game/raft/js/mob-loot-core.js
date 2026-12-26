@@ -1,5 +1,6 @@
 /* Server-side mob loot tables with injectable RNG for deterministic tests. */
 'use strict';
+const ItemSystem = require('./item-system-core.js');
 const TABLES = Object.freeze({
   crab: Object.freeze([
     Object.freeze({ id: 'daging', min: 1, max: 1 }),
@@ -54,6 +55,7 @@ function roll(type, rng = Math.random) {
   if (!table || typeof rng !== 'function') return {};
   const loot = {};
   for (const entry of table) {
+    if (!ItemSystem.isItemId(entry.id)) continue;
     if (entry.chance !== undefined && rng() >= entry.chance) continue;
     const span = entry.max - entry.min + 1;
     const amount = entry.min + Math.floor(rng() * span);
@@ -61,4 +63,4 @@ function roll(type, rng = Math.random) {
   }
   return loot;
 }
-module.exports = Object.freeze({ TABLES, roll });
+module.exports = Object.freeze({ TABLES, roll, isValidTable: table => Array.isArray(table) && table.every(e => e && ItemSystem.isItemId(e.id) && Number.isInteger(e.min) && Number.isInteger(e.max) && e.min > 0 && e.max >= e.min && e.max <= 100) });

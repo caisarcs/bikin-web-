@@ -8,34 +8,53 @@ const ALLOWED_ORIGINS = String(process.env.RAFT_ALLOWED_ORIGINS || '').split(','
 // ===== penyimpanan (folder data/, tidak bisa diunduh dari browser) =====
 const { isRaft, isPlayerState } = require('./game/raft/js/server-validation-core.js');
 const MPSEC = require('./game/raft/js/multiplayer-security-core.js');
-const { writeJsonAtomic } = require('./game/raft/js/persistence-core.js');
+const { readJsonFile, writeJsonAtomic } = require('./game/raft/js/persistence-core.js');
 const WebSocketFrames = require('./game/raft/js/websocket-frame-core.js');
 const IslandWorld = require('./game/raft/js/island-world-core.js');
 const MobLoot = require('./game/raft/js/mob-loot-core.js');
 const DeathCore = require('./game/raft/js/death-core.js');
 const Trade = require('./game/raft/js/npc.js');
+const ItemSystem = require('./game/raft/js/item-system-core.js');
+const ItemInventory = require('./game/raft/js/item-inventory-core.js');
+require('./game/raft/js/item-recipes-core.js');
+const ItemTransactions = require('./game/raft/js/item-transaction-core.js');
+const ItemDrops = require('./game/raft/js/item-drop-core.js');
 const BlockBlast = require('./game/block-blast/engine.js');
 fs.mkdirSync(DATA, { recursive: true });
-const rd = (f, d) => { try { return JSON.parse(fs.readFileSync(path.join(DATA, f), 'utf8')); } catch (_) { return d; } };
+const rd = (f, d) => readJsonFile(DATA, f, d);
 const SCHEMA = 2;   // versi skema: { v, rev, w: rakit, s: pelayaran, e: peti pulau }
 const rawPlayers = rd('players.json', {}), players = Object.create(null);
-if (rawPlayers && typeof rawPlayers === 'object' && !Array.isArray(rawPlayers)) {
-  for (const [uid, profile] of Object.entries(rawPlayers)) {
-    if (!/^[a-f0-9]{24}$/.test(uid) || !profile || typeof profile !== 'object' || Array.isArray(profile)) continue;
-    if (typeof profile.n !== 'string' || profile.n.length < 2 || profile.n.length > 16 || !/^[\p{L}\p{N} _.-]+$/u.test(profile.n)) continue;
-    players[uid] = { n: profile.n, me: isPlayerState(profile.me) ? profile.me : null };
+if (!rawPlayers || typeof rawPlayers !== 'object' || Array.isArray(rawPlayers)) {
+  throw new Error('players.json memiliki struktur akar yang tidak valid; server dihentikan agar save tidak tertimpa.');
+}
+for (const [uid, profile] of Object.entries(rawPlayers)) {
+  if (!/^[a-f0-9]{24}$/.test(uid)) throw new Error(`players.json memiliki ID pemain tidak valid (${uid.slice(0, 8)}…); save dipertahankan.`);
+  if (!profile || typeof profile !== 'object' || Array.isArray(profile)) throw new Error(`Profil pemain ${uid.slice(0, 8)} rusak; save dipertahankan.`);
+  if (typeof profile.n !== 'string' || profile.n.length < 2 || profile.n.length > 16 || !/^[\p{L}\p{N} _.-]+$/u.test(profile.n)) {
+    throw new Error(`Nama profil pemain ${uid.slice(0, 8)} tidak valid; save dipertahankan.`);
   }
+  if (profile.me != null && !isPlayerState(profile.me)) throw new Error(`Snapshot profil pemain ${uid.slice(0, 8)} tidak valid; save dipertahankan.`);
+  if (profile.inventoryState != null && !ItemInventory.validate(profile.inventoryState)) throw new Error(`Model inventaris pemain ${uid.slice(0, 8)} tidak valid; save dipertahankan.`);
+  players[uid] = { n: profile.n, me: profile.me == null ? null : profile.me, inventoryState: profile.inventoryState == null ? null : profile.inventoryState };
 }
 const rawWorld = rd('world.json', { v: SCHEMA, w: null, s: null });
-if (!rawWorld || typeof rawWorld !== 'object' || Array.isArray(rawWorld)) throw new Error('world.json rusak');
+if (!rawWorld || typeof rawWorld !== 'object' || Array.isArray(rawWorld)) throw new Error('world.json memiliki struktur akar yang tidak valid; save dipertahankan.');
 const validStory = MPSEC.validStory;
-const world = { v: SCHEMA, rev: Number.isSafeInteger(rawWorld.rev) && rawWorld.rev >= 0 ? rawWorld.rev : 0, w: null, s: null,
-  e: Array.from({ length: IslandWorld.radii().length * 3 }, (_, i) => Array.isArray(rawWorld.e) && (rawWorld.e[i] === 1 || rawWorld.e[i] === true) ? 1 : 0),
-  deaths: DeathCore.expireDrops(rawWorld.deaths, Date.now()) };
-if (rawWorld.w == null || isRaft(rawWorld.w)) world.w = rawWorld.w;
-else console.warn('[F5] world.w tidak valid; snapshot rakit diabaikan agar server tidak crash.');
-if (rawWorld.s == null || validStory(rawWorld.s)) world.s = rawWorld.s;
-else console.warn('[F5] world.s tidak valid; snapshot pelayaran diabaikan.');
+if (rawWorld.rev !== undefined && (!Number.isSafeInteger(rawWorld.rev) || rawWorld.rev < 0)) {
+  throw new Error('world.json memiliki nomor revisi tidak valid; save dipertahankan.');
+}
+if (rawWorld.w != null && !isRaft(rawWorld.w)) throw new Error('world.json memiliki snapshot rakit tidak valid; server dihentikan agar save tidak tertimpa.');
+if (rawWorld.s != null && !validStory(rawWorld.s)) throw new Error('world.json memiliki data pelayaran tidak valid; server dihentikan agar save tidak tertimpa.');
+const cacheCount = IslandWorld.radii().length * 3;
+if (rawWorld.e !== undefined && (!Array.isArray(rawWorld.e) || rawWorld.e.length > cacheCount
+  || rawWorld.e.some(flag => !(flag === 0 || flag === 1 || flag === false || flag === true)))) {
+  throw new Error('world.json memiliki status peti pulau tidak valid; save dipertahankan.');
+}
+if (rawWorld.deaths !== undefined && !Array.isArray(rawWorld.deaths)) throw new Error('world.json memiliki daftar peti kematian tidak valid; save dipertahankan.');
+if (rawWorld.itemDrops !== undefined && !Array.isArray(rawWorld.itemDrops)) throw new Error('world.json memiliki daftar item drop tidak valid; save dipertahankan.');
+const world = { v: SCHEMA, rev: rawWorld.rev === undefined ? 0 : rawWorld.rev, w: rawWorld.w ?? null, s: rawWorld.s ?? null,
+  e: Array.from({ length: cacheCount }, (_, i) => Array.isArray(rawWorld.e) && (rawWorld.e[i] === 1 || rawWorld.e[i] === true) ? 1 : 0),
+  deaths: DeathCore.expireDrops(rawWorld.deaths, Date.now()), itemDrops: ItemDrops.expire(rawWorld.itemDrops, Date.now()) };
 let tm = 0;
 const flush = () => {
   if (tm) clearTimeout(tm);
@@ -48,6 +67,57 @@ const flush = () => {
   return success;
 };
 const save = () => { if (!tm) tm = setTimeout(flush, 4000); };
+const itemLedgers = new Map();
+function inventoryLedger(uid, profile) {
+  if (!profile) return null;
+  let ledger = itemLedgers.get(uid);
+  if (ledger && ItemInventory.validate(ledger.state)) return ledger;
+  let state = profile.inventoryState;
+  if (!state && profile.me) state = ItemInventory.fromLegacy(profile.me.inventory || {}, profile.me.durability || {});
+  if (!state) state = ItemInventory.createEmpty();
+  if (!ItemInventory.validate(state)) throw new Error(`Model inventaris pemain ${uid.slice(0, 8)} gagal dimigrasikan.`);
+  ledger = ItemTransactions.createLedger(state);
+  itemLedgers.set(uid, ledger);
+  profile.inventoryState = state;
+  if (profile.me) {
+    profile.me.inventory = ItemInventory.toLegacy(state, profile.me.inventory || {});
+    profile.me.durability = ItemInventory.durabilityMap(state);
+  }
+  return ledger;
+}
+function syncInventoryProfile(profile, ledger) {
+  if (!profile || !ledger) return;
+  profile.inventoryState = ledger.state;
+  if (profile.me) {
+    profile.me.inventory = ItemInventory.toLegacy(ledger.state, profile.me.inventory || {});
+    profile.me.durability = ItemInventory.durabilityMap(ledger.state);
+  }
+}
+function addRewards(profile, rewards, uid) {
+  const ledger = inventoryLedger(uid, profile);
+  if (!ledger || !rewards || typeof rewards !== 'object') return { ok: false, reason: 'Inventaris pemain belum siap.' };
+  let next = ledger.state;
+  for (const [id, quantity] of Object.entries(rewards)) {
+    if (!ItemInventory.isId(id) || !Number.isSafeInteger(quantity) || quantity < 1) return { ok: false, reason: 'Hadiah item tidak valid.' };
+    const added = ItemInventory.add(next, id, quantity, { capacity: ItemSystem.DEFAULT_CAPACITY });
+    if (!added.ok) return { ok: false, reason: 'Tas atau slot inventaris penuh.' };
+    next = added.state;
+  }
+  ledger.state = { ...next, revision: next.revision + 1 };
+  syncInventoryProfile(profile, ledger);
+  return { ok: true, ledger };
+}
+function playerDropPosition(c) {
+  const island = c.il && Date.now() - c.il.t <= 1500 ? c.il.i : -1;
+  return { x: island >= 0 ? c.il.x : c.x, y: Math.max(0, Math.min(20, Number(c.y) || 1)), z: island >= 0 ? c.il.z : c.z, island };
+}
+function sanitiseItemGear(gear, state) {
+  const next = gear && typeof gear === 'object' && !Array.isArray(gear) ? { ...gear } : {};
+  for (const [id, meta] of Object.entries(ItemSystem.ITEMS)) {
+    if (Number.isFinite(meta.durability) && meta.durability > 0 && ItemInventory.count(state, id) < 1) next[id] = false;
+  }
+  return next;
+}
 const ck = h => Object.fromEntries(String(h || '').split(';').map(s => s.trim().split('=')).filter(a => a[0]).map(a => [a[0], a.slice(1).join('=')]));
 const okId = s => /^[a-f0-9]{24}$/.test(s || '');
 
@@ -95,6 +165,15 @@ app.use((req, res, next) => {
   else {
     req.blockBlastId = crypto.randomBytes(12).toString('hex');
     res.cookie('rid', req.blockBlastId, { maxAge: 31536e6, httpOnly: true, sameSite: 'lax', secure: !!req.secure });
+  }
+  next();
+});
+// Server ini tidak memerlukan Brotli untuk request body. Tolak sebelum body-parser
+// karena decoder Brotli Node.js versi lama memiliki CVE-2026-111497.
+app.use((req, res, next) => {
+  const encoding = String(req.get('Content-Encoding') || 'identity').trim().toLowerCase();
+  if (!['identity', 'gzip', 'deflate'].includes(encoding)) {
+    return res.status(415).json({ error: 'Content-Encoding tidak didukung. Gunakan identity, gzip, atau deflate.' });
   }
   next();
 });
@@ -305,7 +384,11 @@ function join(c, m) {
   cl.forEach(o => { if (o.uid === c.uid && o !== c) o.s.destroy(); });   // satu akun = satu sesi
   if ([...cl.values()].filter(o => o.j && o.uid !== c.uid).length >= MAXP) return tx(c, { t: 'e', m: 'Server penuh.' });
   c.n = p.n; c.j = 1;
-  tx(c, { t: 'w', id: c.id, n: c.n, host: getHost() ? getHost().id : c.id, me: p.me, w: world.w, rev: world.rev, s: world.s, e: world.e, deaths: world.deaths, mt: MTC, vc: [...cl.values()].filter(o => o.j && o.vc).map(o => o.id) });
+  const ledger = p.me ? inventoryLedger(c.uid, p) : null;
+  if (ledger) syncInventoryProfile(p, ledger);
+  tx(c, { t: 'w', id: c.id, n: c.n, host: getHost() ? getHost().id : c.id, me: p.me,
+    inventoryState: ledger ? ledger.state : null, w: world.w, rev: world.rev, s: world.s, e: world.e, deaths: world.deaths, itemDrops: world.itemDrops,
+    mt: MTC, vc: [...cl.values()].filter(o => o.j && o.vc).map(o => o.id) });
   tx(c, { t: 'hi', id: c.id, n: c.n, o: [...cl.values()].filter(o => o !== c && o.j).map(o => ({ t: 'p', id: o.id, n: o.n, x: o.x, y: o.y, z: o.z, r: o.r })) });
   bc({ t: 'c', n: 'Server', m: c.n + ' bergabung.' }, c);
 }
@@ -328,6 +411,67 @@ function acceptWorld(c, snapshot) {
   world.rev = (Number.isSafeInteger(world.rev) ? world.rev : 0) + 1;
   save();
   bc({ t: 'W', w: world.w, rev: world.rev });
+}
+function handleItemTransaction(c, request, now = Date.now()) {
+  const profile = players[c.uid];
+  if (!profile || !profile.me || !isPlayerState(profile.me)) {
+    tx(c, { t: 'ITR', ok: false, requestId: request && request.requestId, reason: 'Profil inventaris belum tersinkron.' });
+    return;
+  }
+  const ledger = inventoryLedger(c.uid, profile);
+  const transaction = { requestId: request.requestId, baseRevision: request.baseRevision, action: request.action,
+    itemId: request.itemId, quantity: request.quantity, recipeId: request.recipeId, offerId: request.offerId,
+    instanceUid: request.instanceUid, amount: request.amount, dropId: request.dropId };
+  const island = c.il && now - c.il.t <= 1500 ? c.il.i : -1;
+  const playerPosition = { island, x: island >= 0 ? c.il.x : c.x, z: island >= 0 ? c.il.z : c.z };
+  const dropEntries = request.action === 'drop' && ItemInventory.isId(request.itemId) && Number.isSafeInteger(request.quantity)
+    ? ItemDrops.createDrops(request.itemId, request.quantity, playerDropPosition(c), now) : [];
+  if (request.action === 'drop' && (!dropEntries.length || world.itemDrops.length + dropEntries.length > ItemDrops.MAX_DROPS)) {
+    tx(c, { t: 'ITR', ok: false, requestId: request.requestId, reason: 'Area drop penuh atau posisi tidak valid.', revision: ledger.state.revision });
+    return;
+  }
+  if (request.action === 'trade' && (!c.il || now - c.il.t > 1200 || !Trade.nearVendor(c.il.i, c.il.x, c.il.z, 4.2))) {
+    tx(c, { t: 'ITR', ok: false, requestId: request.requestId, revision: ledger.state.revision, reason: 'Dekati pedagang di pulau untuk melakukan barter.' });
+    return;
+  }
+  let pickupDrop = null;
+  if (request.action === 'pickup') {
+    pickupDrop = world.itemDrops.find(row => row.id === request.dropId) || null;
+    if (!pickupDrop || !ItemDrops.near(pickupDrop, playerPosition, now, 3.5)) {
+      tx(c, { t: 'ITR', ok: false, requestId: request.requestId, revision: ledger.state.revision, reason: 'Item terlalu jauh, kedaluwarsa, atau sudah diambil.' });
+      return;
+    }
+  }
+  const result = ItemTransactions.apply(ledger, transaction, {
+    capacity: ItemSystem.DEFAULT_CAPACITY,
+    gear: profile.me.gear || {},
+    unlocked: recipe => (recipe.requires || []).every(id => !!(profile.me.researched || {})[id])
+      && (recipe.requiresGear || []).every(id => !!(profile.me.gear || {})[id]),
+    canCraft: recipe => recipe.station !== 'workbench' || (!c.il || now - c.il.t > 1500)
+      && !!(world.w && world.w.props && world.w.props.some(prop => prop.t === 1 && Math.hypot(prop.x - c.x, prop.z - c.z) <= 7)),
+    drop: pickupDrop,
+    canPickup: drop => !!pickupDrop && drop.id === pickupDrop.id && ItemDrops.near(drop, playerPosition, now, 3.5)
+  });
+  if (result.replayed) {
+    tx(c, { t: 'ITR', ...result });
+    return;
+  }
+  if (result.ok && request.action === 'drop') {
+    world.itemDrops = ItemDrops.expire([...world.itemDrops, ...dropEntries], now);
+    result.drops = dropEntries;
+    ledger.history.set(request.requestId, result);
+    for (const drop of dropEntries) bc({ t: 'ID', drop });
+  } else if (result.ok && request.action === 'pickup') {
+    world.itemDrops = ItemDrops.take(world.itemDrops, request.dropId, now).drops;
+    result.pickedDropId = request.dropId;
+    ledger.history.set(request.requestId, result);
+    bc({ t: 'IX', id: request.dropId });
+  }
+  if (result.ok && result.gear) profile.me.gear = result.gear;
+  if (result.ok && result.damage && result.damage.broken) { profile.me.gear = { ...(profile.me.gear || {}), [result.damage.itemId]: false }; }
+  syncInventoryProfile(profile, ledger);
+  save();
+  tx(c, { t: 'ITR', ...result });
 }
 function msg(c, t) {
   let m; try { m = JSON.parse(t); } catch (_) { return; }
@@ -369,29 +513,43 @@ function msg(c, t) {
     if (world.e[claimIndex]) return tx(c, { t: 'ED', i, c: cache, m: 'Peti ini sudah dibuka oleh pemain lain.' });
     const reward = IslandWorld.cacheReward(i, cache);
     if (!reward) return tx(c, { t: 'ED', i, c: cache, m: 'Peti tidak ditemukan.' });
+    const profile = players[c.uid];
+    const granted = addRewards(profile, reward, c.uid);
+    if (!granted.ok) return tx(c, { t: 'ED', i, c: cache, m: granted.reason });
     world.e[claimIndex] = 1;
     save();
     bc({ t: 'E', i, c: cache });
-    tx(c, { t: 'L', it: reward, m: '🎒 Perbekalan ' + (IslandWorld.allIslands()[i].name || 'pulau') + ':' });
+    tx(c, { t: 'L', it: reward, inventory: ItemInventory.toLegacy(granted.ledger.state, profile.me.inventory), inventoryState: granted.ledger.state,
+      revision: granted.ledger.state.revision, m: '🎒 Perbekalan ' + (IslandWorld.allIslands()[i].name || 'pulau') + ':' });
+  } else if (m.t === 'IT') {                            // item ledger: revision checks, idempotency, and server-owned inventory
+    handleItemTransaction(c, m, now);
   } else if (m.t === 'X') {                            // death snapshot + crate creation are atomic to avoid a stale/rate-limited P message
     const player = players[c.uid];
     if (!player || now - (c.deathAt || 0) < 2500) return;
     if (m.me !== undefined) {
       if (!isPlayerState(m.me) || m.me.status.hp > 0) return tx(c, { t: 'KD', ok: false, m: 'Status kematian tidak valid; HP harus nol.' });
-      player.me = m.me;
+      let ledger = inventoryLedger(c.uid, player);
+      if (!player.me && ledger.state.slots.length === 0) {
+        const imported = ItemInventory.fromLegacy(m.me.inventory, m.me.durability || {});
+        if (!imported) return tx(c, { t: 'KD', ok: false, m: 'Inventaris awal tidak dapat dimigrasikan.' });
+        ledger = ItemTransactions.createLedger(imported); itemLedgers.set(c.uid, ledger); player.inventoryState = imported;
+      }
+      player.me = { ...m.me, gear: sanitiseItemGear(m.me.gear, ledger.state), inventory: ItemInventory.toLegacy(ledger.state, m.me.inventory), durability: ItemInventory.durabilityMap(ledger.state) };
     }
     const profile = player.me;
     if (!profile || !isPlayerState(profile) || profile.status.hp > 0) return tx(c, { t: 'KD', ok: false, m: 'Profil pemain belum tersinkron dengan status mati.' });
-    const contents = DeathCore.cleanItems(profile.inventory);
+    const ledger = inventoryLedger(c.uid, player);
+    const contents = DeathCore.cleanItems(ItemInventory.toLegacy(ledger.state, profile.inventory));
     if (!Object.keys(contents).length) { c.deathAt = now; profile.status = { ...profile.status, hp: 70, f: 60, w: 60, s: 100 }; save(); tx(c, { t: 'KD', ok: true, drop: null, inventory: profile.inventory, m: 'Kamu tumbang, tetapi tidak membawa item.' }); return; }
     const island = c.il && now - c.il.t <= 1500 ? c.il.i : -1;
     const x = island >= 0 ? c.il.x : c.x, z = island >= 0 ? c.il.z : c.z;
     const drop = DeathCore.createDrop({ id: crypto.randomBytes(12).toString('hex'), owner: c.n, items: contents, x, y: num(m.y), z, island, now });
     if (!drop) return tx(c, { t: 'KD', ok: false, m: 'Peti kematian gagal dibuat; inventaris belum diubah.' });
     c.deathAt = now; world.deaths = DeathCore.expireDrops([...world.deaths, drop], now);
-    for (const key of Object.keys(profile.inventory)) profile.inventory[key] = 0;
+    ledger.state = ItemInventory.createEmpty(ledger.state.revision + 1);
+    syncInventoryProfile(player, ledger);
     profile.status = { ...profile.status, hp: 70, f: 60, w: 60, s: 100 };
-    save(); tx(c, { t: 'KD', ok: true, drop, inventory: profile.inventory, m: 'Peti kematian dibuat. Akan hilang dalam 15 menit.' });
+    save(); tx(c, { t: 'KD', ok: true, drop, inventory: profile.inventory, inventoryState: ledger.state, m: 'Peti kematian dibuat. Akan hilang dalam 15 menit.' });
     bc({ t: 'GD', drop }, c);
   } else if (m.t === 'Y') {                            // claim death chest: server checks island, distance, TTL and inventory merge
     if (typeof m.id !== 'string') return tx(c, { t: 'YD', ok: false, m: 'ID peti tidak valid.' });
@@ -401,14 +559,20 @@ function msg(c, t) {
     const nearDrop = drop.island >= 0 ? (onIsland && drop.island === c.il.i && Math.hypot(drop.x - c.il.x, drop.z - c.il.z) <= 3.5)
       : (!onIsland && Math.hypot(drop.x - c.x, drop.z - c.z) <= 3.5);
     if (!nearDrop) return tx(c, { t: 'YD', ok: false, id: m.id, m: 'Kamu terlalu jauh dari peti.' });
-    const profile = players[c.uid] && players[c.uid].me;
+    const player = players[c.uid], profile = player && player.me;
     if (!profile || !isPlayerState(profile)) return tx(c, { t: 'YD', ok: false, id: m.id, m: 'Profil pemain belum siap.' });
+    const ledger = inventoryLedger(c.uid, player);
+    let nextState = ledger.state;
+    for (const [key, quantity] of Object.entries(drop.items)) {
+      const added = ItemInventory.add(nextState, key, quantity, { capacity: ItemSystem.DEFAULT_CAPACITY });
+      if (!added.ok) return tx(c, { t: 'YD', ok: false, id: m.id, m: 'Tas atau slot penuh; peti tidak diubah.' });
+      nextState = added.state;
+    }
     const taken = DeathCore.takeDrop(world.deaths, m.id, now);
     if (!taken.items) return tx(c, { t: 'YD', ok: false, id: m.id, m: 'Peti sudah diambil pemain lain.' });
-    const inventory = { ...profile.inventory };
-    for (const [key, count] of Object.entries(taken.items)) inventory[key] = Math.min(1000000, (inventory[key] || 0) + count);
-    profile.inventory = inventory; world.deaths = taken.drops; save();
-    tx(c, { t: 'YD', ok: true, id: m.id, inventory, items: taken.items, m: 'Isi peti berhasil diambil.' });
+    ledger.state = { ...nextState, revision: nextState.revision + 1 };
+    syncInventoryProfile(player, ledger); world.deaths = taken.drops; save();
+    tx(c, { t: 'YD', ok: true, id: m.id, inventory: profile.inventory, inventoryState: ledger.state, items: taken.items, m: 'Isi peti berhasil diambil.' });
     bc({ t: 'GX', id: m.id }, c);
   } else if (m.t === 'T') {                            // barter NPC: jarak, pulau, biaya, dan hadiah divalidasi server
     if (typeof m.offer !== 'string' || m.offer.length > 48) return tx(c, { t: 'TR', ok: false, m: 'Penawaran barter tidak valid.' });
@@ -417,28 +581,60 @@ function msg(c, t) {
       return tx(c, { t: 'TR', ok: false, m: 'Profil belum tersinkron. Coba lagi sebentar.' });
     if (!Trade.nearVendor(island.i, island.x, island.z, 4.2))
       return tx(c, { t: 'TR', ok: false, m: 'Dekati pedagang di tengah pulau.' });
-    const result = Trade.applyTrade(profile.inventory, m.offer);
+    const ledger = inventoryLedger(c.uid, players[c.uid]);
+    const result = ItemTransactions.apply(ledger, { requestId: crypto.randomBytes(12).toString('hex'), baseRevision: ledger.state.revision, action: 'trade', offerId: m.offer }, {});
     if (!result.ok) return tx(c, { t: 'TR', ok: false, m: result.reason });
-    profile.inventory = result.inventory;
+    syncInventoryProfile(players[c.uid], ledger);
     save();
-    tx(c, { t: 'TR', ok: true, offer: result.offer.id, inventory: profile.inventory, m: 'Barter berhasil: ' + result.offer.name });
+    const offer = Trade.findOffer(m.offer);
+    tx(c, { t: 'TR', ok: true, offer: m.offer, inventory: profile.inventory, inventoryState: ledger.state, revision: ledger.state.revision,
+      m: 'Barter berhasil: ' + (offer ? offer.name : 'Penawaran') });
   } else if (m.t === 'h') {                            // serang monster: damage/jarak ditentukan server
     const i = m.i, il = c.il;
     if (!Number.isInteger(i) || !Number.isInteger(m.id) || typeof m.weapon !== 'string'
       || !il || il.i !== i || now - il.t > 1200) return;
-    const profile = players[c.uid] && players[c.uid].me;
+    const playerProfile = players[c.uid], profile = playerProfile && playerProfile.me;
+    const weaponLedger = profile ? inventoryLedger(c.uid, playerProfile) : null;
+    const ownsWeapon = m.weapon === 'tangan' || (weaponLedger && ItemInventory.count(weaponLedger.state, m.weapon) > 0);
     const rule = MPSEC.getWeaponRule(m.weapon, profile && profile.gear);
-    if (!rule || now - c.lh < rule.cooldown) return;
+    if (!rule || !ownsWeapon || now - c.lh < rule.cooldown) return;
     const mo = (mons[i] || []).find(q => q.id === m.id);
     if (!mo || mo.hp <= 0) return;
     if (Math.hypot(mo.x - il.x, mo.z - il.z) > rule.range + (MT[mo.ty].sc * .8) + .8) return;
+    // Amunisi dan durability senjata dipotong di server pada serangan yang benar-benar mengenai target.
+    let nextInventory = weaponLedger ? weaponLedger.state : null;
+    if (m.weapon === 'busur') {
+      const ammoId = m.ammo === 'panahbesi' ? 'panahbesi' : m.ammo === 'panah' ? 'panah' : null;
+      if (!ammoId || ItemInventory.count(nextInventory, ammoId) < 1) return;
+      const spent = ItemInventory.remove(nextInventory, ammoId, 1); if (!spent.ok) return; nextInventory = spent.state;
+    }
+    const weaponInstance = nextInventory && nextInventory.slots.find(slot => slot.id === m.weapon && ItemInventory.isDurable(m.weapon));
+    let weaponWear = null;
+    if (weaponInstance) { const worn = ItemInventory.damage(nextInventory, weaponInstance.uid, 1); if (!worn.ok) return; nextInventory = worn.state; weaponWear = worn; }
     c.lh = now;
+    if (weaponLedger && nextInventory && nextInventory !== weaponLedger.state) {
+      weaponLedger.state = { ...nextInventory, revision: weaponLedger.state.revision + 1 };
+      if (weaponWear && weaponWear.broken) profile.gear = { ...(profile.gear || {}), [m.weapon]: false };
+      syncInventoryProfile(playerProfile, weaponLedger); save();
+      tx(c, { t: 'IS', inventoryState: weaponLedger.state, inventory: profile.inventory, durability: profile.durability, gear: profile.gear, revision: weaponLedger.state.revision });
+    }
     const damage = m.weapon === 'busur' && m.ammo === 'panahbesi' ? 30 : rule.damage;
     mo.hp -= damage; mo.tg = c.id;
     if (mo.hp <= 0) {
       mo.hp = 0; mo.rt = now + 120000;
-      const T = MT[mo.ty], it = MobLoot.roll(mo.ty);
-      tx(c, { t: 'L', it, m: '🏆 ' + T.n + ' tumbang! Loot berhasil didapat.' });
+      const T = MT[mo.ty], it = MobLoot.roll(mo.ty), reward = addRewards(players[c.uid], it, c.uid);
+      if (!reward.ok) {
+        const entries = Object.entries(it).filter(([id, quantity]) => ItemInventory.isId(id) && Number.isSafeInteger(quantity) && quantity > 0);
+        const drops = entries.flatMap(([id, quantity]) => ItemDrops.createDrops(id, quantity, playerDropPosition(c), now));
+        if (world.itemDrops.length + drops.length <= ItemDrops.MAX_DROPS) {
+          world.itemDrops = ItemDrops.expire([...world.itemDrops, ...drops], now); drops.forEach(drop => bc({ t: 'ID', drop }));
+        }
+        tx(c, { t: 'L', it: {}, m: 'Tas penuh; loot dijatuhkan di dekatmu.' });
+      } else {
+        tx(c, { t: 'L', it, inventory: ItemInventory.toLegacy(reward.ledger.state, players[c.uid].me.inventory), inventoryState: reward.ledger.state,
+          revision: reward.ledger.state.revision, m: '🏆 ' + T.n + ' tumbang! Loot berhasil didapat.' });
+      }
+      save();
     }
   } else if (m.t === 'vc') {                           // voice chat: status nyala/mati
     c.vc = m.on ? 1 : 0; bc({ t: 'vc', id: c.id, on: c.vc }, c);
@@ -488,8 +684,25 @@ function msg(c, t) {
       }
       if (changed) { world.s = next; save(); bc({ t: 'S', s: next }, c); }
     }
-  } else if (m.t === 'P') {                            // data pribadi pemain dengan validasi payload dan rate limit
-    if (players[c.uid] && isPlayerState(m.me)) { players[c.uid].me = m.me; save(); }
+  } else if (m.t === 'P') {                            // snapshot klien tidak boleh menimpa jumlah item milik server
+    const profile = players[c.uid];
+    if (profile && isPlayerState(m.me)) {
+      if (!profile.me) {
+        // Satu kali impor save lama saat profil server belum pernah dibuat.
+        const imported = ItemInventory.fromLegacy(m.me.inventory, m.me.durability || {});
+        if (!imported) return tx(c, { t: 'ITR', ok: false, reason: 'Inventaris awal terlalu besar untuk dimigrasikan.' });
+        profile.inventoryState = imported;
+        itemLedgers.set(c.uid, ItemTransactions.createLedger(imported));
+        profile.me = { ...m.me, gear: sanitiseItemGear(m.me.gear, imported), inventory: ItemInventory.toLegacy(imported, m.me.inventory), durability: ItemInventory.durabilityMap(imported) };
+      } else {
+        const ledger = inventoryLedger(c.uid, profile);
+        profile.me = { ...m.me, gear: sanitiseItemGear({ ...(profile.me.gear || {}), ...(m.me.gear || {}) }, ledger.state), inventory: ItemInventory.toLegacy(ledger.state, profile.me.inventory || {}), durability: ItemInventory.durabilityMap(ledger.state) };
+        syncInventoryProfile(profile, ledger);
+      }
+      save();
+      const ledger = inventoryLedger(c.uid, profile);
+      tx(c, { t: 'IS', inventoryState: ledger.state, inventory: profile.me.inventory, durability: profile.me.durability, gear: profile.me.gear, revision: ledger.state.revision });
+    }
   }
 }
 

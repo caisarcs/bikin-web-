@@ -6,7 +6,12 @@
     if (![player.x, player.z, plant.x, plant.z, radius].every(Number.isFinite) || radius < 0) return false;
     return Math.hypot(player.x - plant.x, player.z - plant.z) <= radius;
   }
-  const api = Object.freeze({ touchesPoisonPlant });
+  function canSharkChase(inWater, hasGround, distance, chaseRange) {
+    if (inWater !== true || hasGround === true) return false;
+    if (![distance, chaseRange].every(Number.isFinite) || distance < 0 || chaseRange <= 0) return false;
+    return distance < chaseRange;
+  }
+  const api = Object.freeze({ touchesPoisonPlant, canSharkChase });
   root.RAFT_HAZARD_CORE = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

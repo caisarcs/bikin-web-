@@ -1,6 +1,7 @@
 /* F10.2 player-death drops: validated, deterministic helpers shared by browser/server tests. */
 (function (root) {
   'use strict';
+  const ItemSystem = typeof module === 'object' && module.exports ? require('./item-system-core.js') : root.RAFT_ITEM_SYSTEM;
   const TTL_MS = 15 * 60 * 1000;
   const MAX_ITEMS = 80;
   const MAX_COUNT = 1000000;
@@ -10,7 +11,7 @@
     if (!items || typeof items !== 'object' || Array.isArray(items)) return {};
     const out = {};
     for (const [id, count] of Object.entries(items).slice(0, MAX_ITEMS)) {
-      if (KEY.test(id) && Number.isSafeInteger(count) && count > 0 && count <= MAX_COUNT) out[id] = count;
+      if (KEY.test(id) && ItemSystem.isItemId(id) && Number.isSafeInteger(count) && count > 0 && count <= MAX_COUNT) out[id] = count;
     }
     return out;
   }

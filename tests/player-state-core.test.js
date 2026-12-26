@@ -17,6 +17,10 @@ assert.deepEqual(projected, {
   inventory: { kayu: 5, plastik: 2 }, gear: { kapak: true }, researched: { kayu: true },
   status: { hp: 90, f: 70, w: 80 }, hotbar: ['hook', 'kapak', null, null, null], selected: 1, difficulty: 'Normal'
 }, 'snapshot profil hanya mengirim bidang yang disimpan server');
+const wornSave = { ...save, durability: { kapak: 120 } };
+const wornProfile = PLAYER.snapshot(wornSave);
+assert.deepEqual(wornProfile.durability, { kapak: 120 }, 'durability alat ikut tersinkron saat ada di save baru');
+assert.equal(VALIDATION.isPlayerState(wornProfile), true, 'profil dengan durability diterima server');
 assert.equal(VALIDATION.isPlayerState(projected), true, 'hasil proyeksi diterima validator server');
 assert.deepEqual(projected.status, { hp: 90, f: 70, w: 80 }, 'efek racun lokal tidak merusak sinkronisasi status HP multiplayer');
 projected.inventory.kayu = 999;
@@ -28,4 +32,4 @@ assert.match(source, /send\(\{t:'P',me:pers\(\)\}\)/,
   'profil dikirim pada jalur penyimpanan periodik');
 assert.match(html, /player-state-core\.js[\s\S]*raft\.js/,
   'helper profil dimuat sebelum kode gameplay');
-console.log('player-state-core: 8 pemeriksaan lulus');
+console.log('player-state-core: 10 pemeriksaan lulus');

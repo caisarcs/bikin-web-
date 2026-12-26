@@ -47,3 +47,16 @@
 
 - `navigation-core.test.js` — helper navigasi murni: batas haluan, belok kiri/kanan, luruskan ke pulau tujuan, dan posisi marker peta.
 - `raft-navigation.test.js` — integrasi tombol/panel peta, hadiah peta setelah Menara Radio, simpan/muat course, kendali layar sentuh dan keyboard, sinkronisasi host, validasi tipe rakit kedua, serta ikon bangunan pada palu.
+
+## Bagian 1 — Audit & stabilisasi F11.14
+- `persistence-core.test.js` — pembacaan JSON valid/missing/corrupt, fallback hanya untuk ENOENT, error izin, atomic write, cleanup, dan penolakan nama file traversal.
+- `server-data-integrity.test.js` — proses server harus berhenti aman untuk lima kasus save rusak/tidak valid dan mempertahankan byte file asli.
+- `raft-global-scope.test.js` — memastikan helper kanvas `rim`, `sil`, dan `sg` dideklarasikan lokal, bukan implicit globals.
+- `server-integration.test.js` — tambahan Bagian 1: request HTTP terkompresi Brotli ditolak HTTP 415 sebelum parser JSON; selebihnya menjalankan regresi HTTP/WebSocket dan multiplayer.
+
+## Bagian 2 — Item, material, loot, dan crafting
+- `item-system-core.test.js` — integritas metadata 95 item, ID legacy, kategori, kelangkaan/kualitas dasar, stack split, kapasitas berat, pickup/drop, transfer peti, crafting, durability, loot lingkungan deterministik, dan normalisasi inventaris save lama.
+- `server-validation-core.test.js` — tambahan Bagian 2: ID item tak dikenal ditolak pada inventaris, perlengkapan, hotbar, peti, dan hasil proses; durability tervalidasi.
+- `player-state-core.test.js` — tambahan Bagian 2: durability opsional ikut tersinkron tanpa mengubah kontrak profil/save lama.
+- `npc-trade-core.test.js` — tambahan penawaran barter bunga, madu, dan wol; seluruh hadiah tetap melalui validasi item katalog.
+- `raft-interaction-ui.test.js` — tambahan Bagian 2: sprite drop item, penyimpanan ID/kuantitas, restore, dan pickup kembali dengan kail.

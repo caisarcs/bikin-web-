@@ -1,0 +1,18 @@
+'use strict';
+const assert = require('node:assert/strict');
+const Drops = require('../game/raft/js/item-drop-core.js');
+const position = { x: 4.5, y: 1.2, z: -3.2, island: 2 };
+const created = Drops.createDrops('kayu', 120, position, 10_000);
+assert.equal(created.length, 2, 'quantity dipecah sesuai batas stack katalog');
+assert.ok(created.every(row => Drops.validDrop(row, 10_000)));
+assert.equal(created[0].quantity + created[1].quantity, 120);
+assert.equal(Drops.near(created[0], { x: 5, z: -3, island: 2 }, 10_000, 3.5), true);
+assert.equal(Drops.near(created[0], { x: 5, z: -3, island: 1 }, 10_000, 3.5), false);
+assert.equal(Drops.near(created[0], { x: 100, z: -3, island: 2 }, 10_000, 3.5), false);
+const taken = Drops.take(created, created[0].id, 10_000);
+assert.equal(taken.ok, true);
+assert.equal(taken.drops.length, 1);
+assert.equal(Drops.take(taken.drops, created[0].id, 10_000).ok, false);
+assert.equal(Drops.expire(created, 10_000 + Drops.TTL_MS + 1).length, 0);
+assert.equal(Drops.createDrops('unknown', 1, position, 10_000).length, 0);
+console.log('item-drop-core: split stacks, location scope, single pickup, expiry, invalid ID rejection PASS');

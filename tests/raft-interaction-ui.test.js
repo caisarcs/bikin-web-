@@ -7,6 +7,11 @@ assert.match(raft, /document\.createElement\('button'\);hint\.id='raftCacheActio
 assert.match(raft, /hint\.addEventListener\('click',open\)/, 'tombol prompt membuka peti saat disentuh/diklik');
 assert.match(raft, /findNear=\(\)=>\{let best=null,dist=3\.2/, 'target peti dicari ulang dari posisi terkini, bukan mengandalkan pointer lama');
 assert.match(raft, /e\.code==='KeyE'.*open\(\)/, 'tombol E tetap membuka peti pulau');
+assert.match(raft, /function makeDroppedItemMesh\(id\)/, 'item yang dibuang dibuat menjadi objek visual di dunia');
+assert.match(raft, /dropId:id,dropQuantity:result\.dropped\.quantity/, 'objek buangan menyimpan ID dan jumlah item asli');
+assert.match(raft, /ItemSystem\.isItemId\(it\.id\).*dropId:it\.id/, 'objek buangan dipulihkan dari save/load');
+assert.match(raft, /const loot=it\.dropId\?\{\[it\.dropId\]:it\.dropQuantity\|\|1\}/, 'kail mengambil item buangan sebagai ID yang sama');
+assert.match(raft, /bisa diambil lagi dengan kail/, 'UI menjelaskan cara mengambil item yang dibuang');
 assert.match(death, /panel\.addEventListener\('click'/, 'peti kematian memiliki tombol klaim');
 assert.match(death, /e\.code!=='KeyE'/, 'tombol E mengklaim peti kematian');
-console.log('raft-interaction-ui: PASS — prompt peti interaktif, E, dan tombol klaim');
+console.log('raft-interaction-ui: PASS — prompt peti interaktif, E, item drop/pickup dan tombol klaim');

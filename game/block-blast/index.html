@@ -7,12 +7,23 @@
   <meta name="description" content="Block Blast — susun balok, bersihkan baris dan kolom, kumpulkan skor, dan masuk leaderboard.">
   <title>Block Blast | fatur.dev</title>
   <link rel="stylesheet" href="/game/block-blast/style.css">
+    <link rel="stylesheet" href="/assets/css/fullscreen.css">
 </head>
 <body>
   <div class="page-shell">
     <header class="topbar">
       <a class="back-link" href="/games.html" aria-label="Kembali ke daftar mini game">← <span>Mini Games</span></a>
       <div class="brand"><span class="brand-mark">▦</span> fatur.dev <span class="brand-separator">/</span> Arcade</div>
+      <div class="page-menu-wrap">
+        <button class="page-menu-trigger" type="button" data-page-menu-trigger aria-expanded="false" aria-controls="pageSettingsMenu">☰ <span>Menu</span></button>
+        <div class="page-settings-menu" id="pageSettingsMenu" data-page-menu hidden>
+          <strong>Menu halaman</strong>
+          <button class="fullscreen-menu-toggle" type="button" data-fullscreen-toggle role="switch" aria-checked="false">Layar penuh: OFF</button>
+          <a href="/games.html">Daftar Mini Games</a>
+          <a href="/index.html">Beranda Portofolio</a>
+          <a href="/dokumentasi.html">Dokumentasi</a>
+        </div>
+      </div>
       <span class="soundless-pill">GLOBAL LEADERBOARD</span>
     </header>
 
@@ -109,5 +120,7 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="/game/block-blast/engine.js"></script>
   <script src="/game/block-blast/game.js" defer></script>
+
+<script src="/assets/js/fullscreen.js" defer></script>
 </body>
 </html>

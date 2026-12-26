@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="./catur.css">
 
 
+    <link rel="stylesheet" href="/assets/css/fullscreen.css">
 </head>
 
 <body>
@@ -21,6 +22,16 @@
             aria-label="Aturan permainan" title="Aturan permainan">?</button>
     <button type="button" class="icon-btn icon-right" id="btnNew"
             aria-label="Game baru" title="Game baru">&#8635;</button>
+    <div class="page-menu-wrap chess-page-menu">
+        <button class="page-menu-trigger" type="button" data-page-menu-trigger aria-expanded="false" aria-controls="pageSettingsMenu">☰<span> Menu</span></button>
+        <div class="page-settings-menu" id="pageSettingsMenu" data-page-menu hidden>
+            <strong>Menu halaman</strong>
+            <button class="fullscreen-menu-toggle" type="button" data-fullscreen-toggle role="switch" aria-checked="false">Layar penuh: OFF</button>
+            <a href="/games.html">Daftar Mini Games</a>
+            <a href="/index.html">Beranda Portofolio</a>
+            <a href="/dokumentasi.html">Dokumentasi</a>
+        </div>
+    </div>
 
     <main class="game-area">
         <div class="board-wrap">
@@ -118,5 +129,7 @@
 
 
 <script src="./catur.js"></script>
+
+<script src="/assets/js/fullscreen.js" defer></script>
 </body>
 </html>

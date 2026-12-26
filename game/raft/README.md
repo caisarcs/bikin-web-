@@ -87,9 +87,18 @@ Dunia kini memiliki delapan pulau cerita dan delapan pulau opsional dengan bioma
 
 ## Peta, layar, dan kemudi (F11.8)
 - Menemukan catatan Menara Radio di pulau pertama membuka Peta Navigasi. Penemuan langsung disimpan, termasuk save lama yang tetap kompatibel. Tombol Peta di layar dan tombol `M` pada keyboard membuka peta 16 pulau dengan penanda pemain.
-- Layar adalah sumber daya dorong; setiap layar menambah kecepatan. Roda Kemudi dan modul Rakit Kedua membuka panel arah: kiri, kanan, lurus ke pulau target, serta tengah. Keyboard `A/D` atau panah bekerja saat panel kemudi terbuka; HP memakai tombol panel.
-- Rakit Kedua (tipe bangunan 31) membutuhkan 14 Kayu, 10 Plastik, dan 6 Tali; dapat dibuat sekali. Modul apung ini menyatu dengan rakit utama, memiliki layar kecil dan roda kemudi; bukan kendaraan kedua terpisah.
+- Pada rilis F11.8, tipe 31 masih berupa modul Rakit Kedua yang menyatu dengan rakit utama dan memakai pergeseran jalur horizontal. Perubahan menjadi kendaraan Perahu Kecil yang terpisah dilakukan pada F11.9.
+- Resep kendaraan, kontrol naik/turun, tingkat upgrade, dan bahan bakar dijelaskan pada bagian F11.9 di bawah.
 - Multiplayer: hanya host/kapten mengubah jalur. Nilai haluan `story.X` divalidasi server pada rentang -48 sampai 48 dan dikirim pada sinkronisasi berkala; save sebelum F11.8 otomatis memakai haluan tengah.
 - `navigation-core.js` memuat helper pure untuk mengatur batas haluan, steering, pemetaan marker pemain, dan perhitungan jalur.
-- Ikon khusus sudah tersedia untuk Atap, Balkon, Furnitur, Mesin Kapal, Workshop, Penyiram Otomatis, Gudang Panen, Roda Kemudi, dan Rakit Kedua.
+- Ikon khusus sudah tersedia untuk Atap, Balkon, Furnitur, Mesin Kapal, Workshop, Penyiram Otomatis, Gudang Panen, Roda Kemudi, dan modul Rakit Kedua.
 - Uji otomatis ada di `tests/navigation-core.test.js` dan `tests/raft-navigation.test.js`. Uji visual dan performa fisik HP tetap perlu dilakukan setelah deploy.
+
+
+### F11.9 — Perahu Kecil dan perbaikan tombol peta
+
+- Bangunan tipe 31 kini menjadi Perahu Kecil dengan lambung, kursi, kendali, dan tampilan mesin pada level 3. Save F11.8 tetap kompatibel: data tipe 31 lama dimuat sebagai Perahu Kecil level 1.
+- Upgrade level 2 (Perahu Diperkuat): 20 Kayu, 12 Besi Bekas, 8 Ingot Logam, dan 6 Baut; perlu riset Ingot Logam.
+- Upgrade level 3 (Perahu Bermesin): 16 Ingot Logam, 10 Baut, 8 Papan Sirkuit, dan 12 Besi Bekas; perlu riset Papan Sirkuit. Mesin mengonsumsi Bahan Bakar; 2 Bahan Bakar memberi 150 detik operasi.
+- Tombol Peta dipindah ke baris keempat toolbar kanan-atas untuk menghindari tumpang tindih dengan ikon kontrol. Keyboard `M` tetap berfungsi.
+- Pengujian browser/HP nyata tetap perlu dilakukan untuk memeriksa tata letak, rasa kemudi, dan rendering model 3D.

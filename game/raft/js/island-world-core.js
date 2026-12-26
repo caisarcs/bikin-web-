@@ -4,6 +4,7 @@
 (function (root) {
   'use strict';
 
+  const ItemSystem = typeof module === 'object' && module.exports ? require('./item-system-core.js') : root.RAFT_ITEM_SYSTEM;
   const DEFAULT_SEED = 0x5a17f8;
   const STORY = Object.freeze([
     { id: 'radio-tower', name: 'Menara Radio', distance: 150, x: -14, radius: 38, biome: 'rocky' },
@@ -94,6 +95,9 @@
       const id = pool[Math.floor(random() * pool.length)];
       reward[id] = (reward[id] || 0) + 1 + Math.floor(random() * 2);
     }
+    const environment = ({ coral: 'reef' })[island.biome] || island.biome;
+    const contextual = ItemSystem.rollEnvironment(environment, random, { draws: 1 });
+    for (const [id, amount] of Object.entries(contextual)) reward[id] = (reward[id] || 0) + amount;
     return reward;
   }
   function treeLayout(index, seed = DEFAULT_SEED) {

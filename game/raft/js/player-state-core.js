@@ -22,6 +22,7 @@
         }
         profile.status = status;
       }
+      if (saveData.durability && typeof saveData.durability === 'object' && !Array.isArray(saveData.durability)) profile.durability = saveData.durability;
       return JSON.parse(JSON.stringify(profile));
     } catch (_) {
       return null;

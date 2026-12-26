@@ -1,0 +1,169 @@
+/* Fullscreen menu switches for all non-Raft pages; Raft keeps its own HUD control. */
+.fullscreen-menu-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    min-height: 44px;
+    padding: 11px 13px;
+    border: 1px solid rgba(56,189,248,.34);
+    border-radius: 9px;
+    background: rgba(56,189,248,.09);
+    color: #eaf7ff;
+    font: 700 13px/1.3 system-ui, sans-serif;
+    text-align: left;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+.fullscreen-menu-toggle::after {
+    content: "OFF";
+    flex: 0 0 auto;
+    min-width: 38px;
+    padding: 4px 8px;
+    border-radius: 999px;
+    background: rgba(148,163,184,.18);
+    color: #cbd5e1;
+    font-size: 10px;
+    letter-spacing: .06em;
+    text-align: center;
+}
+.fullscreen-menu-toggle.is-on {
+    border-color: rgba(52,211,153,.55);
+    background: rgba(16,185,129,.13);
+}
+.fullscreen-menu-toggle.is-on::after {
+    content: "ON";
+    background: rgba(16,185,129,.22);
+    color: #a7f3d0;
+}
+.fullscreen-menu-toggle:focus-visible,
+.page-menu-trigger:focus-visible {
+    outline: 3px solid #38bdf8;
+    outline-offset: 3px;
+}
+
+/* Existing portfolio navigation dropdown. */
+#siteMenu .fullscreen-menu-toggle { margin-top: 4px; }
+
+/* Standalone game menus (Block Blast and Chess). */
+.page-menu-wrap { position: relative; z-index: 10070; }
+.page-menu-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 42px;
+    padding: 0 13px;
+    border: 1px solid rgba(255,255,255,.2);
+    border-radius: 11px;
+    background: rgba(11,19,35,.94);
+    color: #f8fafc;
+    font: 800 12px/1 system-ui,sans-serif;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+.page-settings-menu {
+    position: absolute;
+    top: calc(100% + 9px);
+    right: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: min(250px, calc(100vw - 28px));
+    padding: 12px;
+    border: 1px solid rgba(148,163,184,.3);
+    border-radius: 14px;
+    background: rgba(9,16,30,.98);
+    color: #f8fafc;
+    box-shadow: 0 16px 40px rgba(0,0,0,.48);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+}
+.page-settings-menu[hidden] { display: none !important; }
+.page-settings-menu > strong {
+    padding: 3px 4px 7px;
+    color: #cbd5e1;
+    font: 800 11px/1.2 system-ui,sans-serif;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+.page-settings-menu > a {
+    display: block;
+    padding: 10px 12px;
+    border-radius: 8px;
+    color: #cbd5e1;
+    background: rgba(148,163,184,.08);
+    text-decoration: none;
+    font: 600 12px/1.3 system-ui,sans-serif;
+}
+.page-settings-menu > a:hover { color: #fff; background: rgba(56,189,248,.14); }
+
+/* Diagnostic notice when the host browser blocks Fullscreen API. */
+#siteFullscreenNotice {
+    position: fixed;
+    left: 50%;
+    bottom: max(18px, env(safe-area-inset-bottom,0px));
+    transform: translateX(-50%);
+    z-index: 11000;
+    width: min(440px, calc(100vw - 28px));
+    padding: 13px 15px;
+    border: 1px solid rgba(148,163,184,.4);
+    border-radius: 13px;
+    background: rgba(10,18,32,.97);
+    color: #f8fafc;
+    box-shadow: 0 12px 34px rgba(0,0,0,.42);
+    font: 600 12px/1.5 system-ui,sans-serif;
+    text-align: center;
+}
+
+/* Raft keeps the dedicated toolbar control from its existing HUD. */
+.site-fullscreen-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 46px;
+    min-height: 46px;
+    border: 1px solid rgba(255,255,255,.24);
+    border-radius: 14px;
+    background: rgba(8,24,36,.9);
+    color: #f8fafc;
+    font: 700 22px/1 system-ui,sans-serif;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+.site-fullscreen-toggle[aria-pressed="true"] { background: rgba(8,85,75,.94); border-color: rgba(110,231,183,.6); }
+.site-fullscreen-toggle .fs-icon { display: inline-grid; place-items: center; width: 20px; height: 20px; font-size: 23px; }
+#tp .site-fullscreen-toggle {
+    position: relative;
+    inset: auto;
+    width: 46px;
+    min-width: 46px;
+    height: 46px;
+    min-height: 46px;
+    padding: 0;
+    grid-column: 1;
+    grid-row: 2;
+    border-radius: 14px;
+}
+#tp .site-fullscreen-toggle .fs-label { display: none; }
+
+html:fullscreen, html:-webkit-full-screen { width: 100%; height: 100%; background: #080d18; }
+html:fullscreen body, html:-webkit-full-screen body { min-width: 0; min-height: 100%; }
+
+@media (max-width: 520px) {
+    .page-menu-trigger { min-height: 40px; padding-inline: 11px; }
+    .page-settings-menu { right: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .fullscreen-menu-toggle, .page-menu-trigger { transition: none !important; }
+}
+
+/* Explains why ON takes effect on the first real interaction, not during page load. */
+.fullscreen-menu-hint {
+    display: block;
+    max-width: 260px;
+    margin: 2px 3px 5px;
+    color: #aebdd0;
+    font: 500 10px/1.45 system-ui, sans-serif;
+}

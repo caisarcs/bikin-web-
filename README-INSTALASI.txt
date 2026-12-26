@@ -29,3 +29,10 @@ Pemeriksaan F11.8 setelah deploy:
 - Bangun Layar untuk menambah laju. Bangun Roda Kemudi atau Rakit Kedua, dekati sampai prompt interaksi muncul, lalu uji kiri/kanan, lurus ke tujuan, dan tengah.
 - Multiplayer: host/kapten mengubah haluan; pemain lain melihat jalur dan penanda peta yang sama. Save lama yang tidak memiliki nilai haluan tetap dimuat dengan haluan tengah.
 - Cek menu Palu: ikon Atap, Balkon, Furnitur, Mesin Kapal, Workshop, Penyiram Otomatis, Gudang Panen, Roda Kemudi, dan Rakit Kedua harus terlihat.
+
+Pemeriksaan F11.9 setelah deploy:
+- Muat save F11.8 lama dan pastikan bangunan tipe 31 berubah menjadi Perahu Kecil level 1 tanpa membuat save gagal.
+- Bangun satu Perahu Kecil, dekati lalu pilih Naiki dan kemudikan. Uji maju/mundur, belok, kamera orang ketiga, dan turun memakai E/tombol layar.
+- Uji upgrade Perahu Diperkuat dan Perahu Bermesin setelah riset dan bahan lengkap. Isi bahan bakar dan pastikan hitungan waktunya berkurang saat mesin digunakan.
+- Di multiplayer, pastikan host dapat mengemudikan/meng-upgrade dan klien lain melihat perubahan posisi/arah/level.
+- Buka Peta setelah Menara Radio. Pastikan ikon Peta berada di bawah tombol rotasi pada toolbar kanan-atas dan tidak menimpa ikon lain. Uji juga pintasan M.

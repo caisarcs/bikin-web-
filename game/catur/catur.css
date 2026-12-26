@@ -476,3 +476,31 @@
             inset: -12px;
         }
     }
+
+/* Page settings menu, kept separate from the chess rules and new-game controls. */
+.chess-page-menu {
+    position: absolute;
+    top: 61px;
+    right: 14px;
+}
+.chess-page-menu .page-menu-trigger {
+    min-height: 38px;
+    border-color: rgba(241,223,182,.4);
+    background: rgba(0,0,0,.42);
+    color: #f1dfb6;
+}
+.chess-page-menu .page-settings-menu {
+    border-color: rgba(241,223,182,.32);
+    background: rgba(5,26,29,.98);
+}
+.chess-page-menu .page-settings-menu > a {
+    background: rgba(241,223,182,.08);
+    color: #f1dfb6;
+}
+.chess-page-menu .fullscreen-menu-toggle {
+    background: rgba(56,189,248,.13);
+    color: #f1dfb6;
+}
+@media (max-width: 420px) {
+    .chess-page-menu { top: 60px; right: 12px; }
+}

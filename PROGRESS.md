@@ -1,19 +1,19 @@
-# PROGRESS — Raft Survival Graphics Overhaul
+# PROGRESS — Raft Survival / KiosPanel
 
-Diperbarui: 2026-12-25 · Sumber: `proyek.zip` (unggahan pengguna) · Salinan kerja: `/home/claude/proyek` (sandbox; bisa hilang bila di-reset, karena itu hasil dikemas sebagai ZIP).
+Diperbarui: 2026-12-26 · Basis audit: `proyek-F11.14-fullscreen-auto-on-first-interaction.zip` (unggahan pengguna). Semua hasil Bagian 1 diverifikasi pada salinan ekstrak; save runtime pengguna tidak disertakan dan tidak diubah.
 
-## 1. Status ringkas
+## 1. Status ringkas terkini
 
-| Tahap | Status |
+| Area | Status per 26 Desember 2026 |
 |---|---|
-| Audit + laporan | SELESAI, disetujui |
-| **F0 — struktur `game/raft`** | **SELESAI dan TERUJI** (`proyek-F0.zip`) |
-| **F1 — fondasi grafis** | **SELESAI dan TERUJI di sandbox** (`proyek-F1.zip`); uji perangkat/GPU nyata = NOT TESTED (bagian 3) |
-| **F2 — deteksi perangkat & profil** | **SELESAI DI SALINAN KERJA**; unit/sintaks PASS; browser dan GPU fisik NOT TESTED (bagian F2 di bawah) |
-| **F3 — obor + perbaikan gameplay** | **SELESAI DI SALINAN KERJA**; tes Node, sintaks, HTTP dan WebSocket PASS; browser/GPU nyata NOT TESTED |
-| F4–F7 | BELUM DIMULAI |
+| F0–F3 | Selesai; tes dan catatan historis berada pada bagian di bawah. Browser/GPU fisik memiliki batas pengujian yang dicatat. |
+| F4–F5 | Selesai pada source F11.14; audit stabilisasi F5 dan server persistence tersedia. |
+| F6–F8 | Sistem survival, keamanan multiplayer dasar, eksplorasi 16 pulau, peti server-side, dan migrasi save memiliki implementasi serta tes otomatis. |
+| F10–F11.14 | Berisi integrasi gameplay, mob, navigasi/perahu, optimasi, dokumentasi, dan fullscreen lintas halaman sesuai catatan di bawah. |
+| **Bagian 1 — Audit & stabilisasi** | **SELESAI untuk temuan yang aman diperbaiki dalam lingkup ini.** Tes otomatis penuh lulus. Risiko inventaris multiplayer yang masih mempercayai snapshot klien tetap terbuka dan ditandai sebagai blocker untuk pekerjaan otoritas inventaris berikutnya. |
+| Browser visual / perangkat nyata | NOT TESTED pada sesi ini; jangan menyimpulkan FPS, kualitas GPU, atau kelancaran Android dari tes Node. |
 
-Titik lanjut: F3 menambahkan obor craftable/placeable dan memperbaiki tiga bug yang dapat direproduksi. Tahap berikutnya F4 (peningkatan grafis), setelah F3 ditinjau.
+Paket kerja Bagian 1 mempertahankan seluruh file F11.14, termasuk `node_modules/`, `data/`, backup historis, aset, halaman non-Raft, serta game Catur dan Block Blast. Rincian patch dan batas verifikasi ada di `BAGIAN-1-AUDIT-STABILISASI.md`.
 
 ## 2. Perubahan F1
 
@@ -408,3 +408,133 @@ F8 berikutnya berfokus pada world/exploration. Sebelum implementasi, audit ulang
 - Tes F11.8: navigation-core 10 assertion, raft-navigation 17 assertion, f10-systems 26 checks, raft-demolition 32 checks, security-story bounds, plus seluruh suite proyek lulus.
 - Batasan: Rakit Kedua adalah modul tambahan yang menyatu dengan rakit utama, bukan kapal kedua yang terlepas dengan fisika dan kontrol independen. Layar menambah daya dorong; kemudi mengatur jalur.
 - Belum dilakukan uji visual di perangkat HP atau benchmark FPS fisik; tetap lakukan hard refresh setelah deploy.
+
+## F11.9 — Perahu Kecil dan tombol Peta
+
+- Tipe bangunan 31 yang sebelumnya dipakai untuk modul Rakit Kedua sekarang menjadi Perahu Kecil dengan lambung, tempat duduk/kemudi, dan visual mesin pada level 3. ID tipe 31 dipertahankan agar save lama tetap terbaca; save F11.8 dimigrasikan menjadi Perahu Kecil level 1 dengan bahan bakar 0.
+- Pemain dapat menaiki perahu, mengemudikan maju/mundur dan belok memakai WASD atau joystick sentuh, lalu turun memakai E atau tombol layar. Kamera berganti ke sudut orang ketiga saat berkendara.
+- Resep perahu level 1: 24 Kayu, 20 Plastik, 12 Tali, 8 Besi Bekas. Hanya satu perahu.
+- Upgrade level 2 (Perahu Diperkuat): 20 Kayu, 12 Besi Bekas, 8 Ingot Logam, 6 Baut; memerlukan riset Ingot Logam.
+- Upgrade level 3 (Perahu Bermesin): 16 Ingot Logam, 10 Baut, 8 Papan Sirkuit, 12 Besi Bekas; memerlukan riset Papan Sirkuit. Dua Bahan Bakar mengisi 150 detik operasi mesin.
+- Model perahu, level upgrade, posisi, arah, dan bahan bakar masuk ke save/snapshot. Server validator menerima `boatLevel` 1–3 dan `boatFuel` 0–1.000.000. Hanya host/kapten yang dapat mengemudikan dan meng-upgrade dalam multiplayer.
+- Tombol Peta dipindah ke anak toolbar kanan-atas pada kolom 3 baris 4; tidak lagi menggunakan posisi fixed yang menindih ikon pengaturan/bangun/rotasi. Tombol tetap terkunci sampai peta ditemukan dan pintasan `M` tetap tersedia.
+- Verifikasi: `node --check` untuk `raft.js`, `server-validation-core.js`, dan `index.js` lulus. `npm test` lulus penuh; tes navigasi/perahu kini 23 assertion. Browser/HP aktual belum dapat divalidasi dalam lingkungan ini, sehingga rasa kendali, posisi visual model, dan layout pada berbagai rasio layar masih perlu uji manual.
+
+
+## F11.10 — Perbaikan freeze saat masuk air (26 Desember 2026)
+
+**Status: perbaikan kode dan seluruh tes otomatis PASS; uji visual browser/HP fisik belum terverifikasi.**
+
+- Akar masalah ditemukan di `step()`: variabel `g2` dideklarasikan sebagai `const` di dalam blok gerak pemain, tetapi dibaca lagi oleh logika hiu di luar blok. Ketika `inW` menjadi `true`, evaluasi `inW && !g2` memicu `ReferenceError`; saat belum di air, short-circuit menyembunyikan bug tersebut.
+- Memindahkan state permukaan ke variabel `groundAtPlayer` dengan cakupan sepanjang `step()`. Pemeriksaan tabrakan dan status permukaan kini memakai variabel yang sama.
+- Menambahkan `canSharkChase()` ke `hazard-core.js` dengan tes untuk pemain berenang, pemain berada di permukaan, bukan di air, batas jangkauan, serta nilai non-finite.
+- Mengurutkan `hazard-core.js` sebelum `raft.js` di `game/raft/index.html`; ada fallback pada pemanggilan agar update tidak bergantung pada helper bila gagal dimuat.
+- Tidak mengubah format save, inventaris, resep, sistem perahu F11.9, data dunia, atau protokol multiplayer.
+- Tes regresi baru `tests/raft-water-step-regression.test.js` mengunci deklarasi cakupan, penggunaan helper, dan urutan pemuatan script.
+- PASS `npm test` seluruh rangkaian proyek, termasuk `hazard-core` dan regresi water-step.
+- PASS pemeriksaan sintaks JavaScript utama; PASS HTTP smoke test untuk halaman Raft dan `hazard-core.js` (HTTP 200).
+- NOT TESTED: gameplay visual aktif di browser/HP. Headless Chromium di sandbox berhenti merespons sebelum dump DOM selesai; perangkat nyata belum diuji.
+- Artefak F11.10 mempertahankan semua file dari ZIP F11.9, termasuk `node_modules/`, seluruh `data/`, backup, dan halaman non-Raft.
+
+
+## F11.11 — Dokumentasi empat bab dan SEO (26 Desember 2026)
+
+- Menyusun ulang `public/dokumentasi.html` menjadi empat bab terpisah: Web (portofolio + File & Tugas), Raft Survival, Block Blast, dan Catur.
+- Bab Web kini memiliki panduan SEO teknis: crawling/indexing/ranking, search intent, title/meta description, heading, URL/internal link, canonical, robots/noindex, sitemap, image alt, structured data, Open Graph, JavaScript SEO, HTTPS/status HTTP, aksesibilitas, Core Web Vitals, Search Console, dan audit source lokal.
+- Bab Raft dikoreksi mengikuti F11.9/F11.10: tipe 31 sekarang Perahu Kecil terpisah; resep/upgrade/bahan bakar/kontrol kendaraan dijelaskan; catatan freeze saat masuk air diperbarui; riwayat modul Rakit Kedua hanya dicatat sebagai versi F11.8.
+- Bab Block Blast menjelaskan 8×8, 24 bentuk, tiga slot, drag ghost mengikuti ukuran sel papan, skor/combo, persistence per langkah, leaderboard, API, dan animasi.
+- Bab Catur menjelaskan varian implementasi aktual termasuk tidak adanya aturan skak paksa.
+- Audit SEO hanya dilakukan pada source HTML lokal dari paket F11.10; belum ada klaim live domain, indexing Google, peringkat, atau Core Web Vitals lapangan.
+- Perubahan F11.11 bersifat dokumentasi; tidak mengubah kode gameplay, API, format save, data runtime, dependency, atau folder game.
+
+## F11.12 — Fullscreen lintas halaman
+- Menambahkan tombol masuk/keluar layar penuh untuk semua halaman aktif: Portofolio, File & Tugas, Daftar Game, Dokumentasi, Raft, Block Blast, dan Catur.
+- Membuat modul bersama `public/assets/js/fullscreen.js` dan `public/assets/css/fullscreen.css`.
+- Tombol mengikuti status Fullscreen API, mendukung Escape untuk keluar, memiliki label aksesibilitas, dan memberi fallback notice jika browser tidak mendukung.
+- Pada Raft, tombol ditempatkan di toolbar HUD agar tidak menutupi area kontrol sentuh.
+- Dokumentasi teknis diperbarui agar mencatat fitur lintas halaman ini.
+
+
+## F11.13 — Menu ON/OFF layar penuh
+- Memperbaiki pengalaman layar penuh: switch sekarang berada di menu setiap halaman non-Raft, bukan tombol mengambang.
+- Portofolio, File & Tugas, daftar game, dan dokumentasi menggunakan menu navigasi `#siteMenu`; File & Tugas kini memiliki hamburger menu konsisten.
+- Block Blast dan Catur mendapat menu halaman sendiri dengan switch `Layar penuh: ON/OFF` dan tautan navigasi.
+- Raft dikecualikan dari menu umum dan tetap memakai tombol khusus toolbar HUD.
+- Fullscreen API dipanggil sinkron dari klik switch; status diperbarui dari `fullscreenchange` dan kegagalan browser diberi diagnostik yang jelas.
+- Browser/pratinjau yang menolak Fullscreen API tidak dapat dipaksa oleh JavaScript halaman; pengguna diarahkan membuka URL di browser utama.
+
+
+## F11.14 — Fullscreen otomatis setelah interaksi pertama (26 Desember 2026)
+
+- Semua halaman non-Raft kini memiliki preferensi layar penuh otomatis yang default-nya ON pada kunjungan pertama.
+- Karena Fullscreen API membutuhkan transient user activation, halaman tidak mencoba masuk fullscreen pada saat load. Pemanggilan pertama dilakukan sinkron pada klik tepercaya pertama yang bukan navigasi lintas halaman atau input formulir, misalnya tombol menu atau tombol Mulai.
+- Preferensi ON/OFF disimpan di `localStorage` sehingga berlaku lintas halaman pada origin yang sama. Menonaktifkan switch menghentikan otomatisasi; Esc atau kontrol keluar browser juga mematikan preferensi otomatis.
+- Switch menu menjelaskan bahwa ON berarti fullscreen akan diaktifkan setelah interaksi pertama, bukan sebelum browser menerima gestur pengguna.
+- Raft tetap dikecualikan dari auto-start dan menggunakan tombol fullscreen khusus pada toolbar HUD.
+- Tes `tests/fullscreen-ui.test.js` diperluas untuk memeriksa default ON, persistensi preferensi, pemicu interaksi pertama, pengecualian navigasi/input, dan pengecualian Raft.
+- Batasan: mode fullscreen langsung pada page load tanpa ketukan/klik tidak dapat dipaksakan oleh halaman web biasa; browser mewajibkan transient user activation.
+
+
+## Bagian 1 — Audit & Stabilisasi F11.14 (26 Desember 2026)
+
+**Status: selesai untuk perbaikan fondasi yang dapat dilakukan tanpa merombak protokol gameplay.** Perubahan dilakukan pada salinan proyek; file save runtime tidak diubah.
+
+- `game/raft/js/persistence-core.js`: menambahkan `readJsonFile`. Hanya `ENOENT` yang boleh menggunakan fallback. JSON rusak, kesalahan izin/I/O, dan nama file traversal sekarang memicu error; server tidak lagi diam-diam memuat data kosong lalu berpotensi menimpa save asli. Proteksi nama file juga dipakai oleh `writeJsonAtomic`.
+- `index.js`: validasi akar, revisi, snapshot rakit, story, cache peti, deaths, dan setiap profil pemain saat startup diperketat. Data tidak valid membuat server berhenti dengan pesan bahwa file dipertahankan, bukan diabaikan. Save versi lama yang valid tetap memakai default untuk field opsional yang belum ada.
+- `game/raft/js/raft.js`: helper kanvas `rim`, `sil`, dan `sg` sebelumnya menjadi implicit globals akibat deklarasi yang terputus oleh semicolon. Ketiganya sekarang dideklarasikan lokal.
+- Hardening HTTP/runtime: `index.js` menolak request body `Content-Encoding: br` sebelum `express.json()` untuk mengurangi paparan decoder Brotli pada Node yang belum ditambal. `package.json` dan `package-lock.json` menetapkan runtime minimum patched (`^22.23.4 || ^24.22.1 || ^26.12.1`). Tree lokal terverifikasi memakai Express 5.3.0 dan body-parser 2.4.0; versi body-parser tersebut sudah melewati batas perbaikan CVE-2026-111181. Runtime container tes saat pengerjaan adalah Node 22.16.0 (di bawah floor deployment), sehingga harus memakai Node patched untuk produksi.
+- Tes baru: `tests/server-data-integrity.test.js` (5 skenario startup menolak data rusak tanpa mengubah byte file) dan `tests/raft-global-scope.test.js` (6 pemeriksaan scope). `persistence-core.test.js` diperluas menjadi 13 pemeriksaan, termasuk izin baca dan perlindungan traversal untuk baca/tulis.
+- Audit modul: `core.js` berfungsi sebagai registri modul; `underwater.js`, `worldtime.js`, dan `multiplayer.js` tetap berstatus `planned`, sehingga tidak boleh dianggap sebagai fitur aktif hanya karena file kerangkanya ada. `raft.js` masih mengandung bagian gameplay utama yang besar; pemecahan modul lebih lanjut sebaiknya dilakukan bertahap dengan tes kontrak.
+- Audit multiplayer: tes integrasi mencakup dua klien, handshake, frame WebSocket, ping/pong, rate limit, origin/path, host proposal, combat yang dihitung server, klaim peti satu kali, discovery, host migration, dan shutdown flush. **Batasan keamanan tetap ada:** pesan profil `P` menerima inventaris/gear yang tervalidasi bentuknya tetapi masih berasal dari klien. Klien dapat mengirim snapshot berisi jumlah item/gear yang tidak dibuktikan oleh operasi server-authoritative. Menghilangkan penerimaan snapshot itu tanpa lebih dulu memindahkan pickup, crafting, panen, loot, dan transaksi ke operasi server akan merusak sinkronisasi gameplay; karena itu risiko ini dicatat sebagai pekerjaan keamanan lanjutan, bukan ditutupi dengan patch parsial.
+- PASS `npm test` sesudah patch: semua suite otomatis selesai, termasuk `server-integration`. Hasil spesifik: persistence 13 pemeriksaan; scope 6 pemeriksaan; data-integrity 5 skenario; graphics-core 108 lulus/0 gagal; server integration juga memastikan request Brotli ditolak HTTP 415; suite lain lulus sesuai output tes.
+- PASS pemeriksaan sintaks `node --check` untuk seluruh JavaScript proyek di luar `node_modules` (dicatat pada laporan akhir). PASS smoke HTTP/WebSocket melalui tes integrasi server terisolasi.
+- **NOT TESTED:** UI/gameplay browser interaktif, Android/GPU/FPS nyata, server publik, dan audit penetrasi eksternal. Browser lokal di lingkungan kerja terblokir oleh kebijakan akses loopback; `npm audit` tidak dapat menyelesaikan pemeriksaan registry karena DNS/akses registry eksternal tidak tersedia. Tree dependency yang terpasang diperiksa lokal; Node runtime container 22.16.0 di bawah versi patched minimum dan tidak boleh dipakai untuk deployment.
+- Checkpoint baseline sebelum patch: `backup/bagian1-20261226-stabilization-baseline/`; rollback hanya untuk pengujian dan tidak menyentuh `data/` atau `node_modules/`.
+
+
+## BAGIAN 2 — Item, Material, Loot, dan Crafting (26 Desember 2026)
+
+**Status: implementasi Bagian 2 selesai; seluruh `npm test` proyek lulus. Uji visual browser/Android belum dilakukan.** Detail desain, katalog 95 item, ID, kategori, dan batasan implementasi ada di `BAGIAN-2-ITEM-MATERIAL.md`.
+
+- Audit dilakukan sebelum perubahan pada `items.js`, `raft.js`, `mob-loot-core.js`, `island-world-core.js`, `npc.js`, validasi server, save lokal, dan snapshot pemain. **65 ID item lama dipertahankan persis**; total katalog sekarang 95 ID unik. Tidak ada rename ID lama atau pemecahan format save.
+- `game/raft/js/items.js` menjadi katalog metadata terpusat untuk nama, kategori, ikon, deskripsi, rarity, kualitas dasar, stack, berat, durability, dan flag perilaku item. `game/raft/js/item-system-core.js` menyediakan operasi validasi, hitung berat, add/pickup/remove/consume, split, transfer, drop, crafting, durability, normalisasi save lama, serta 10 loot table lingkungan.
+- Inventory tetap memakai map kompatibel `itemId => quantity`; stack limit digunakan untuk pemecahan stack/transfer, bukan slot instance tersendiri. Kapasitas tas 250 unit berat, batas jumlah 1.000.000 per ID, dan peti dibatasi 20 jenis item aktif.
+- Resep umum `RC` didaftarkan dan divalidasi oleh registry. Resep/peleburan/memasak/pengeringan/tanaman yang berbasis proses stasiun tetap mempertahankan mekanisme waktunya. Memperbaiki bug `stationReady` pada tombol crafting.
+- Tombol Buang sekarang membuat sprite item terapung yang menyimpan ID dan kuantitas; item dapat diambil lagi dengan kail/jaring dan tersimpan di save lokal. Loot mob, reward peti biome, NPC barter, pohon, panen, dan inventory memakai ID katalog yang sama.
+- 12 perlengkapan memiliki durability; penggunaan senjata, busur, kapak, hook upgrade, dan zirah mengurangi durability pada aksi terkait. Item yang pasif/tidak aus tidak diberi durability buatan.
+- Save tetap `version: 3`, menerima versi lama 1/2/3, mempertahankan map inventaris lama, dan menambahkan field durability/drop item secara opsional. Validasi server menolak ID tidak terdaftar, jumlah tak valid, durability salah, dan peti dengan lebih dari 20 jenis item aktif.
+- Catatan multiplayer: validator memeriksa ID dan bentuk snapshot, tetapi inventaris/gear di snapshot profil masih berasal dari klien; operasi item belum dipindahkan seluruhnya ke transaksi server-authoritative.
+- Tes baru `tests/item-system-core.test.js`; test UI ditambah untuk drop/pickup/save-load item buangan; tes server validation menjadi 36 pemeriksaan, player state 10, barter NPC 22. README tes diperbarui.
+- **PASS:** `npm test` seluruh suite proyek setelah patch terakhir; `node --check` pada JavaScript inti yang diubah; tes terarah item-system, server-validation, player-state, NPC trade, dan Raft interaction UI.
+- **NOT TESTED:** uji visual gameplay browser/Android/HP, balancing performa visual, dan penetrasi eksternal. Belum mengklaim sprite/feel gameplay sudah tervalidasi secara visual.
+
+
+## B2.1–B2.4 — Slot/instance inventaris, ledger server, dan hardening transaksi (26 Desember 2026)
+
+**Status: implementasi inti selesai dan seluruh `npm test` PASS; Bagian 2 masih belum 100% tuntas.** Addendum teknis dan matriks cakupan ada pada bagian akhir `BAGIAN-2-ITEM-MATERIAL.md`.
+
+### B2.1 — Inventaris slot/instance
+- Menambahkan `game/raft/js/item-inventory-core.js`: slot memiliki UID unik, item ID, jumlah, quality, dan durability. Item durable menjadi satu instance per slot; item stackable dibagi sesuai stack limit/kualitas.
+- Menambahkan helper migrasi map lama ke slot serta proyeksi slot kembali ke map agar ID lama, save lama, dan UI kompatibel.
+- Inventaris dibatasi 512 slot dan berat default 250. State server menyimpan `version`, `revision`, serta slot.
+
+### B2.2 — Transaksi server-authoritative
+- Menambahkan `game/raft/js/item-transaction-core.js` dan protokol `IT` / `ITR` di `index.js` dengan `requestId`, `baseRevision`, allowlist aksi, dan revision monotonik.
+- Snapshot profil `P` hanya mengimpor map legacy satu kali saat profil server belum ada. Setelah itu, jumlah item berasal dari ledger server; profil klien tidak dapat menimpa kuantitas.
+- Jalur crafting, konsumsi makanan, drop/pickup item buangan server, barter, durability instance, combat weapon/ammo, loot cache pulau, loot mob, serta peti kematian menggunakan ledger dan/atau reward server.
+- Klien menserialisasi transaksi satu per satu, mengirim revision terkini, mengatur interval request sesuai rate limit, dan mempertahankan request ID saat retry koneksi. Riwayat idempotensi server dibatasi 128 transaksi per ledger dalam memori.
+
+### B2.3 — Integrasi item
+- Crafting umum online mengurangi bahan dan menambah output oleh server; offline tetap memakai jalur lokal lama.
+- Item drop baru disimpan sebagai entitas dunia (`world.itemDrops`), memiliki ID, posisi, masa berlaku, dan klaim pickup tunggal. Perubahan disiarkan ke klien lain dan dipulihkan saat server restart.
+- Barter, loot mob/cache, konsumsi makanan, serta durability pada hit yang berhasil terhubung dengan inventaris otoritatif. Server memeriksa amunisi busur sebelum serangan.
+
+### B2.4 — Validasi dan pengujian
+- Test baru: `tests/item-inventory-core.test.js`, `tests/item-transaction-core.test.js`, `tests/item-drop-core.test.js`.
+- `tests/server-integration.test.js` diperluas untuk snapshot palsu, craft, request replay/stale revision, drop/pickup satu kali, restart persistence, death ledger, dan durability hit senjata.
+- PASS `node tests/server-integration.test.js`.
+- PASS `npm test` seluruh suite proyek sesudah patch terakhir, termasuk suite lama dan tiga suite inventaris/transaksi/drop.
+- PASS `node --check` pada `index.js`, `game/raft/js/raft.js`, dan tes integrasi.
+
+### Batas status
+Belum semua mutasi item gameplay lama dipindah ke ledger server: sumber loot sampah laut lama/pickup lingkungan, pohon dan panen, penanaman serta proses stasiun, transfer peti/gudang, konstruksi/pembongkaran/refund, dan beberapa jalur hewan/lingkungan masih perlu diaudit serta dipindahkan. History idempotensi bukan journal permanen. Belum ada pengujian langsung browser/Android, dua perangkat nyata, beban multi-pemain serentak, atau penetrasi eksternal. Dengan demikian **B2.1 dan jalur inti B2.2–B2.4 selesai untuk cakupan yang diuji, tetapi Bagian 2 tidak boleh diberi status 100%**.

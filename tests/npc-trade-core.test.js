@@ -26,4 +26,12 @@ assert.equal(venomSale.inventory.koin, 2);
 const hideSale = NPC.applyTrade({ kulit: 2, koin: 0 }, 'sell-hide');
 assert.equal(hideSale.inventory.koin, 1);
 assert.equal(NPC.applyTrade({ koin: 2, seedaloe: 1000000 }, 'aloe-seeds').ok, false, 'batas inventori mencegah overflow');
-console.log('npc-trade-core: 19 pemeriksaan lulus');
+const flowers = NPC.applyTrade({ bunga: 3 }, 'sell-flowers');
+assert.equal(flowers.ok, true, 'bunga punya fungsi barter');
+assert.equal(flowers.inventory.koin, 1);
+const honey = NPC.applyTrade({ madu: 1 }, 'sell-honey');
+assert.equal(honey.inventory.koin, 2, 'madu bisa ditukar koin');
+const wool = NPC.applyTrade({ wol: 2 }, 'sell-wool');
+assert.equal(wool.inventory.koin, 2, 'wol bisa ditukar koin');
+
+console.log('npc-trade-core: 22 pemeriksaan lulus');

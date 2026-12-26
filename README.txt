@@ -42,3 +42,10 @@ F11.8 NAVIGASI RAFT:
 - Layar memberi dorongan kecepatan. Roda Kemudi atau modul Rakit Kedua membuka kontrol belok kiri/kanan, lurus ke tujuan, dan kembali ke haluan tengah. Saat panel kemudi terbuka gunakan A/D atau tombol panah; HP memakai tombol di panel.
 - Rakit Kedua adalah platform apung tambahan yang menyatu dengan rakit utama, memiliki layar dan kemudi kecil; bukan kapal otonom yang dapat dilepas.
 - Ikon vektor khusus ditambahkan pada item bangunan Atap, Balkon, Furnitur, Mesin Kapal, Workshop, Penyiram Otomatis, Gudang Panen, Roda Kemudi, dan Rakit Kedua.
+
+F11.9 — PERAHU KECIL & TOMBOL PETA:
+- Tipe bangunan 31 kini menjadi Perahu Kecil yang dapat dinaiki dan dikemudikan, bukan lagi modul Rakit Kedua yang menyatu dengan rakit utama. Save F11.8 tetap kompatibel dan dimuat sebagai perahu level 1.
+- Kendali: WASD / joystick sentuh untuk maju, mundur, dan belok; E atau tombol layar untuk turun. Kamera menggunakan sudut orang ketiga ketika berkendara.
+- Upgrade: Level 2 membutuhkan 20 Kayu, 12 Besi Bekas, 8 Ingot Logam, 6 Baut. Level 3 membutuhkan 16 Ingot Logam, 10 Baut, 8 Papan Sirkuit, 12 Besi Bekas. Resep lengkap dan syarat riset tersedia di game.
+- Mesin level 3 memakai Bahan Bakar; 2 unit memberikan 150 detik operasi.
+- Tombol Peta kini berada di baris keempat toolbar kanan-atas; pintasan M tetap tersedia setelah peta dibuka di Menara Radio.

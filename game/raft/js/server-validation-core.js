@@ -2,12 +2,13 @@
 (function (root) {
   'use strict';
 
+  const Items = typeof module === 'object' && module.exports ? require('./item-system-core.js') : root.RAFT_ITEM_SYSTEM;
   const DIFFICULTIES = new Set(['Mudah', 'Normal', 'Sulit', 'Bertahan Hidup', 'Raja Hiu']);
   const PROP_TYPES = new Set([1, 6, 7, 8, ...Array.from({ length: 23 }, (_, i) => i + 9)]);
   const FENCE_TYPES = new Set([2, 3, 4, 5]);
   const FORBIDDEN_KEYS = new Set(['__proto__', 'prototype', 'constructor']);
   const WORLD_KEYS = new Set(['cells', 'floors', 'decks', 'fences', 'props', 'rg']);
-  const PROP_KEYS = new Set(['k', 'key', 'x', 'z', 'r', 't', 'cell', 'dx', 'dz', 'hx', 'hz', 'rot', 'storage', 'crop', 'job', 'dryJob', 'res', 'cook', 'level', 'tank', 'fuel']);
+  const PROP_KEYS = new Set(['k', 'key', 'x', 'z', 'r', 't', 'cell', 'dx', 'dz', 'hx', 'hz', 'rot', 'storage', 'crop', 'job', 'dryJob', 'res', 'cook', 'level', 'tank', 'fuel', 'boatLevel', 'boatFuel']);
   const FENCE_KEYS = new Set(['k', 'ax', 'p', 'c', 't', 'open', 'x', 'z', 'cell', 'level']);
   const ITEM_KEY = /^[A-Za-z][A-Za-z0-9]{0,39}$/;
   const CELL_KEY = /^(-?\d{1,3}),(-?\d{1,3})$/;
@@ -30,7 +31,7 @@
   function validItemMap(value, maxKeys = 80) {
     if (!plainObject(value)) return false;
     const entries = Object.entries(value);
-    return entries.length <= maxKeys && entries.every(([key, count]) => safeKey(key) && Number.isSafeInteger(count) && count >= 0 && count <= 1e6);
+    return entries.length <= maxKeys && Items.validItemMap(value, maxKeys);
   }
   function validProgress(value, allowedFields) {
     if (value == null) return true;
@@ -39,7 +40,7 @@
     if ('remaining' in value && !finite(value.remaining, 0, 1e7)) return false;
     if ('total' in value && !finite(value.total, 0, 1e7)) return false;
     for (const key of ['out', 'id', 'seed', 'produce']) {
-      if (key in value && !safeKey(value[key])) return false;
+      if (key in value && !Items.isItemId(value[key])) return false;
     }
     if ('name' in value && (typeof value.name !== 'string' || value.name.length > 80 || /[\u0000-\u001f]/.test(value.name))) return false;
     if ('ready' in value && typeof value.ready !== 'boolean') return false;
@@ -53,9 +54,11 @@
     const numeric = ['r', 'dx', 'dz', 'hx', 'hz', 'rot'];
     for (const key of numeric) if (key in prop && !finite(prop[key], -100, 100)) return false;
     if ('level' in prop && (!Number.isInteger(prop.level) || prop.level < 0 || prop.level > 2)) return false;
-    if ('storage' in prop && !validItemMap(prop.storage, 80)) return false;
+    if ('storage' in prop && (!validItemMap(prop.storage, 80) || Object.values(prop.storage).filter(count => count > 0).length > 20)) return false;
     if ('tank' in prop && !finite(prop.tank, 0, 100)) return false;
     if ('fuel' in prop && !finite(prop.fuel, 0, 1e7)) return false;
+    if ('boatLevel' in prop && (!Number.isInteger(prop.boatLevel) || prop.boatLevel < 1 || prop.boatLevel > 3)) return false;
+    if ('boatFuel' in prop && !finite(prop.boatFuel, 0, 1e6)) return false;
     if ('crop' in prop && prop.crop != null) {
       if (!validProgress(prop.crop, new Set(['seed', 'produce', 'remaining', 'total', 'ready']))) return false;
       if (!('seed' in prop.crop) || !('produce' in prop.crop) || !('remaining' in prop.crop)) return false;
@@ -106,21 +109,23 @@
   function isPlayerState(value) {
     if (!plainObject(value)) return false;
     const required = new Set(['inventory', 'gear', 'researched', 'status', 'hotbar', 'selected', 'difficulty']);
-    for (const key of Object.keys(value)) if (!required.has(key)) return false;
+    const allowed = new Set([...required, 'durability']);
+    for (const key of Object.keys(value)) if (!allowed.has(key)) return false;
     if (![...required].every(key => Object.hasOwn(value, key))) return false;
     if (!validItemMap(value.inventory, 80)) return false;
-    const validFlags = map => plainObject(map) && Object.keys(map).length <= 80 && Object.entries(map).every(([key, flag]) => safeKey(key) && (flag === true || flag === false || flag === 0 || flag === 1));
+    const validFlags = map => plainObject(map) && Object.keys(map).length <= 80 && Object.entries(map).every(([key, flag]) => Items.isItemId(key) && (flag === true || flag === false || flag === 0 || flag === 1));
     if (!validFlags(value.gear) || !validFlags(value.researched)) return false;
+    if ('durability' in value && !Items.validDurabilityMap(value.durability)) return false;
     if (!plainObject(value.status) || Object.keys(value.status).some(k => !['hp', 'f', 'w', 's'].includes(k))) return false;
     if (!['hp', 'f', 'w'].every(k => finite(value.status[k], 0, 100))) return false;
     if ('s' in value.status && !finite(value.status.s, 0, 100)) return false;
-    if (!Array.isArray(value.hotbar) || value.hotbar.length > 5 || !value.hotbar.every(item => item === null || (typeof item === 'string' && item.length <= 40 && safeKey(item)))) return false;
+    if (!Array.isArray(value.hotbar) || value.hotbar.length > 5 || !value.hotbar.every(item => item === null || (typeof item === 'string' && item.length <= 40 && (item === 'hook' || Items.isItemId(item))))) return false;
     if (!Number.isInteger(value.selected) || value.selected < 0 || value.selected > 4) return false;
     if (!DIFFICULTIES.has(value.difficulty)) return false;
     return JSON.stringify(value).length < 2e5;
   }
 
-  const api = Object.freeze({ isRaft, isPlayerState, cellKey, validItemMap });
+  const api = Object.freeze({ isRaft, isPlayerState, cellKey, validItemMap, isItemId: Items.isItemId });
   root.RAFT_SERVER_VALIDATION = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

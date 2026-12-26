@@ -37,3 +37,14 @@
   .cell.cell-place,.cell.cell-clear,.piece-card.piece-enter,.score-block strong.score-pop,.board.invalid-drop,.clear-banner.show,.overlay:not(.hidden) .dialog-card{animation:none!important}
   .piece-card,.cell,.primary-button,.toast{transition:none!important}
 }
+
+/* Page menu and fullscreen switch. */
+.topbar { position: relative; gap: 10px; }
+.topbar .page-menu-wrap { margin-left: auto; }
+.topbar .brand { flex: 0 1 auto; }
+@media(max-width:700px) {
+  .topbar { gap: 7px; }
+  .topbar .brand { font-size: 11px; }
+  .topbar .page-menu-trigger { min-height: 36px; padding: 0 9px; font-size: 11px; }
+  .topbar .soundless-pill { display: none; }
+}

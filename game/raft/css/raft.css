@@ -147,6 +147,7 @@ button:disabled{opacity:.4}
 #tp #bSettings{grid-column:3;grid-row:1}
 #tp #bBuild{grid-column:3;grid-row:2}
 #tp #bRot{grid-column:3;grid-row:3}
+#tp #raftMapButton{grid-column:3;grid-row:4;width:46px;height:46px;min-width:46px;position:static;margin:0;align-self:start;justify-self:end}
 #bCraft{animation:tpIn .22s ease-out both}
 @keyframes tpIn{from{opacity:0;transform:translateX(26px)}to{opacity:1;transform:none}}
 #bJ{width:62px;height:62px}
