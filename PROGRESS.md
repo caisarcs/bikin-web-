@@ -1,6 +1,6 @@
 # PROGRESS — Raft Survival / KiosPanel
 
-Diperbarui: 2026-12-26 · Basis audit: `proyek-F11.14-fullscreen-auto-on-first-interaction.zip` (unggahan pengguna). Semua hasil Bagian 1 diverifikasi pada salinan ekstrak; save runtime pengguna tidak disertakan dan tidak diubah.
+Diperbarui: 2026-12-27 · Basis kerja terakhir: `proyek-F11.15-raft-fauna-full.zip` (unggahan pengguna). Semua hasil Bagian 1 diverifikasi pada salinan ekstrak; save runtime pengguna tidak disertakan dan tidak diubah.
 
 ## 1. Status ringkas terkini
 
@@ -9,7 +9,7 @@ Diperbarui: 2026-12-26 · Basis audit: `proyek-F11.14-fullscreen-auto-on-first-i
 | F0–F3 | Selesai; tes dan catatan historis berada pada bagian di bawah. Browser/GPU fisik memiliki batas pengujian yang dicatat. |
 | F4–F5 | Selesai pada source F11.14; audit stabilisasi F5 dan server persistence tersedia. |
 | F6–F8 | Sistem survival, keamanan multiplayer dasar, eksplorasi 16 pulau, peti server-side, dan migrasi save memiliki implementasi serta tes otomatis. |
-| F10–F11.14 | Berisi integrasi gameplay, mob, navigasi/perahu, optimasi, dokumentasi, dan fullscreen lintas halaman sesuai catatan di bawah. |
+| F10–F11.16 | Berisi integrasi gameplay, mob/fauna, navigasi/perahu, optimasi, fullscreen, kontrol kedalaman berenang, model fauna, dan kontrol sentuh sesuai catatan di bawah. |
 | **Bagian 1 — Audit & stabilisasi** | **SELESAI untuk temuan yang aman diperbaiki dalam lingkup ini.** Tes otomatis penuh lulus. Risiko inventaris multiplayer yang masih mempercayai snapshot klien tetap terbuka dan ditandai sebagai blocker untuk pekerjaan otoritas inventaris berikutnya. |
 | Browser visual / perangkat nyata | NOT TESTED pada sesi ini; jangan menyimpulkan FPS, kualitas GPU, atau kelancaran Android dari tes Node. |
 
@@ -614,3 +614,56 @@ Dokumentasi fitur dan catatan pengerjaan tingkat proyek dikumpulkan di folder `C
 - Interval spawn loot laut menjadi 8–11 detik; batas populasi tetap 18 item.
 - Menambahkan tes regresi scope blend hiu dan jarak spawn loot.
 - `npm test`: seluruh tes lulus. Verifikasi visual Android masih diperlukan.
+
+## F11.16 — Swim depth, fauna models, dan kontrol sentuh (27 Desember 2026)
+
+**Status: source + tes otomatis PASS. Uji visual gameplay dan sentuhan pada HP nyata belum terverifikasi.** Berbasis ZIP F11.15 yang diunggah; file lain, `data/`, `node_modules/`, aset, backup historis, halaman website non-Raft, Catur, dan Block Blast dipertahankan.
+
+### Perubahan
+- Menambahkan `game/raft/js/swim-control-core.js` sebagai helper murni untuk status berenang, kedalaman awal, batas kedalaman, kecepatan naik/turun, dan target buoyancy. Pemain kini mempertahankan kedalaman terakhir saat tidak menekan kontrol vertikal, dapat naik menuju permukaan, dan dapat menyelam hingga batas 22 unit di bawah permukaan.
+- Kontrol PC: `Space` naik saat di air; `Ctrl` turun/menyelam. Di darat, Space tetap lompat dan Ctrl tidak mengubah gerak normal.
+- Kontrol sentuh: tombol terpisah untuk naik/lompat dan menyelam; analog virtual kini terlihat, mengikuti titik sentuh, dibatasi radius, dan mendukung joystick + look multi-touch. Pointer capture, cancel, blur, pergantian menu, dan kehilangan fokus melepaskan input agar kontrol tidak macet.
+- Tata letak tombol aksi, naik, menyelam, serang, tebang, ganti senjata, dan chat dirapikan untuk layar sentuh dengan ruang antar tombol dan safe-area.
+- Hiu detail F11.15 dipertahankan lalu ditambah sirip dorsal belakang/pelvic, garis lateral, detail insang dan nostril, serta mata yang lebih natural.
+- Model fauna diperbaiki: proporsi/orientasi badan dan ekor ikan, tubuh belut moray melengkung, tubuh lumba-lumba terpisah dari anjing laut, sirip pari lebar berbentuk cakram, dan delapan lengan gurita berbentuk tabung dengan suction cups.
+- Tidak ada perubahan pada protokol multiplayer, save version, katalog fauna, loot, populasi spawn, atau dependency proyek.
+
+### Verifikasi
+- PASS `npm test`: seluruh suite proyek lulus setelah perubahan termasuk helper kedalaman, regresi input sentuh, regresi model fauna, AI, save/load, multiplayer, item drop dan keamanan server.
+- PASS `node --check game/raft/js/raft.js` dan `node --check game/raft/js/swim-control-core.js`.
+- PASS HTTP smoke lokal: `/game/raft/index.html` disajikan server dengan halaman berukuran 5.369 byte dan memuat `swim-control-core.js` sebelum `raft.js`.
+- Chromium headless dicoba untuk screenshot, tetapi proses tidak selesai dalam batas 30 detik; karena itu visual scene/gameplay tidak dinyatakan lulus.
+- **NOT TESTED:** gestur pada HP nyata, Android, Mali-G615, performa/FPS GPU, dan multiplayer antarperangkat. Tes unit membuktikan logika controller, bukan feel atau frame rate pada hardware.
+
+### Plugin dan referensi
+- Graphify dipakai untuk navigasi simbol terkait `raft.js`, tetapi indeks kode yang tersedia berumur sekitar 11 hari; hasilnya hanya petunjuk lokasi, bukan bukti keadaan source terkini.
+- Context7 dipakai untuk referensi Three.js; hasil dokumentasi yang dikembalikan berlabel r160 meski query menyebut r128. API modern tidak disalin begitu saja; perubahan memakai pola yang tersedia di source lokal Three.js r128.
+
+Checkpoint baseline: `backup/f11.16-20261227-swim-fauna-controls-baseline/` (salinan file yang diubah + SHA-256). Detail perbaikan: `Catatan/Perbaikan/FIX-SWIM-FAUNA-TOUCH-CONTROLS.md`.
+
+
+## F11.17 — Babylon.js migration spike
+- Menggunakan dokumentasi Babylon.js melalui Context7 untuk Engine/Scene, render loop, PBR material, TransformNode, ShaderMaterial, thin instances, dan ShadowGenerator.
+- Menambahkan `game/raft/babylon-preview.html` + CSS/JS untuk menguji scene air, rakit contoh, hiu, ikan, kamera pointer/touch, pencahayaan, dan shadow pada profil sentuh/desktop.
+- Runtime Raft produksi sengaja tetap pada Three.js r128. Audit menemukan sekitar 550 referensi API `T.*` lintas 50+ tipe API dalam `raft.js`; penggantian CDN saja akan merusak boot scene. Lihat `game/raft/BABYLON-MIGRATION.md` untuk urutan port penuh.
+- Menambahkan `tests/babylon-preview.test.js` dan memasukkannya ke `npm test`.
+
+## F11.18 — Babylon ocean subsystem + API migration map (27 Desember 2026)
+
+**Status: implementasi bersama dan preview Babylon otomatis PASS. Renderer produksi masih Three.js; migrasi penuh belum selesai.**
+
+- Menambahkan `game/raft/js/water-wave-core.js`, helper matematis UMD/CommonJS yang memuat fungsi gelombang, gradien analitik, normal permukaan, warna vertex, dan generator grid mesh dinamis.
+- Runtime utama Raft memakai `RAFT_WATER_CORE.sampleWave()` untuk permukaan yang dipakai perenang, rakit, perahu, kail, dan item terapung. Gradient buffer legacy juga memakai helper bersama. Hasil rumus diuji terhadap ekspresi lama dengan toleransi 1e-12; perilaku matematis tidak berubah.
+- Menambahkan `game/raft/js/babylon-ocean.js`: Babylon `VertexData` updatable untuk posisi/normal/warna, PBR material, procedural normal map bergerak, update origin mengikuti kamera, dan disposal resource.
+- Babylon preview mengganti ground plane statis dengan ocean mesh dinamis. Update grid disampling tiap tiga frame; profil coarse memakai 32 segmen dan desktop 64 segmen.
+- Menambahkan `game/raft/BABYLON-API-MAP.md` dan `scripts/audit-babylon-api.js`, inventaris otomatis terhadap source terkini: 548 referensi `T.*` pada 54 jenis API; jumlah teratas Mesh 109, Group 100, MeshStandardMaterial 80, CylinderGeometry 47.
+- Tes baru `tests/water-wave-core.test.js`, `tests/babylon-ocean-renderer.test.js`, `tests/babylon-api-map.test.js` masuk ke npm test.
+- **PASS:** seluruh `npm test`; `node --check` pada JS baru dan `raft.js`; tes rumus lama/gradien; adapter Babylon melalui test double; audit API.
+- **PASS:** SHA-256 `data/world.json`, `data/players.json`, dan `package-lock.json` tidak berubah setelah test suite.
+
+### Belum selesai / batas verifikasi
+- Renderer produksi dan scene gameplay belum dipindahkan: sky/weather shader, kamera first-person dan pointer lock, material/geometry factory, struktur rakit/building, islands, item drops, mobs/fauna, player models, raycast, instancing/culling, shadows, post-processing, dan graphics presets masih bergantung ke Three.js r128.
+- Babylon ocean di preview belum diuji lewat browser dengan GPU nyata karena lingkungan build tidak menyediakan verifikasi visual yang dapat diandalkan. Android Mali-G615 dan FPS fisik belum diuji.
+- CDN Babylon preview memerlukan internet. Runtime utama tetap offline-capable lewat Three.js lokal.
+
+Checkpoint baseline: `backup/f11.17-20261227-babylon-ocean-baseline/`.

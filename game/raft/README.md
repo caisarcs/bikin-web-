@@ -102,3 +102,16 @@ Dunia kini memiliki delapan pulau cerita dan delapan pulau opsional dengan bioma
 - Upgrade level 3 (Perahu Bermesin): 16 Ingot Logam, 10 Baut, 8 Papan Sirkuit, dan 12 Besi Bekas; perlu riset Papan Sirkuit. Mesin mengonsumsi Bahan Bakar; 2 Bahan Bakar memberi 150 detik operasi.
 - Tombol Peta dipindah ke baris keempat toolbar kanan-atas untuk menghindari tumpang tindih dengan ikon kontrol. Keyboard `M` tetap berfungsi.
 - Pengujian browser/HP nyata tetap perlu dilakukan untuk memeriksa tata letak, rasa kemudi, dan rendering model 3D.
+
+
+## Babylon.js migration preview (F11.17)
+- Buka `/game/raft/babylon-preview.html` untuk menguji engine Babylon.js secara terpisah (air, rakit contoh, hiu, ikan, kamera touch, dan bayangan).
+- Ini belum mengganti renderer utama. Raft produksi masih berjalan di Three.js r128 sampai seluruh mesh, shader air/langit, raycast, instancing, efek grafis, dan regressi visual berhasil dipindahkan.
+- Rencana serta batasan migrasi: `BABYLON-MIGRATION.md`.
+
+
+## Migrasi renderer Babylon.js
+
+- Status bertahap, peta 54 jenis API Three.js dan urutan port: `BABYLON-API-MAP.md`.
+- Panduan teknis dan batas penggantian engine: `BABYLON-MIGRATION.md`.
+- Preview Babylon: `/game/raft/babylon-preview.html`.

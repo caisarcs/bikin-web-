@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="theme-color" content="#071b2d">
+  <title>Raft Survival — Babylon.js Engine Preview</title>
+  <link rel="stylesheet" href="./css/babylon-preview.css">
+  <script src="https://cdn.babylonjs.com/babylon.js"></script>
+</head>
+<body>
+  <canvas id="babylonCanvas" aria-label="Pratinjau engine Babylon.js Raft"></canvas>
+  <header class="topbar">
+    <div class="brand"><span class="dot"></span><div><strong>RAFT SURVIVAL</strong><small>Babylon.js migration preview</small></div></div>
+    <a href="./" class="back">Kembali ke game</a>
+  </header>
+  <section class="hud">
+    <div class="hud-title">BABYLON ENGINE LAB</div>
+    <div id="engineStatus" class="status">Menyiapkan engine…</div>
+    <div id="metrics" class="metrics">FPS -- · WebGL --</div>
+    <div class="actions">
+      <button id="qualityBtn" type="button">Kualitas: Otomatis</button>
+      <button id="pauseBtn" type="button">Jeda animasi</button>
+      <button id="resetBtn" type="button">Reset kamera</button>
+    </div>
+    <p class="hint">Geser layar untuk memutar kamera · cubit untuk zoom · uji rakit, air, dan hiu.</p>
+  </section>
+  <div id="errorPanel" class="error" hidden></div>
+  <script src="./js/babylon-preview.js"></script>
+</body>
+</html>
