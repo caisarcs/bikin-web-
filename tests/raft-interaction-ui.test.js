@@ -7,7 +7,12 @@ assert.match(raft, /document\.createElement\('button'\);hint\.id='raftCacheActio
 assert.match(raft, /hint\.addEventListener\('click',open\)/, 'tombol prompt membuka peti saat disentuh/diklik');
 assert.match(raft, /findNear=\(\)=>\{let best=null,dist=3\.2/, 'target peti dicari ulang dari posisi terkini, bukan mengandalkan pointer lama');
 assert.match(raft, /e\.code==='KeyE'.*open\(\)/, 'tombol E tetap membuka peti pulau');
-assert.match(raft, /function makeDroppedItemMesh\(id\)/, 'item yang dibuang dibuat menjadi objek visual di dunia');
+assert.match(raft, /function makeDroppedItemMesh\(id\)/, 'item yang dibuang dibuat menjadi objek visual 3D di dunia');
+assert.match(raft, /makePickupStone|makePickupSeaweed|makePickupOre/, 'loot hanyut menggunakan bentuk item 3D, bukan ikon lingkaran datar');
+assert.match(raft, /function makePickupFruit\(\).*?g\.add\(o\)/, 'model buah benar-benar memasukkan mesh buah ke grup visual');
+assert.match(raft, /pickupMethod:'hook'/, 'pickup lewat kail memberi tahu server metode dan jangkauannya');
+assert.match(raft, /safe:raftSafeSurface/, 'klien mengirim status pijakan rakit untuk filter target hiu');
+assert.match(raft, /floating:!!it\.floating/, 'status item hanyut ikut tersimpan dan dipulihkan');
 assert.match(raft, /dropId:id,dropQuantity:result\.dropped\.quantity/, 'objek buangan menyimpan ID dan jumlah item asli');
 assert.match(raft, /ItemSystem\.isItemId\(it\.id\).*dropId:it\.id/, 'objek buangan dipulihkan dari save/load');
 assert.match(raft, /const loot=it\.dropId\?\{\[it\.dropId\]:it\.dropQuantity\|\|1\}/, 'kail mengambil item buangan sebagai ID yang sama');

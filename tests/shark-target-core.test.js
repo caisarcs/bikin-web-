@@ -1,0 +1,12 @@
+'use strict';
+const assert = require('node:assert/strict');
+const SharkTargets = require('../game/raft/js/shark-target-core.js');
+const world = { cells: ['0,0', '1,0', '-1,2'] };
+assert.equal(SharkTargets.hasRaftSupport(world, 0, 0), true, 'titik tengah rakit dikenali');
+assert.equal(SharkTargets.hasRaftSupport(world, 4.4, 0), true, 'posisi dalam batas sel rakit dikenali');
+assert.equal(SharkTargets.hasRaftSupport(world, 7, 0), false, 'posisi di luar sel rakit tidak dilindungi');
+assert.equal(SharkTargets.canBeTargeted({ x: 0, z: 0, safeSurface: true }, world), false, 'pemain berdiri di atas rakit tidak menjadi target hiu');
+assert.equal(SharkTargets.canBeTargeted({ x: 0, z: 0, safeSurface: false }, world), true, 'pemain di air tetap dapat menjadi target');
+assert.equal(SharkTargets.canBeTargeted({ x: 7, z: 0, safeSurface: true }, world), true, 'flag aman palsu tanpa pijakan rakit tidak melindungi pemain');
+assert.equal(SharkTargets.canBeTargeted({ x: 0, z: 0, safeSurface: true }, { cells: [] }), true, 'tanpa rakit tidak ada perlindungan');
+console.log('shark-target-core: raft deck protection, water vulnerability and forged safe flag rejection PASS');

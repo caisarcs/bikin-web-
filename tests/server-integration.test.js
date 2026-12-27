@@ -184,8 +184,9 @@ async function nextJson(reader, predicate, timeout = 1000) {
 
     const ping = Buffer.from('f5-ping');
     a.sendRaw(clientFrame(9, ping));
-    const pong = await a.nextFrame();
-    assert.equal(pong.type, 'pong'); assert.deepEqual(pong.data, ping);
+    let pong = null;
+    while (!pong || pong.type !== 'pong') pong = await a.nextFrame();
+    assert.deepEqual(pong.data, ping);
 
     // Send one chat as two RFC-compliant text fragments. It must be delivered exactly once.
     const chatPayload = '{"t":"c","m":"f5-single-delivery"}';
@@ -201,7 +202,12 @@ async function nextJson(reader, predicate, timeout = 1000) {
     try { await nextJson(b, m => m.t === 'c' && m.m === 'f7-chat-too-fast', 180); fastChatDelivered = true; } catch (_) {}
     assert.equal(fastChatDelivered, false, 'chat yang melampaui batas frekuensi tidak diteruskan');
 
-    const raft = { cells: ['0,0'], floors: [], fences: [], props: [{ k: '0,0', t: 13, x: 0, z: 0, storage: { kayu: 5 }, cook: null }], rg: {} };
+    const raft = { cells: ['0,0'], floors: [], fences: [], props: [
+      { k: '0,0', t: 13, x: 0, z: 0, storage: { kayu: 5 }, cook: null },
+      { k: '0,0', t: 11, x: 1, z: 0 }, { k: '0,0', t: 14, x: 2, z: 0 },
+      { k: '0,0', t: 21, x: 3, z: 0 }, { k: '0,0', t: 19, x: 4, z: 0 },
+      { k: '0,0', t: 16, x: 5, z: 0 }
+    ], rg: {} };
     a.sendJson({ t: 'W', w: raft, base: 0 });
     const received = await nextJson(b, m => m.t === 'W');
     assert.deepEqual(received.w, raft, 'snapshot dunia host yang valid disebarkan');
@@ -241,7 +247,9 @@ async function nextJson(reader, predicate, timeout = 1000) {
     await delay(110);
 
     // Combat damage is server-derived: the client-supplied d/rg values are ignored.
-    const combatProfile = { ...profile, inventory: { kayu: 4, daun: 3, parang: 1, kaleng: 1 }, gear: { parang: 1 }, hotbar: ['parang', null, null, null, null] };
+    const combatProfile = { ...profile, inventory: { kayu: 30, daun: 4, parang: 1, kapak: 1, kaleng: 1,
+      ikan: 2, kentang: 1, bit: 1, bijihbesi: 1, batabasah: 1, seedkentang: 1 },
+      gear: { parang: 1, kapak: 1 }, hotbar: ['parang', 'kapak', null, null, null] };
     b.sendJson({ t: 'P', me: combatProfile });
     const combatSync = await nextJson(b, m => m.t === 'IS' && m.inventory?.parang === 1);
     assert.equal(combatSync.durability.parang, 120, 'instance senjata dimigrasikan dengan durability penuh');
@@ -258,6 +266,19 @@ async function nextJson(reader, predicate, timeout = 1000) {
     const afterUnowned = await nextJson(b, m => m.t === 'M' && Array.isArray(m.m) && m.m.some(row => row[0] === 1));
     assert.equal(afterUnowned.m.find(row => row[0] === 1)[4], 31, 'senjata yang tidak ada di profil server tidak memberi damage');
 
+    // Shark combat is server-owned too: client cannot choose damage/range or skip weapon wear.
+    await delay(950);
+    const sharkBefore = await nextJson(b, m => m.t === 'SH' && m.shark && m.shark.hp === 100, 1500).catch(error => { throw new Error('sharkBefore: ' + error.message); });
+    b.sendJson({ t: 'm', i: -1 });
+    // Place the test player close enough to the server-simulated shark; face its current direction.
+    b.sendJson({ t: 's', x: sharkBefore.shark.x - 2, y: 2.5, z: sharkBefore.shark.z, r: Math.PI / 2 });
+    await delay(90);
+    b.sendJson({ t: 'h', target: 'shark', weapon: 'parang', d: 999, rg: 999 });
+    const sharkWear = await nextJson(b, m => m.t === 'IS' && m.durability?.parang === 118, 2500).catch(error => { throw new Error('sharkWear: ' + error.message); });
+    assert.equal(sharkWear.revision, combatWear.revision + 1, 'serangan hiu mengurangi durability di ledger server');
+    const sharkDamaged = await nextJson(b, m => m.t === 'SH' && m.shark && m.shark.hp === 86, 1500).catch(error => { throw new Error('sharkDamaged: ' + error.message); });
+    assert.equal(sharkDamaged.shark.hp, 86, 'damage hiu ditentukan server sebesar damage parang, bukan angka kiriman klien');
+
     // F8: lokasi peti dan hadiahnya ditentukan server; statusnya dibagikan dan persisten.
     const chest = IslandWorld.cacheOffsets(0)[0];
     const from = { x: 8.4, z: 0 };
@@ -271,7 +292,99 @@ async function nextJson(reader, predicate, timeout = 1000) {
     const chestLoot = await nextJson(b, m => m.t === 'L' && m.it && m.m && /Perbekalan/.test(m.m));
     assert.deepEqual(chestLoot.it, IslandWorld.cacheReward(0, 0), 'loot peti sama dengan hasil generator server deterministik');
     assert.ok(chestLoot.inventoryState && Number.isSafeInteger(chestLoot.revision), 'loot peti mengirim ledger item otoritatif');
-    const initialItemRevision = chestLoot.revision;
+    // B2.1-B2.4: server-authoritative crop, station, and storage transactions.
+    b.sendJson({ t: 'm', i: -1 });
+    b.sendJson({ t: 's', x: 0, y: 2.5, z: 0, r: 0 });
+    await delay(120);
+    const worldTxn = async (requestId, baseRevision, action, fields = {}) => {
+      await delay(195);
+      b.sendJson({ t: 'IT', requestId, baseRevision, action, ...fields });
+      return nextJson(b, message => message.t === 'ITR' && message.requestId === requestId, 1500);
+    };
+    let worldItemRevision = chestLoot.revision;
+    const deposit = await worldTxn('b2_storage_deposit_01', worldItemRevision, 'storageTransfer', {
+      propId: '13:0:0.000:0.000', direction: 'deposit', itemId: 'kayu', quantity: 2
+    });
+    assert.equal(deposit.ok, true, 'deposit peti dikonfirmasi ledger server');
+    assert.equal(deposit.propUpdate.prop.storage.kayu, 7, 'isi peti berubah pada state server');
+    worldItemRevision = deposit.revision;
+    const withdraw = await worldTxn('b2_storage_withdraw_01', worldItemRevision, 'storageTransfer', {
+      propId: '13:0:0.000:0.000', direction: 'withdraw', itemId: 'kayu', quantity: 1
+    });
+    assert.equal(withdraw.ok, true, 'withdraw peti dikonfirmasi ledger server');
+    assert.equal(withdraw.propUpdate.prop.storage.kayu, 6, 'jumlah peti dikurangi secara atomik');
+    worldItemRevision = withdraw.revision;
+    const grillStart = await worldTxn('b2_grill_start_0001', worldItemRevision, 'startStation', {
+      propId: '11:0:1.000:0.000', processKind: 'grill', inputId: 'ikan'
+    });
+    assert.equal(grillStart.ok, true, 'memasak dimulai dan bahan dipotong server');
+    worldItemRevision = grillStart.revision;
+    const earlyGrill = await worldTxn('b2_grill_early_001', worldItemRevision, 'collectProcess', { propId: '11:0:1.000:0.000' });
+    assert.equal(earlyGrill.ok, false, 'hasil masakan tidak dapat diambil sebelum timer selesai');
+    const smeltStart = await worldTxn('b2_smelt_start_0001', worldItemRevision, 'startStation', {
+      propId: '14:0:2.000:0.000', processKind: 'smelt', inputId: 'bijihbesi'
+    });
+    assert.equal(smeltStart.ok, true, 'peleburan memakai bijih dan bahan bakar melalui ledger');
+    worldItemRevision = smeltStart.revision;
+    const dryStart = await worldTxn('b2_dry_start_00001', worldItemRevision, 'startStation', {
+      propId: '21:0:3.000:0.000', processKind: 'dry'
+    });
+    assert.equal(dryStart.ok, true, 'pengeringan mengonsumsi bata basah pada server');
+    worldItemRevision = dryStart.revision;
+    const potStart = await worldTxn('b2_pot_start_00001', worldItemRevision, 'startStation', {
+      propId: '19:0:4.000:0.000', processKind: 'pot', recipeId: 'supikan'
+    });
+    assert.equal(potStart.ok, true, 'resep panci divalidasi dan bahan dipotong server');
+    worldItemRevision = potStart.revision;
+    const plant = await worldTxn('b2_crop_plant_0001', worldItemRevision, 'plantCrop', {
+      propId: '16:0:5.000:0.000', seedId: 'seedkentang'
+    });
+    assert.equal(plant.ok, true, 'benih ditanam melalui transaksi server');
+    worldItemRevision = plant.revision;
+    const duplicatePlant = await worldTxn('b2_crop_plant_0002', worldItemRevision, 'plantCrop', {
+      propId: '16:0:5.000:0.000', seedId: 'seedkentang'
+    });
+    assert.equal(duplicatePlant.ok, false, 'lahan yang sama tidak dapat ditanami dua kali');
+    const earlyHarvest = await worldTxn('b2_crop_harvest_001', worldItemRevision, 'harvestCrop', { propId: '16:0:5.000:0.000' });
+    assert.equal(earlyHarvest.ok, false, 'panen ditolak sebelum tanaman siap');
+
+    const firstFloraSpec = IslandWorld.floraLayout(0)[0];
+    const firstFloraPosition = { x: Math.cos(firstFloraSpec.angle) * firstFloraSpec.radius, z: Math.sin(firstFloraSpec.angle) * firstFloraSpec.radius };
+    const refreshIslandPosition = async position => {
+      await delay(115); // hormati rate-limit posisi dan perbarui bukti lokasi server
+      b.sendJson({ t: 'm', i: 0, x: position.x, z: position.z });
+      await delay(25);
+    };
+    await refreshIslandPosition(firstFloraPosition);
+    const flora = await worldTxn('b2_flora_gather_0001', worldItemRevision, 'gatherFlora', { island: 0, slot: 0 });
+    assert.equal(flora.ok, true, 'tumbuhan dipanen melalui transaksi server: ' + flora.reason);
+    worldItemRevision = flora.revision;
+    const duplicateFlora = await worldTxn('b2_flora_gather_0002', worldItemRevision, 'gatherFlora', { island: 0, slot: 0 });
+    assert.equal(duplicateFlora.ok, false, 'tumbuhan tidak dapat dipanen dua kali');
+
+    // Tree and flora harvest positions, island slots, durability and rewards are server verified.
+    const firstTreeSpec = IslandWorld.treeLayout(0)[0];
+    const firstTreePosition = { x: Math.cos(firstTreeSpec.angle) * firstTreeSpec.radius, z: Math.sin(firstTreeSpec.angle) * firstTreeSpec.radius };
+    // Move along a plausible island path; the server rejects teleport-style movement.
+    const moveDistance = Math.hypot(firstTreePosition.x - firstFloraPosition.x, firstTreePosition.z - firstFloraPosition.z);
+    const moveSteps = Math.ceil(moveDistance / 7);
+    for (let step = 1; step <= moveSteps; step++) {
+      const f = step / moveSteps;
+      await delay(510);
+      b.sendJson({ t: 'm', i: 0, x: firstFloraPosition.x + (firstTreePosition.x - firstFloraPosition.x) * f,
+        z: firstFloraPosition.z + (firstTreePosition.z - firstFloraPosition.z) * f });
+    }
+    await delay(115);
+    for (let hit = 1; hit <= 5; hit++) {
+      await refreshIslandPosition(firstTreePosition);
+      const chopped = await worldTxn(`b2_tree_chop_${String(hit).padStart(4, '0')}`, worldItemRevision, 'chopTree', { island: 0, slot: 0, weapon: 'kapak' });
+      assert.equal(chopped.ok, true, `pukulan pohon ${hit} divalidasi server: ${chopped.reason || 'alasan tidak tersedia'}`);
+      worldItemRevision = chopped.revision;
+    }
+    await refreshIslandPosition(firstTreePosition);
+    assert.equal((await worldTxn('b2_tree_chop_0006', worldItemRevision, 'chopTree', { island: 0, slot: 0, weapon: 'kapak' })).ok, false,
+      'pohon tidak dapat memberi hadiah setelah ditebang');
+    const initialItemRevision = worldItemRevision;
     // B2.2: server owns inventory, crafts once, and rejects forged client snapshots.
     await delay(190); // hormati rate-limit transaksi server (180 ms)
     b.sendJson({ t: 'IT', requestId: 'b2_craft_request_01', baseRevision: initialItemRevision, action: 'craft', recipeId: 'tali' });
@@ -289,7 +402,11 @@ async function nextJson(reader, predicate, timeout = 1000) {
     const authoritativeSync = await nextJson(b, m => m.t === 'IS' && m.inventory?.tali === 1);
     assert.equal(authoritativeSync.inventory.kayu, crafted.inventory.kayu, 'snapshot klien tidak dapat menambah kayu');
     assert.equal(authoritativeSync.inventory.koin || 0, crafted.inventory.koin || 0, 'snapshot klien tidak dapat mencetak koin');
-    // B2.3: physical drops are server-owned, picked once, and removed atomically.
+    // B2.3: physical drops are server-owned, scoped to nearby clients, picked once, and removed atomically.
+    // Put both clients on the same island cell area so peer A is legitimately in the sender's interest set.
+    await refreshIslandPosition(firstTreePosition);
+    a.sendJson({ t: 'm', i: 0, x: firstTreePosition.x, z: firstTreePosition.z });
+    await delay(115);
     await delay(190); // hormati rate-limit transaksi server (180 ms)
     b.sendJson({ t: 'IT', requestId: 'b2_drop_request_01', baseRevision: crafted.revision, action: 'drop', itemId: 'kayu', quantity: 1 });
     const itemDrop = await nextJson(b, m => m.t === 'ITR' && m.requestId === 'b2_drop_request_01');
@@ -308,6 +425,9 @@ async function nextJson(reader, predicate, timeout = 1000) {
     const duplicatePickup = await nextJson(b, m => m.t === 'ITR' && m.requestId === 'b2_pickup_replay_01');
     assert.equal(duplicatePickup.ok, false, 'drop yang sudah diklaim tidak bisa diambil ulang');
     // Leave one physical drop in the world to verify persistence and reconnect hydration.
+    await refreshIslandPosition(firstTreePosition);
+    a.sendJson({ t: 'm', i: 0, x: firstTreePosition.x, z: firstTreePosition.z });
+    await delay(115);
     await delay(190); // hormati rate-limit transaksi server (180 ms)
     b.sendJson({ t: 'IT', requestId: 'b2_persist_drop_01', baseRevision: itemPickup.revision, action: 'drop', itemId: 'kayu', quantity: 1 });
     const persistentDrop = await nextJson(b, m => m.t === 'ITR' && m.requestId === 'b2_persist_drop_01');
@@ -384,7 +504,16 @@ async function nextJson(reader, predicate, timeout = 1000) {
     assert.ok(Object.values(probe.me.gear).every(value => value === false), 'flag gear hanya menyimpan status yang telah disanitasi');
     assert.deepEqual(probe.me.status, { hp: 70, f: 60, w: 60, s: 100 }, 'status respawn tersimpan');
     assert.deepEqual(probe.me.durability, {}, 'durability tanpa instance tidak tersimpan');
-    assert.deepEqual(savedWorld.w, raft, 'snapshot dunia tersimpan saat shutdown cepat');
+    assert.equal(savedWorld.w.cells[0], '0,0', 'fondasi rakit tetap tersimpan');
+    assert.equal(savedWorld.w.props.length, raft.props.length, 'semua stasiun dan peti tetap tersimpan');
+    assert.equal(savedWorld.w.props.find(row => row.t === 13).storage.kayu, 6, 'isi peti tersimpan dari ledger server');
+    assert.equal(savedWorld.w.props.find(row => row.t === 11).cook.out, 'ikanmatang', 'status memasak tersimpan di server');
+    assert.equal(savedWorld.w.props.find(row => row.t === 14).job.out, 'ingotbesi', 'status peleburan tersimpan di server');
+    assert.ok(savedWorld.w.props.find(row => row.t === 21).dryJob, 'status pengeringan tersimpan di server');
+    assert.equal(savedWorld.w.props.find(row => row.t === 19).cook.out, 'supikan', 'status panci tersimpan di server');
+    assert.equal(savedWorld.w.props.find(row => row.t === 16).crop.ownerUid, b.cookie.slice(4), 'tanaman menyimpan pemilik server yang benar');
+    assert.equal(savedWorld.harvestedTrees['0:0'].cut, true, 'status pohon hasil panen tersimpan');
+    assert.equal(savedWorld.harvestedFlora['0:0'], true, 'status tumbuhan hasil panen tersimpan');
     assert.equal(savedWorld.rev, 3, 'revisi dunia ikut tersimpan');
     assert.equal(savedWorld.v, 2, 'skema dunia F8 tersimpan');
     assert.equal(savedWorld.e[0], 1, 'klaim peti tersimpan setelah server shutdown');
@@ -400,11 +529,17 @@ async function nextJson(reader, predicate, timeout = 1000) {
     const resumed = await connect(port, { cookie: b.cookie }); readers.push(resumed);
     resumed.sendJson({ t: 'j' });
     const resumedWelcome = await nextJson(resumed, m => m.t === 'w');
-    assert.ok(resumedWelcome.itemDrops?.some(row => row.id === persistentDrop.drops[0].id), 'server memuat ulang item drop yang belum diklaim');
+    assert.ok(!(resumedWelcome.itemDrops || []).some(row => row.id === persistentDrop.drops[0].id), 'drop jauh tidak dikirim pada paket join');
     assert.ok(resumedWelcome.inventoryState && resumedWelcome.inventoryState.revision === persistentDrop.revision, 'server memuat ulang revisi ledger pemain');
-    resumed.sendJson({ t: 'IT', requestId: 'b2_persist_drop_01', baseRevision: itemPickup.revision, action: 'drop', itemId: 'kayu', quantity: 1 });
+    // Once the reconnecting client reports a nearby island position, its scoped DS snapshot includes the persistent drop.
+    resumed.sendJson({ t: 's', x: firstTreePosition.x, y: 1.6, z: firstTreePosition.z, r: 0, safe: true });
+    resumed.sendJson({ t: 'm', i: 0, x: firstTreePosition.x, z: firstTreePosition.z });
+    const resumedDropSnapshot = await nextJson(resumed, m => m.t === 'DS' && (m.drops || []).some(row => row.id === persistentDrop.drops[0].id), 2500);
+    assert.ok(resumedDropSnapshot.drops.some(row => row.id === persistentDrop.drops[0].id), 'server mengirim ulang drop persisten saat klien masuk ke area minat');
+    resumed.sendJson({ t: 'IT', requestId: 'b2_persist_drop_01', baseRevision: resumedWelcome.inventoryState.revision, action: 'drop', itemId: 'kayu', quantity: 1 });
     const restartReplay = await nextJson(resumed, m => m.t === 'ITR' && m.requestId === 'b2_persist_drop_01');
-    assert.equal(restartReplay.ok, false, 'request lama setelah restart ditolak oleh revisi ledger yang tersimpan');
+    assert.equal(restartReplay.ok, true, 'receipt request disimpan dan dapat dikenali setelah restart');
+    assert.equal(restartReplay.replayed, true, 'request ID lama tidak dieksekusi ulang meski revision klien sekarang cocok');
     assert.equal(restartReplay.drops, undefined, 'replay setelah restart tidak membuat drop kedua');
     assert.equal(restartReplay.inventory.kayu, resumedWelcome.me.inventory.kayu, 'replay setelah restart tidak mengurangi inventaris lagi');
     resumed.sendRaw(clientFrame(8, Buffer.from([0x03, 0xe8])));
@@ -412,7 +547,7 @@ async function nextJson(reader, predicate, timeout = 1000) {
     restart.kill('SIGTERM');
     const restartExit = await new Promise((resolve, reject) => { const timer = setTimeout(() => reject(new Error('restart shutdown timeout')), 2500); restart.once('exit', code => { clearTimeout(timer); resolve(code); }); });
     assert.equal(restartExit, 0);
-    console.log('server-integration: server-owned inventory, crafted transactions, anti-replay, forged snapshot rejection, physical drops/pickups, save/restart, death ledger, multiplayer persistence PASS');
+    console.log('server-integration: server-authoritative storage, crop, cooking, smelting, drying, tree/flora harvest, animal combat validation, loot, crafting, anti-replay across restart, physical drops/pickups, death ledger and multiplayer persistence PASS');
   } finally {
     readers.forEach(reader => reader.close());
     if (child.exitCode === null && !child.killed) child.kill('SIGKILL');

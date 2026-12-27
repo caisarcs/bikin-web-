@@ -44,6 +44,7 @@
     }
     if ('name' in value && (typeof value.name !== 'string' || value.name.length > 80 || /[\u0000-\u001f]/.test(value.name))) return false;
     if ('ready' in value && typeof value.ready !== 'boolean') return false;
+    if ('ownerUid' in value && value.ownerUid !== '' && (typeof value.ownerUid !== 'string' || !/^[a-f0-9]{24}$/.test(value.ownerUid))) return false;
     return true;
   }
   function validProp(prop, cells) {
@@ -60,13 +61,13 @@
     if ('boatLevel' in prop && (!Number.isInteger(prop.boatLevel) || prop.boatLevel < 1 || prop.boatLevel > 3)) return false;
     if ('boatFuel' in prop && !finite(prop.boatFuel, 0, 1e6)) return false;
     if ('crop' in prop && prop.crop != null) {
-      if (!validProgress(prop.crop, new Set(['seed', 'produce', 'remaining', 'total', 'ready']))) return false;
+      if (!validProgress(prop.crop, new Set(['seed', 'produce', 'remaining', 'total', 'ready', 'ownerUid']))) return false;
       if (!('seed' in prop.crop) || !('produce' in prop.crop) || !('remaining' in prop.crop)) return false;
     }
-    if ('job' in prop && !validProgress(prop.job, new Set(['out', 'remaining', 'name']))) return false;
-    if ('dryJob' in prop && !validProgress(prop.dryJob, new Set(['remaining']))) return false;
+    if ('job' in prop && !validProgress(prop.job, new Set(['out', 'remaining', 'name', 'ownerUid']))) return false;
+    if ('dryJob' in prop && !validProgress(prop.dryJob, new Set(['remaining', 'ownerUid']))) return false;
     if ('res' in prop && !validProgress(prop.res, new Set(['id', 'remaining', 'total']))) return false;
-    if ('cook' in prop && !validProgress(prop.cook, new Set(['out', 'name', 'remaining', 'total']))) return false;
+    if ('cook' in prop && !validProgress(prop.cook, new Set(['out', 'name', 'remaining', 'total', 'ownerUid']))) return false;
     return true;
   }
 
@@ -75,7 +76,14 @@
       if (!plainObject(value) || Object.keys(value).some(key => !WORLD_KEYS.has(key)) || !Array.isArray(value.cells) || value.cells.length < 1 || value.cells.length > 400) return false;
       if (!value.cells.every(cellKey) || new Set(value.cells).size !== value.cells.length) return false;
       const cells = new Set(value.cells);
-      if (!Array.isArray(value.props) || value.props.length > 1500 || !value.props.every(prop => validProp(prop, cells))) return false;
+      if (!Array.isArray(value.props) || value.props.length > 1500) return false;
+      const propIds = new Set();
+      for (const prop of value.props) {
+        if (!validProp(prop, cells)) return false;
+        const id = `${prop.t}:${Number(prop.level) || 0}:${Number(prop.x).toFixed(3)}:${Number(prop.z).toFixed(3)}`;
+        if (propIds.has(id)) return false;
+        propIds.add(id);
+      }
       if (value.floors !== undefined && (!Array.isArray(value.floors) || value.floors.length > 800 || !value.floors.every(k => cellKey(k) && cells.has(k)) || new Set(value.floors).size !== value.floors.length)) return false;
       if (value.decks !== undefined) {
         if (!Array.isArray(value.decks) || value.decks.length > 800) return false;
@@ -87,6 +95,7 @@
       }
       if (value.fences !== undefined) {
         if (!Array.isArray(value.fences) || value.fences.length > 1600) return false;
+        const fenceIds = new Set();
         for (const fence of value.fences) {
           if (!plainObject(fence) || Object.keys(fence).some(key => !FENCE_KEYS.has(key)) || !FENCE_TYPES.has(fence.t) || typeof fence.k !== 'string' || fence.k.length > 40) return false;
           if (!(fence.ax === 0 || fence.ax === 1 || fence.ax === false || fence.ax === true)) return false;
@@ -96,6 +105,9 @@
           if ('p' in fence && !finite(fence.p)) return false;
           if ('c' in fence && !finite(fence.c)) return false;
           if ('level' in fence && (!Number.isInteger(fence.level) || fence.level < 0 || fence.level > 2)) return false;
+          const id = `${fence.t}:${Number(fence.level) || 0}:${fence.k}:${Number(fence.x).toFixed(3)}:${Number(fence.z).toFixed(3)}`;
+          if (fenceIds.has(id)) return false;
+          fenceIds.add(id);
         }
       }
       if (value.rg !== undefined) {

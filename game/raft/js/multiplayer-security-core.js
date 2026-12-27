@@ -8,6 +8,7 @@ const WEAPONS = Object.freeze({
   parang: Object.freeze({ damage: 14, range: 3.4, cooldown: 450 }),
   tombak: Object.freeze({ damage: 20, range: 4.6, cooldown: 700 }),
   kapak: Object.freeze({ damage: 26, range: 3.4, cooldown: 900 }),
+  kapakbesi: Object.freeze({ damage: 32, range: 3.5, cooldown: 850 }),
   tombakbesi: Object.freeze({ damage: 34, range: 4.8, cooldown: 800 }),
   busur: Object.freeze({ damage: 18, range: 40, cooldown: 900 }),
   belati: Object.freeze({ damage: 10, range: 2.8, cooldown: 280 }),

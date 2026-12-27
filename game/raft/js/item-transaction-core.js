@@ -6,9 +6,18 @@ const Trade = require('./npc.js');
 const crypto = require('node:crypto');
 const REQUEST_ID = /^[a-zA-Z0-9_-]{12,64}$/;
 const HISTORY_LIMIT = 128;
-function createLedger(inventoryState) {
+function createLedger(inventoryState, persistedReceipts = []) {
   if (!Inventory.validate(inventoryState)) throw new TypeError('Inventory state tidak valid');
-  return { state: inventoryState, history: new Map() };
+  const history = new Map();
+  if (Array.isArray(persistedReceipts)) {
+    for (const receipt of persistedReceipts.slice(-HISTORY_LIMIT)) {
+      const id = typeof receipt === 'string' ? receipt : receipt && receipt.id;
+      if (typeof id !== 'string' || !REQUEST_ID.test(id)) continue;
+      const ok = typeof receipt === 'string' ? true : receipt.ok === true;
+      history.set(id, { persisted: true, ok, requestId: id });
+    }
+  }
+  return { state: inventoryState, history };
 }
 function response(ledger, requestId, result, extra = {}) {
   const payload = { ok: !!result.ok, requestId, revision: ledger.state.revision, inventoryState: ledger.state, inventory: Inventory.toLegacy(ledger.state), durability: Inventory.durabilityMap(ledger.state), ...extra };
@@ -20,9 +29,16 @@ function apply(ledger, request, context = {}) {
   if (!request || typeof request !== 'object' || !REQUEST_ID.test(request.requestId || '') || !Number.isSafeInteger(request.baseRevision) || request.baseRevision < 0 || typeof request.action !== 'string')
     return { ok: false, requestId: request && request.requestId, reason: 'Format transaksi tidak valid.' };
   const prior = ledger.history.get(request.requestId);
-  if (prior) return { ...prior, replayed: true };
+  if (prior) {
+    if (prior.persisted) {
+      const current = response(ledger, request.requestId, { ok: prior.ok,
+        reason: prior.ok ? undefined : 'Permintaan ini sudah diproses sebelumnya.' });
+      return { ...current, replayed: true };
+    }
+    return { ...prior, replayed: true };
+  }
   if (request.baseRevision !== ledger.state.revision) return { ok: false, requestId: request.requestId, reason: 'Inventaris berubah. Sinkronkan ulang sebelum mencoba lagi.', revision: ledger.state.revision, inventoryState: ledger.state, inventory: Inventory.toLegacy(ledger.state), durability: Inventory.durabilityMap(ledger.state) };
-  let next = ledger.state, extra = {}, result = { ok: false, reason: 'Jenis transaksi tidak didukung.' };
+  let next = ledger.state, extra = {}, result = { ok: false, reason: 'Jenis transaksi tidak didukung.' }, worldApplied = null;
   const createId = context.createId || (() => crypto.randomBytes(16).toString('hex'));
   if (request.action === 'craft') {
     const recipe = ItemSystem.recipes()[request.recipeId];
@@ -101,8 +117,28 @@ function apply(ledger, request, context = {}) {
     const changed = Inventory.damage(next, request.instanceUid, request.amount);
     if (!changed.ok) result = { ok: false, reason: changed.reason };
     else { next = changed.state; extra.damage = { broken: changed.broken, itemId: changed.itemId, instanceUid: changed.instanceUid, durability: changed.durability }; result = { ok: true }; }
+  } else if (request.action === 'world') {
+    if (typeof request.worldAction !== 'string' || typeof context.applyWorldAction !== 'function') result = { ok: false, reason: 'Aksi dunia tidak diizinkan.' };
+    else {
+      const applied = context.applyWorldAction(request, next);
+      if (!applied || !applied.ok || !Inventory.validate(applied.inventoryState || next)) result = { ok: false, reason: applied?.reason || 'Aksi dunia ditolak.' };
+      else {
+        next = applied.inventoryState || next;
+        worldApplied = applied;
+        if (applied.propUpdate) extra.propUpdate = applied.propUpdate;
+        if (applied.treeUpdate) extra.treeUpdate = applied.treeUpdate;
+        if (applied.damage) extra.damage = applied.damage;
+        if (applied.floraUpdate) extra.floraUpdate = applied.floraUpdate;
+        if (applied.worldUpdate) extra.worldUpdate = applied.worldUpdate;
+        extra.worldAction = request.worldAction;
+        result = { ok: true };
+      }
+    }
   }
-  if (result.ok) next = { ...next, revision: next.revision + 1 };
+  if (result.ok) {
+    next = { ...next, revision: next.revision + 1 };
+    if (worldApplied && typeof context.commitWorld === 'function') context.commitWorld(worldApplied);
+  }
   ledger.state = next;
   const out = response(ledger, request.requestId, result, extra);
   ledger.history.set(request.requestId, out);

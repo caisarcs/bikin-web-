@@ -1,0 +1,29 @@
+{
+  "source_archive": "proyek-F11.14-hotfix-hiu-kail-item-hanyut.zip",
+  "files": [
+    {
+      "file": "game/raft/index.html",
+      "sha256": "698fc263e9adcc997c0f5de3debe38d30e1f8bfbc2a07d56e97a8e1f591777f3"
+    },
+    {
+      "file": "game/raft/js/item-drop-core.js",
+      "sha256": "de0d7d71ea251e9024d8b665dd73565210c121c870c0e2b3349b2d585e85cc29"
+    },
+    {
+      "file": "game/raft/js/raft.js",
+      "sha256": "b66b9fc30e63792279daea47d6836841280ec0b4dcfdbf1dcd85dd1ad99bffbd"
+    },
+    {
+      "file": "index.js",
+      "sha256": "45609482567c8cc454d6a4d481660c5743a7e04cdf6fafec0e2e901a975ae21a"
+    },
+    {
+      "file": "package.json",
+      "sha256": "63368f754f512787b40d0155ca04e4d4912f701a8899e4a98412a4a551bef89d"
+    },
+    {
+      "file": "tests/item-drop-core.test.js",
+      "sha256": "726115348e8a19b4e81b79c6ee1e03bf48f8e81fc2c2a6b222e8ade4e245a9aa"
+    }
+  ]
+}

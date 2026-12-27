@@ -35,7 +35,7 @@ assert.equal(Object.hasOwn(incoming[0], 'job'), false, 'input tidak dimutasi');
 assert.equal(Object.hasOwn(merged[0], 'job'), false, 'field yang tidak diketahui tidak ditambahkan');
 assert.equal(existing[0].storage.kayu, 8, 'data existing tidak dimutasi');
 assert.deepEqual(WORLD.mergeMissingProps([], existing), []);
-assert.match(raftSource, /const hs=\(\)=>RAFT_WORLD_STATE\.signature\(wsn\(\)\)/, 'game memakai signature snapshot penuh');
+assert.match(raftSource, /const hs=\(\)=>\{const w=wsn\(\);w\.props=\(w\.props\|\|\[\]\)\.map\(p=>\{const q=\{\.\.\.p\};for\(const key of \['storage','crop','job','dryJob','cook','tank'\]\)delete q\[key\];return q\}\);return RAFT_WORLD_STATE\.signature\(w\)\}/, 'hash snapshot mengecualikan timer dan state item yang dikuasai server agar tidak memicu broadcast rakit berulang');
 assert.match(raftSource, /w\.props=RAFT_WORLD_STATE\.mergeMissingProps\(w\.props\|\|\[\],props\)/, 'snapshot remote diperlakukan sebagai sumber utama');
 assert.doesNotMatch(raftSource, /if\(o\[k\]!==undefined\)p\[k\]=o\[k\]/, 'state lokal lama tidak menimpa state server');
 assert.match(raftHtml, /world-state-core\.js[\s\S]*raft\.js/, 'helper dimuat sebelum gameplay');

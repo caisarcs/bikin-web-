@@ -317,3 +317,57 @@ Transaksi server-authoritative sudah mencakup jalur penting di atas, tetapi belu
 Riwayat idempotensi request disimpan di memori dan dibatasi 128 request, bukan sebagai journal permanen per transaksi. Revision inventaris persisten memberi perlindungan untuk request lama dengan revision lama setelah restart; uji ini tidak sama dengan pengujian penetrasi eksternal menyeluruh. Uji gameplay visual browser/Android/HP, dua perangkat nyata, beban serentak multi-pemain, dan audit keamanan eksternal **belum dilakukan**.
 
 **Status addendum:** B2.1 dan jalur inti B2.2–B2.4 telah diimplementasikan dan lulus tes otomatis/integrasi yang tercantum. Bagian 2 **belum 100% tuntas** sampai semua jalur mutasi lokal dipindahkan/diamankan dan pengujian gameplay/perangkat nyata diselesaikan.
+
+---
+
+## Addendum B2.5 — Otoritas server untuk dunia, panen, proses, konstruksi, loot, dan hewan (26 Desember 2026)
+
+Addendum ini adalah status terkini dan **menggantikan daftar jalur belum dipindahkan pada addendum B2.1–B2.4**. Semua aksi berikut kini memiliki jalur online server-authoritative. Mode offline tetap memakai mekanisme lokal yang kompatibel.
+
+### Panen pohon dan tumbuhan
+- Tebang pohon memakai aksi transaksi `chopTree`. Server memvalidasi pulau, slot pohon deterministik, jarak posisi pemain, kepemilikan kapak, jumlah hit, kapasitas inventaris, hadiah, dan durability instance kapak.
+- Panen tumbuhan memakai `gatherFlora`. Server memvalidasi pulau, slot tumbuhan, jarak, status sudah dipanen, tabel hadiah berdasarkan jenis tumbuhan, dan kapasitas inventaris.
+- Status pohon/tumbuhan tersimpan pada `world.json`, dikirim saat pemain join, dan disinkronkan ke klien melalui `TH`/`FU`. Permintaan panen ulang ditolak.
+
+### Memasak, peleburan, pengeringan, dan pemurnian
+- Memulai proses grill/panci/juicer, smelting, pengeringan bata, dan pemurnian air memakai `startStation`; bahan hanya dipotong pada ledger server.
+- Timer proses dan pertumbuhan tanaman berjalan di `WorldAuthority.advanceWorld()` pada server. Klien online tidak menjalankan pemberian hasil proses lokal.
+- Klaim hasil memakai `collectProcess`; server memastikan timer selesai dan hanya pemilik proses yang boleh mengambil hasil. Tanaman menyimpan `ownerUid` yang sama untuk pupuk/panen.
+- Stasiun dengan proses aktif tidak dapat dibongkar sebelum selesai.
+
+### Transfer peti dan gudang
+- Transfer masuk/keluar memakai transaksi atomik `storageTransfer` yang menyentuh ledger inventaris dan state peti/gudang pada operasi yang sama.
+- Server memvalidasi jenis objek, ID item, jumlah, batas 20 jenis item aktif, jumlah tersimpan, ketersediaan inventaris, kapasitas berat, dan jarak interaksi.
+- Kegagalan validasi tidak mengubah inventaris maupun storage. Transfer bersaing memakai revision ledger, sehingga permintaan stale/replay tidak dapat menggandakan isi.
+
+### Konstruksi, pembongkaran, dan refund
+- Snapshot rakit yang diubah hanya diterapkan setelah host menyetujui; biaya dibebankan ke ledger pemain pengusul, bukan pemain yang sekadar menyampaikan persetujuan.
+- `WorldAuthority.buildDelta()` menghitung biaya dari perbedaan struktur server-sebelumnya dan snapshot baru. Penghapusan struktur menghasilkan refund terhitung di server; isi peti/gudang yang dibongkar juga dikembalikan ke inventaris.
+- Pondasi utama tidak dapat dihapus. Bangunan dengan tanaman/proses aktif tidak dapat dibongkar. Kapasitas inventaris dicek sebelum refund diterapkan.
+- State dinamis pada bangunan yang sudah ada selalu berasal dari snapshot server. Bangunan baru dibersihkan dari storage/crop/job/cook/tank/fuel yang dikirim klien; peti baru selalu kosong dan penyiram baru mulai dengan tangki kosong.
+- Snapshot dengan ID struktur duplikat, tipe tak dikenal, revisi dunia stale, atau biaya yang tidak mampu dibayar ditolak/dikoreksi.
+
+### Loot lingkungan dan interaksi hewan
+- Loot hanyut/ocean loot dibuat oleh server dari tabel `rollEnvironment('ocean')`, lalu menjadi world drop ber-ID yang dapat diambil satu kali melalui transaksi pickup.
+- Loot peti pulau tetap ditentukan generator server dan termasuk loot kontekstual biome. Tebang pohon serta panen flora menghasilkan item dari server ledger; loot mob ditentukan `MobLoot.roll()` di server.
+- Serangan mob memvalidasi pulau, jarak, cooldown, senjata yang benar-benar dimiliki, amunisi busur, damage, durability, kematian mob, dan hadiah loot pada server.
+- Serangan hiu (`target: shark`) memvalidasi posisi pemain di air, jarak, arah hadap, senjata, amunisi, cooldown, durability, damage, status mati/respawn, serta reward/drops. Posisi, HP, flee/bite/dead state hiu disimulasikan dan disiarkan oleh server.
+- Hadiah yang tidak muat dalam inventaris pada jalur mob/hiu dapat dijatuhkan sebagai entitas dunia server dengan klaim satu kali.
+
+### Persistensi dan perlindungan replay
+- `world.json` menyimpan item drop fisik, status panen pohon/flora, state hiu, state rakit, dan state eksplorasi. `players.json` menyimpan `inventoryState` instance/revision dan receipt request ID.
+- Receipt idempotensi terakhir (maksimal 128 per pemain) dipersistenkan bersama profil, lalu dimuat ulang setelah restart. Request ID yang sudah tercatat tidak mengeksekusi mutasi lagi. Revision ledger juga membuat request dengan revision lama ditolak.
+- Snapshot `P` berikutnya tidak dapat mengganti inventaris, gear yang tidak dimiliki, atau riset yang telah tersimpan di profil server. Impor pertama format profil lama tetap menjadi jalur migrasi kompatibilitas; data awal itu harus diperlakukan sebagai trusted legacy import.
+
+### Tes dan hasil
+- `tests/raft-world-authority-core.test.js` sekarang masuk perintah `npm test`, mencakup pemotongan bahan, crop ownership/timer, proses stasiun, peti, konstruksi/refund, bangunan baru dengan state palsu, timer penyiram, panen flora/pohon, serta validasi ID struktur duplikat.
+- `tests/server-integration.test.js` menguji dua klien WebSocket, transaksi peti/stasiun/panen, gerak pulau realistis, klaim panen ulang, snapshot inventaris palsu, crafting replay, drop/pickup satu kali, restart/receipt, combat mob, dan serangan hiu dengan damage klien palsu.
+- `tests/world-state-core.test.js` diperbarui untuk memastikan signature sinkronisasi rakit mengabaikan timer/state dinamis yang dimiliki server, agar tick tanaman/stasiun tidak memicu broadcast snapshot rakit penuh berulang.
+- **PASS:** `npm test` seluruh suite proyek, termasuk `server-integration` dan `raft-world-authority-core`. `node --check` pada `index.js`, modul otoritas/transaksi, dan tes integrasi juga PASS.
+
+### Batas verifikasi yang masih berlaku
+- Impor pertama snapshot rakit/profil legacy masih dipertahankan untuk kompatibilitas save lama; data awal itu merupakan batas kepercayaan migrasi. Setelah world/profile server terbentuk, perubahan normal harus melewati aturan server di atas.
+- Riwayat receipt idempotensi dibatasi 128 ID terakhir per pemain, bukan event journal tanpa batas. Save/restart dan replay dalam cakupan tes telah diuji, tetapi bukan audit penetrasi eksternal.
+- Pengujian otomatis/integrasi berjalan pada Node di lingkungan kerja. Pengujian visual gameplay interaktif, Android/perangkat nyata, banyak pemain pada jaringan nyata, beban server jangka panjang, dan audit keamanan eksternal belum dilakukan.
+
+**Status B2.5:** seluruh lima kelompok pekerjaan yang diminta telah memiliki implementasi server-authoritative dan lulus tes otomatis/integrasi. **Status BAGIAN 2: implementasi dan regresi kode selesai untuk cakupan yang diaudit; jangan disebut 100% terverifikasi sebelum uji browser/Android/perangkat nyata dan audit multiplayer eksternal dilakukan.**

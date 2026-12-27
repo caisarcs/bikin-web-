@@ -538,3 +538,79 @@ F8 berikutnya berfokus pada world/exploration. Sebelum implementasi, audit ulang
 
 ### Batas status
 Belum semua mutasi item gameplay lama dipindah ke ledger server: sumber loot sampah laut lama/pickup lingkungan, pohon dan panen, penanaman serta proses stasiun, transfer peti/gudang, konstruksi/pembongkaran/refund, dan beberapa jalur hewan/lingkungan masih perlu diaudit serta dipindahkan. History idempotensi bukan journal permanen. Belum ada pengujian langsung browser/Android, dua perangkat nyata, beban multi-pemain serentak, atau penetrasi eksternal. Dengan demikian **B2.1 dan jalur inti B2.2–B2.4 selesai untuk cakupan yang diuji, tetapi Bagian 2 tidak boleh diberi status 100%**.
+
+
+## B2.5 — Server authority untuk panen, stasiun, peti, konstruksi, loot, dan hewan (26 Desember 2026)
+
+**Status: implementasi server-authoritative pada lima kelompok pekerjaan selesai; seluruh `npm test` lulus. Uji perangkat/browser nyata dan audit eksternal belum dilakukan.** Rincian ada di `BAGIAN-2-ITEM-MATERIAL.md`, Addendum B2.5.
+
+- **Panen pohon/tumbuhan:** transaksi `chopTree` dan `gatherFlora` memvalidasi posisi pulau, slot, jarak, status panen sekali, hadiah, kapasitas, kepemilikan kapak, dan durability. Status panen persisten dan disinkronkan ke semua klien.
+- **Proses stasiun:** memasak grill/panci/juicer, peleburan, pengeringan, pemurnian, penanaman, pemupukan, dan panen memakai ledger server. Timer berjalan di server; proses dan tanaman menyimpan `ownerUid`; hanya pemilik yang dapat klaim hasil/panen.
+- **Peti/gudang:** deposit/withdraw memakai `storageTransfer` atomik, validasi item/jumlah/jenis storage/kapasitas/jarak, dan revision ledger. Isi dan inventaris tidak berubah bila transaksi gagal.
+- **Konstruksi/pembongkaran/refund:** host menyetujui proposal; biaya dibebankan pada ledger pengusul. Server menghitung delta struktur dan refund, mengembalikan isi peti yang dibongkar, memblokir pondasi utama dan bangunan yang masih berproses, serta membuang state palsu dari bangunan baru.
+- **Loot dan hewan:** ocean loot menjadi world drop server; cache pulau, loot mob, pohon, flora, dan hiu masuk ledger/drops server. Combat mob/hiu menghitung jarak, arah, cooldown, kepemilikan senjata, amunisi, damage, durability, kematian, dan hadiah di server.
+- Persistensi status panen, item drops, hiu, inventory instance, revision, dan hingga 128 receipt transaksi per pemain. Replay ID tersimpan tidak mengeksekusi ulang reward setelah restart. Snapshot profil selanjutnya tidak dapat mengganti inventaris, gear tak dimiliki, atau riset server.
+- Menambahkan `tests/raft-world-authority-core.test.js` ke `npm test`, memperluas `tests/server-integration.test.js` untuk panen/stasiun/storage/loot/combat hiu, dan menyesuaikan `tests/world-state-core.test.js` untuk signature snapshot yang tidak dipicu timer server.
+- **PASS:** `npm test` seluruh suite proyek setelah semua perubahan, termasuk integrasi dua klien; pemeriksaan sintaks file server, otoritas dunia, transaksi, dan test integrasi.
+
+**Batas yang belum boleh disamarkan:** impor pertama save legacy masih dipercaya sebagai jalur migrasi; receipt dibatasi 128 ID terakhir; tidak ada uji manual browser/Android/perangkat nyata, beban banyak pemain di jaringan nyata, atau audit penetrasi eksternal. Karena batas ini, Bagian 2 telah selesai dari sisi implementasi dan tes otomatis untuk daftar tugas B2.1–B2.5, tetapi belum 100% terverifikasi di lingkungan gameplay nyata.
+
+## Organisasi dokumentasi
+Dokumentasi fitur dan catatan pengerjaan tingkat proyek dikumpulkan di folder `Catatan/`. Indeks tersedia di `Catatan/README.md`. `PROGRESS.md` tetap berada di direktori utama sebagai ringkasan status.
+
+## Hotfix — hiu, kail, dan loot hanyut (27 Desember 2026)
+
+- Server kini mengecualikan pemain yang benar-benar berpijak pada sel rakit dari target serangan hiu. Klien mengirim status pijakan; server memeriksa kembali posisi terhadap sel rakit yang tersimpan. Pemain di air/tanpa pijakan rakit tetap bisa diserang.
+- Pickup kail mengirim metode `hook`; server menyamakan jangkauan dengan mekanik kail klien (34 unit, atau 48 unit dengan Hook Besi). Loot yang benar-benar mengapung dapat diambil melintasi batas indeks pulau dalam jangkauan kail, sedangkan drop darat tetap terikat pulau asal.
+- Entitas loot laut menyimpan flag `floating` hingga save/load dan update klien. Model loot memakai objek 3D khusus dan animasi mengikuti gelombang; mesh buah yang sebelumnya tidak ditambahkan ke grup telah diperbaiki.
+- Tes baru `tests/shark-target-core.test.js`; `tests/item-drop-core.test.js` dan `tests/raft-interaction-ui.test.js` diperluas; seluruh `npm test` lulus.
+- Detail: `Catatan/Perbaikan/FIX-HIU-KAIL-ITEM-HANYUT.md`. Pengujian visual/perangkat nyata tetap perlu dilakukan.
+
+
+## Hotfix — AI hiu halus, loot laut hanyut, dan bayangan pulau (27 Desember 2026)
+
+**Status: patch dan regresi otomatis lulus.** Browser visual/Android belum terverifikasi. Rincian: `Catatan/Perbaikan/FIX-HIU-ITEM-LAUT-SHADOW-PULAU.md`.
+
+- Hiu server dan mode lokal kini memakai `shark-motion-core.js`: target server dipertahankan sampai target lain jelas lebih dekat, gerak memakai akselerasi, dan heading dibelokkan bertahap. Klien multiplayer menginterpolasi snapshot server, termasuk animasi gigitan, agar gerak tidak snap tiap 250 ms.
+- Loot laut multiplayer meningkat dari batas 30 menjadi **64 drop terapung aktif**; spawn lebih sering (3,5–5,7 detik), sampai tiga draw per kejadian, dan lokasi disebar 18–46 meter dari pemain di laut. Loot lokal/offline menjadi 32 item awal, cap 48, dengan sebaran dan vektor drift bervariasi.
+- Drop terapung menyimpan velocity `vx/vz`; `ItemDrops.driftFloating()` menggerakkan item di server, dan snapshot `IDM` membawa posisi/kecepatan untuk prediksi klien serta koreksi halus. Loot yang sudah hanyut lebih dari 120 meter dari semua pemain aktif dibersihkan setelah 45 detik agar cap 64 dapat diisi ulang. Pembatas pickup drop darat tidak dilonggarkan.
+- Mesh pulau mengaktifkan `castShadow` dan `receiveShadow`; pohon/flora juga ikut shadow map. Karena mode first-person tidak memiliki mesh badan, ditambahkan shadow-only mannequin dengan `customDepthMaterial` yang mengikuti pemain dan aktif di rakit maupun pulau, tetapi tidak saat berenang/mengendarai perahu.
+- Refresh shadow map untuk profil coarse ditingkatkan dan kamera bayangan diperlebar agar objek pulau di sekitar pemain tertangkap.
+- Tes baru: `tests/shark-motion-core.test.js` dan `tests/raft-world-visual-regression.test.js`; `tests/item-drop-core.test.js` diperluas untuk drift dan velocity. `npm test` seluruh suite proyek lulus.
+- Plugin dipakai untuk navigasi graf kode dan referensi Three.js. Catatan versi: Graphify index berusia sekitar 11 hari; Context7 mengembalikan dokumen r160, bukan r128. Tidak dipakai sebagai bukti runtime.
+- **NOT TESTED:** visual browser interaktif, Android/HP, GPU nyata, dan jaringan multiplayer perangkat nyata. Chromium headless gagal selesai karena inisialisasi GPU/GL sandbox; tidak ada klaim visual yang tidak teruji.
+- Checkpoint sumber sebelum patch: `backup/f11-20261227-shark-ocean-shadow-baseline/` dengan manifest SHA-256. Folder `data/`, `node_modules/`, seluruh backup lama, dan halaman non-Raft dipertahankan.
+
+## Hotfix — populasi item terkendali dan render item per klien (27 Desember 2026)
+
+**Status: implementasi dan seluruh `npm test` PASS.** Hotfix ini menggantikan setelan loot 64 item pada catatan hotfix sebelumnya.
+
+- Populasi loot laut multiplayer diturunkan dari cap 64 menjadi **18 aktif global**, satu draw per spawn, interval sekitar 9–13,5 detik, dan radius spawn 22–42 unit.
+- Populasi lokal/offline diatur menjadi 12 item awal, cap 18, dengan respawn 7,5–12,5 detik. Ini mencegah lautan dipenuhi item dalam beberapa detik.
+- Modul baru `game/raft/js/item-drop-visibility-core.js` melakukan interest filtering: tiap klien mendapat paling banyak 48 drop terdekat dalam radius 82 unit. Drop tanah tetap dibatasi pulau yang sama; item dunia yang di luar area klien tetap ada pada state server.
+- Server mengirim snapshot per klien `DS` (dua karakter) tiap satu detik, termasuk array kosong untuk merekonsiliasi drop yang keluar dari area minat. Paket join dan event drop langsung juga dibatasi menurut area klien.
+- Perbaikan protokol: snapshot sebelumnya memakai `IDM`, tetapi parser hanya menerima message type maksimal dua karakter. `DS` sekarang lolos parser dan mengirim update posisi/velocity arus.
+- Klien melakukan frustum culling item dengan `THREE.Frustum.intersectsSphere` dan batas jarak 58 unit untuk coarse/mobile atau 82 unit desktop. Objek disembunyikan lewat `visible=false`, bukan dihapus dari state; item yang sedang dikail/menunggu transaksi tetap terlihat.
+- Tes baru `tests/item-drop-visibility-core.test.js`; tes visual diperluas untuk culling/populasi/snapshot; tes integrasi server diperluas untuk verifikasi drop dekat/jauh dan reconnect berdasarkan area minat.
+- **PASS:** `node --check` pada `index.js`, `game/raft/js/raft.js`, dan modul visibility; `npm test` seluruh suite proyek termasuk integrasi dua klien.
+- Plugin Graphify dipakai untuk penelusuran area kode; Context7 dipakai untuk referensi Three.js. Dokumen Context7 yang dikembalikan berlabel r160, sehingga kecocokan runtime diverifikasi langsung terhadap Three.js r128 lokal (`Frustum.intersectsSphere` tersedia).
+- **NOT TESTED:** visual runtime interaktif, Android/HP, dan performa FPS pada GPU fisik.
+- Detail: `Catatan/Perbaikan/FIX-ITEM-FLOOD-CLIENT-VISIBILITY.md`.
+
+
+## Hotfix — online-only + diagnostik layar dunia hitam (27 Desember 2026)
+
+**Status: implementasi + tes otomatis lulus; visual perangkat nyata belum terverifikasi.**
+
+- Mode offline/single-player dinonaktifkan. Halaman statis menampilkan gate; sesi harus masuk melalui server multiplayer. Saat koneksi putus, simulasi dijeda sampai reconnect berhasil. LocalStorage tetap dipakai sebagai cache sementara, bukan mode offline.
+- Shader langit: `smoothstep(.45, -.05, s.y)` yang edge-nya terbalik diganti `1.0 - smoothstep(-.05, .45, s.y)` untuk shader desktop dan coarse/mobile.
+- Render loop sekarang menangkap error pada simulasi, shadow update, WebGL render, dan graphics postpass secara terpisah; diagnostic banner mengungkap error yang sebelumnya berpotensi menghentikan render tanpa feedback. Event WebGL context lost/restored ditangani.
+- Tes `tests/raft-online-only-render-fix.test.js` ditambahkan ke `npm test`.
+- Graphify digunakan untuk alur render/sesi multiplayer; Context7 mengembalikan dokumentasi Three.js r160, bukan r128, jadi tidak digunakan untuk menyalin API modern ke proyek.
+- **NOT TESTED:** tampilan browser interaktif, Android/Mali-G615, FPS fisik, dan multiplayer antarperangkat. Browser di lingkungan kerja tidak dapat membuka localhost/file lokal karena kebijakan akses.
+## Hotfix 27-12-2026 — Shark Blend dan Ocean Loot Visibility
+- Memperbaiki `sharkAttackBlend is not defined` dengan state blend pada `shark.userData.attackBlend`.
+- Memperdekat spawn loot laut dari radius 22–42 menjadi 10–26 unit agar lebih mudah terlihat dari rakit.
+- Interval spawn loot laut menjadi 8–11 detik; batas populasi tetap 18 item.
+- Menambahkan tes regresi scope blend hiu dan jarak spawn loot.
+- `npm test`: seluruh tes lulus. Verifikasi visual Android masih diperlukan.
