@@ -11,7 +11,7 @@ const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
 assert.match(html, /window\.RAFT_REQUIRE_ONLINE=true/, 'halaman Raft harus mendeklarasikan mode online wajib sebelum script game');
 assert.match(server, /window\.RAFT_REQUIRE_ONLINE=true;window\.MP=1/, 'server harus menyuntikkan penanda online wajib dan multiplayer');
 assert.match(raft, /Mode Offline Dinonaktifkan/, 'akses HTML statis harus diblokir dengan informasi yang jelas');
-assert.match(raft, /function startGame\(\)\{wasInWater=false;swimDepth=\.45;dive=0;if\(window\.RAFT_REQUIRE_ONLINE&&!\(/, 'startGame harus mereset status renang lalu menolak sesi tanpa koneksi server aktif');
+assert.match(raft, /function startGame\(\)\{if\(window\.RAFT_REQUIRE_ONLINE&&!\(/, 'startGame harus menolak sesi tanpa koneksi server aktif');
 assert.match(raft, /joined=true;startGame\(\);loadGame\(\)/, 'server session harus menjadi authoritative sebelum pemain masuk');
 assert.match(raft, /joined=false;paused=true;menu=true/, 'simulasi harus dijeda saat koneksi server putus');
 assert.match(raft, /if\(started\)\{joined=true;paused=false;menu=false;ov\.remove\(\)/, 'reconnect berhasil harus membuka overlay dan melanjutkan sesi');

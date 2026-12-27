@@ -88,7 +88,7 @@
     if (!m.isMeshStandardMaterial) return;
     const u = m.userData; if (u.gfxV === ver) return; u.gfxV = ver;
     if (FX.rf) { const intensity = ctx.water && m === ctx.water.material ? (FX.rf === 2 ? 1.6 : 1.25) : .8; if (m.envMapIntensity !== intensity) m.envMapIntensity = intensity; }
-    if (FX.px) { if (!m.bumpMap && !u.rb) { m.bumpMap = bump || (bump = makeBump()); m.bumpScale = .9; u.rb = 1; m.needsUpdate = true; } }
+    if (FX.px) { if (!m.normalMap && !m.bumpMap && !u.rb) { m.bumpMap = bump || (bump = makeBump()); m.bumpScale = .9; u.rb = 1; m.needsUpdate = true; } }
     else if (u.rb) { m.bumpMap = null; u.rb = 0; m.needsUpdate = true; }
   }
   function visit(o) { const m = o.material; if (!m) return; if (Array.isArray(m)) { for (let i = 0; i < m.length; i++) fixMat(m[i]); } else fixMat(m); }
@@ -162,6 +162,8 @@
     if (R.shadowMap.type !== type) { R.shadowMap.type = type; recompileAll(); }
     R.shadowMap.needsUpdate = true;
     R.toneMappingExposure = cur.exposure;
+    // Atmosfer adalah ShaderMaterial terpisah dari material objek; update uniform tanpa compile ulang shader.
+    if (ctx.sky && ctx.sky.material && ctx.sky.material.uniforms && ctx.sky.material.uniforms.aq) ctx.sky.material.uniforms.aq.value = cur.atmosphereQuality | 0;
     R.domElement.style.filter = GRADE[cur.colorGrade] || ''; vg.style.display = cur.colorGrade ? 'block' : 'none';
     fxApply();
   }
@@ -207,7 +209,7 @@
       if (o.geometry && !o.isSprite && o.geometry.dispose) o.geometry.dispose();   // geometri Sprite dipakai bersama
       const m = o.material; if (!m) return;
       const list = Array.isArray(m) ? m : [m];
-      for (let i = 0; i < list.length; i++) { const x = list[i]; if (x.isSpriteMaterial && x.map && x.map.dispose) x.map.dispose(); if (x.dispose) x.dispose(); }
+      for (let i = 0; i < list.length; i++) { const x = list[i]; if (window.RaftPBR && window.RaftPBR.forget) window.RaftPBR.forget(x); if (x.isSpriteMaterial && x.map && x.map.dispose) x.map.dispose(); if (x.dispose) x.dispose(); }
     });
   }
 
@@ -235,7 +237,9 @@
         ROW('Shadow', OPT('shadowQuality', ['Mati', 'Rendah (512)', 'Sedang (1024)', 'Tinggi (2048)', 'Ultra (4096)'], c.shadowQuality)) +
         ROW('Eksposur', RNG('exposure', sc.exposure, c.exposure)) + ROW('Warna sinematik', OPT('colorGrade', ['Mati', 'Ringan', 'Kuat'], c.colorGrade)) +
         ROW('Refleksi', OPT('reflection', ['Mati', 'Rendah', 'Tinggi'], c.reflection)) + ROW('Bloom', OPT('bloom', ['Mati', 'Normal', 'Kuat'], c.bloom)) +
-        ROW('Motion blur', CHK('motionBlur', c.motionBlur)) + ROW('Lens flare', CHK('lensFlare', c.lensFlare)) + ROW('Relief permukaan', CHK('surfaceRelief', c.surfaceRelief)) + '</div>';
+        ROW('Motion blur', CHK('motionBlur', c.motionBlur)) + ROW('Lens flare', CHK('lensFlare', c.lensFlare)) + ROW('Relief permukaan', CHK('surfaceRelief', c.surfaceRelief)) +
+        ROW('Atmosfer (Rayleigh + Mie)', OPT('atmosphereQuality', ['Basic', 'Low', 'High', 'Ultra'], c.atmosphereQuality)) +
+        '<div style="font-size:11px;opacity:.62;margin:2px 4px 8px">Ultra menambah haze, extinction, halo matahari, dan pendekatan multiple scattering. Basic mempertahankan langit ringan.</div></div>';
     }
     h += '<div><button data-reset="1" style="' + BS + OFF + '">↺ Reset grafik</button></div>';
     uiRoot.innerHTML = h;

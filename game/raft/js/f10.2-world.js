@@ -24,11 +24,11 @@ function dropPosition(drop){
   if(drop.island>=0){const q=window.ISX?.[drop.island];if(!q?.g)return null;return {parent:q.g,x:drop.x,y:Math.max(1.68,drop.y||1.68),z:drop.z,wx:q.g.position.x+drop.x,wz:q.g.position.z+drop.z}}
   return {parent:S,x:drop.x,y:Math.max(1.1,drop.y||1.1),z:drop.z,wx:drop.x,wz:drop.z};
 }
-function destroyVisual(id){const g=visuals.get(id);if(!g)return;g.parent?.remove(g);g.traverse(o=>{o.geometry?.dispose?.();if(Array.isArray(o.material))o.material.forEach(m=>m.dispose?.());else o.material?.dispose?.()});visuals.delete(id)}
+function destroyVisual(id){const g=visuals.get(id);if(!g)return;g.parent?.remove(g);g.traverse(o=>{o.geometry?.dispose?.();const release=m=>{window.RaftPBR?.forget?.(m);m?.dispose?.()};if(Array.isArray(o.material))o.material.forEach(release);else release(o.material)});visuals.delete(id)}
 function drawDrop(drop){
   if(!Core.validDrop(drop))return;const pos=dropPosition(drop);if(!pos)return;
   destroyVisual(drop.id);
-  const g=new T.Group(),wood=new T.MeshStandardMaterial({color:0x80522e,roughness:.9}),dark=new T.MeshStandardMaterial({color:0x3b281c,roughness:.9}),metal=new T.MeshStandardMaterial({color:0xb5a36c,metalness:.55,roughness:.45});
+  const g=new T.Group(),pbr=window.RaftPBR,make=(params,kind)=>pbr&&pbr.createMaterial?pbr.createMaterial(params,kind):new T.MeshStandardMaterial(params),wood=make({color:0x80522e,roughness:.9},'wood'),dark=make({color:0x3b281c,roughness:.9},'wood'),metal=make({color:0xb5a36c,metalness:.9,roughness:.28},'metal');
   const add=(geo,mat,x,y,z)=>{const m=new T.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;g.add(m)};
   add(new T.BoxGeometry(.88,.5,.7),wood,0,.28,0);add(new T.BoxGeometry(.94,.12,.76),dark,0,.58,0);add(new T.BoxGeometry(.08,.32,.08),metal,-.32,.28,.37);add(new T.BoxGeometry(.08,.32,.08),metal,.32,.28,.37);add(new T.BoxGeometry(.12,.12,.04),metal,0,.48,.39);
   g.position.set(pos.x,pos.y,pos.z);g.userData.deathDropId=drop.id;pos.parent.add(g);visuals.set(drop.id,g);

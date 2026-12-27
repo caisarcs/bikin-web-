@@ -21,7 +21,7 @@ game/raft/
 - Tanpa server Node.js (hosting statis): mode lokal, multiplayer nonaktif.
 
 ## Urutan script (index.html)
-`three.r128.min.js` → `three-fallback.js` → `core.js` → modul kerangka → `graphics-core.js` → `graphics.js` → `torch-core.js` → `demolition-core.js` → `world-state-core.js` → `player-state-core.js` → `raft.js`
+`three.r128.min.js` → `three-fallback.js` → `pbr-materials.js` → `core.js` → modul kerangka → `graphics-core.js` → `graphics.js` → `torch-core.js` → `demolition-core.js` → `world-state-core.js` → `player-state-core.js` → `raft.js`
 
 ## Obor (F3)
 - Crafting: 3 kayu + 2 daun + 1 plastik menghasilkan 1 obor.
@@ -104,14 +104,10 @@ Dunia kini memiliki delapan pulau cerita dan delapan pulau opsional dengan bioma
 - Pengujian browser/HP nyata tetap perlu dilakukan untuk memeriksa tata letak, rasa kemudi, dan rendering model 3D.
 
 
-## Babylon.js migration preview (F11.17)
-- Buka `/game/raft/babylon-preview.html` untuk menguji engine Babylon.js secara terpisah (air, rakit contoh, hiu, ikan, kamera touch, dan bayangan).
-- Ini belum mengganti renderer utama. Raft produksi masih berjalan di Three.js r128 sampai seluruh mesh, shader air/langit, raycast, instancing, efek grafis, dan regressi visual berhasil dipindahkan.
-- Rencana serta batasan migrasi: `BABYLON-MIGRATION.md`.
-
-
-## Migrasi renderer Babylon.js
-
-- Status bertahap, peta 54 jenis API Three.js dan urutan port: `BABYLON-API-MAP.md`.
-- Panduan teknis dan batas penggantian engine: `BABYLON-MIGRATION.md`.
-- Preview Babylon: `/game/raft/babylon-preview.html`.
+## Material PBR (F11.16)
+- `js/pbr-materials.js` membuat map prosedural yang dibagikan antar-material: albedo, normal, roughness, dan metalness (khusus logam). Map dibuat sekali saat halaman dimuat, bukan dibuat per objek.
+- Kayu dipetakan ke preset matte/berserat; batu, tanah, kain, dan tali ke preset kasar; plastik/cat ke preset semi-matte; besi/baja ke preset metalik; kaca tetap transparan tanpa map mikro-permukaan tambahan. Air tetap memakai normal map gelombang dan roughness sendiri agar animasi air tidak tertimpa preset material.
+- Preset awal: kayu 0,90/0,00; batu-kain-tali 0,95/0,00; plastik 0,45/0,02; logam 0,28/0,90; kaca 0,08/0,00 (roughness/metalness).
+- Pointer sentuh memakai map 128×128; desktop 256×256. Tekstur non-warna memakai `LinearEncoding`; albedo memakai `sRGBEncoding`. Map `aoMap` tidak dipaksakan karena mesh lama tidak menjamin UV channel kedua.
+- API debug: `RaftPBR.getSettings()`, `RaftPBR.getStats()`, dan `RaftPBR.setCategory('metal', { roughness: 0.35, metalness: 0.82 })`. Pengaturan kategori disimpan terpisah dari save dunia.
+- Ini adalah tekstur prosedural ringan, bukan paket scan PBR fotorealistik dari aset eksternal. Dampak visual/FPS tetap perlu diuji di browser dan GPU nyata.

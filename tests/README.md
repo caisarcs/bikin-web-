@@ -17,6 +17,7 @@
 - `torch-core.test.js` — resep obor, katalog bangunan, dan intensitas malam/siang.
 - `raft-torch-integration.test.js` — kontrak integrasi helper, inventaris, crafting, model, pemasangan, restore, dan save.
 - `three-fallback.test.js` — sintaks fallback dan dua jalur pemuatan (Three lokal tersedia/tidak tersedia).
+- `pbr-materials.test.js` — preset material Raft (kayu/batu-kain/plastik/logam/kaca), albedo/normal/roughness/metalness map, encoding, simpan-pengaturan, cleanup registry, serta urutan integrasi script.
 - `block-blast-drag-ui.test.js` — kontrak UI 8×8, pointer drag, ghost sesuai ukuran papan, animasi penempatan/clear/combo/rack/skor, dan reduced motion.
 - `npm test` menjalankan seluruh tes otomatis yang tersedia.
 

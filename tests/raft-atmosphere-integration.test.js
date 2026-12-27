@@ -1,0 +1,33 @@
+// Pemeriksaan kontrak integrasi shader atmosfer ke runtime Raft.
+const fs = require('fs');
+const path = require('path');
+const root = path.resolve(__dirname, '..');
+const read = p => fs.readFileSync(path.join(root, p), 'utf8');
+const raft = read('game/raft/js/raft.js');
+const html = read('game/raft/index.html');
+const gfx = read('game/raft/js/graphics.js');
+const core = read('game/raft/js/graphics-core.js');
+const pkg = JSON.parse(read('package.json'));
+let pass = 0, fail = 0; const bad = [];
+const t = (name, ok, info) => { if (ok) pass++; else { fail++; bad.push(name + (info ? ' -> ' + info : '')); } };
+const count = (s, re) => (s.match(re) || []).length;
+
+t('module atmosfer dimuat sebelum raft renderer', html.indexOf('./js/atmosphere-core.js') >= 0 && html.indexOf('./js/atmosphere-core.js') < html.indexOf('./js/raft.js'));
+t('runtime tetap memakai vendor Three.js r128', html.includes('./assets/vendor/three.r128.min.js') && !/babylon/i.test(html));
+t('sky dome mempertahankan ShaderMaterial di sisi belakang', raft.includes('new T.SphereGeometry(500,24,12)') && raft.includes('side:T.BackSide') && raft.includes('depthWrite:false'));
+t('desktop dan coarse shader mendeklarasikan uniform atmosphere quality/turbidity', count(raft, /uniform float t,cv,ng,aq,tb;/g) >= 3);
+t('shader menghitung Rayleigh phase 3/(16π)', count(raft, /\.0596831\*\(1\.\+mu\*mu\)/g) === 2);
+t('shader menghitung Mie/Henyey-Greenstein phase', count(raft, /\(1\.\-gg\)\/\(12\.5663706\*pow\(den,1\.5\)\)/g) === 2);
+t('shader memakai air-mass view dan solar path untuk extinction', count(raft, /viewAir|min\(18\.3,2\.\//g) >= 2 && raft.includes('sunPath=exp(-max(sunAir-1.,0.)'));
+t('sun disk punya limb darkening dan sunrise/sunset fade', raft.includes('float sunDisc=smoothstep(.99994,.999985,mu)') && raft.includes('float limb=.72+.28*sqrt'));
+t('moon disk, star field dan aurora lama tetap ada', raft.includes('moonDisc=smoothstep') && raft.includes('floor(d.xz*250.)') && raft.includes('au*1.15*ng*ng'));
+t('cloud layers dan procedural cloud FBM dipertahankan', raft.includes('float bk=smoothstep') && raft.includes('float fb(vec2 p)'));
+t('weather/time mengalir ke atmosfer setiap update', raft.includes('atmCore.evaluate({sunElevation:se,cloudCover:wea.cv,rain:wea.rn,fog:wea.fg,wind:wea.ws,quality:U.aq.value})'));
+t('sun direct light memakai transmission atmosfer', raft.includes('*(1-.72*wea.cv)*atm.sunTransmission'));
+t('atmospheric aerial perspective mengatur fog scene', raft.includes('(atm.fogDensity||(.0105+wea.fg))'));
+t('sky diberikan ke graphics controller untuk quality setting', raft.includes('GFX.attach({T,R,S,C,sun,sky,water:W') && gfx.includes('ctx.sky.material.uniforms.aq.value = cur.atmosphereQuality | 0'));
+t('panel Kustom exposes Basic/Low/High/Ultra', gfx.includes("OPT('atmosphereQuality', ['Basic', 'Low', 'High', 'Ultra']"));
+t('presets map quality Basic/Low/High/Ultra tanpa menghilangkan kunci lama', ['verylow','low','medium','high','extreme'].every(k => new RegExp(k + ':\\s*\\{[^}]*atmosphereQuality:').test(core)));
+t('regression tests masuk npm test', pkg.scripts.test.includes('atmosphere-core.test.js') && pkg.scripts.test.includes('raft-atmosphere-integration.test.js'));
+t('tanpa dependency runtime baru', Object.keys(pkg.dependencies).join(',') === 'express');
+console.log('raft-atmosphere-integration: lulus ' + pass + ', gagal ' + fail); bad.forEach(x => console.log('  GAGAL: ' + x)); process.exit(fail ? 1 : 0);

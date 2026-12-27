@@ -26,17 +26,18 @@
     { key: 'bloom', type: 'enum', options: [0, 1, 2], def: 1 },
     { key: 'motionBlur', type: 'bool', def: 0 },
     { key: 'lensFlare', type: 'bool', def: 1 },
-    { key: 'surfaceRelief', type: 'bool', def: 1 }
+    { key: 'surfaceRelief', type: 'bool', def: 1 },
+    { key: 'atmosphereQuality', type: 'enum', options: [0, 1, 2, 3], def: 2 }
   ];
   const BY_KEY = {}; SCHEMA.forEach(s => { BY_KEY[s.key] = s; });
   // Belum diimplementasikan (tidak ada di UI, tidak disimpan): peta jalan F3-F5.
   const PLANNED = ['renderDistance', 'shadowDistance', 'waterQuality', 'textureQuality', 'antiAliasing', 'ambientOcclusion', 'volumetricLighting', 'particleQuality', 'foliageQuality', 'postProcessing'];
   const PRESETS = {
-    verylow: { resolution: .5,   adaptiveResolution: 1, shadowQuality: 0, exposure: 1,    colorGrade: 0, reflection: 0, bloom: 0, motionBlur: 0, lensFlare: 0, surfaceRelief: 0 },
-    low:     { resolution: .75,  adaptiveResolution: 1, shadowQuality: 1, exposure: 1,    colorGrade: 0, reflection: 0, bloom: 0, motionBlur: 0, lensFlare: 0, surfaceRelief: 0 },
-    medium:  { resolution: 1,    adaptiveResolution: 1, shadowQuality: 2, exposure: 1,    colorGrade: 0, reflection: 1, bloom: 0, motionBlur: 0, lensFlare: 1, surfaceRelief: 0 },
-    high:    { resolution: 1.5,  adaptiveResolution: 1, shadowQuality: 3, exposure: 1.04, colorGrade: 1, reflection: 1, bloom: 1, motionBlur: 0, lensFlare: 1, surfaceRelief: 1 },
-    extreme: { resolution: 2.25, adaptiveResolution: 1, shadowQuality: 4, exposure: 1.1,  colorGrade: 2, reflection: 2, bloom: 2, motionBlur: 1, lensFlare: 1, surfaceRelief: 1 }
+    verylow: { resolution: .5,   adaptiveResolution: 1, shadowQuality: 0, exposure: 1,    colorGrade: 0, reflection: 0, bloom: 0, motionBlur: 0, lensFlare: 0, surfaceRelief: 0, atmosphereQuality: 0 },
+    low:     { resolution: .75,  adaptiveResolution: 1, shadowQuality: 1, exposure: 1,    colorGrade: 0, reflection: 0, bloom: 0, motionBlur: 0, lensFlare: 0, surfaceRelief: 0, atmosphereQuality: 1 },
+    medium:  { resolution: 1,    adaptiveResolution: 1, shadowQuality: 2, exposure: 1,    colorGrade: 0, reflection: 1, bloom: 0, motionBlur: 0, lensFlare: 1, surfaceRelief: 0, atmosphereQuality: 1 },
+    high:    { resolution: 1.5,  adaptiveResolution: 1, shadowQuality: 3, exposure: 1.04, colorGrade: 1, reflection: 1, bloom: 1, motionBlur: 0, lensFlare: 1, surfaceRelief: 1, atmosphereQuality: 2 },
+    extreme: { resolution: 2.25, adaptiveResolution: 1, shadowQuality: 4, exposure: 1.1,  colorGrade: 2, reflection: 2, bloom: 2, motionBlur: 1, lensFlare: 1, surfaceRelief: 1, atmosphereQuality: 3 }
   };
   const SUPERSAMPLE = { extreme: 1.25 };                           // hanya Extreme boleh melebihi DPR perangkat
 
