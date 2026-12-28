@@ -1,0 +1,41 @@
+Raft Survival F11.29 — Verification Report
+
+Root cause found in F11.28:
+- game/raft/js/raft.js appended optional islands to `SN` and used `SN` to
+  construct/render the archipelago, but did not declare/initialize `SN`.
+- This ReferenceError could abort raft.js before the multiplayer world-entry
+  handler was registered, leaving the early bootstrap overlay at
+  “Menyiapkan dunia”.
+
+Fixes:
+- Declare the complete story-island list from ST before appending extras.
+- Use the full island catalogue for map labels/coordinates, avoiding invalid
+  reads for extra islands.
+- Make optional biome descriptor lookup defensive.
+- Bound initial island streaming wait to 3 seconds and record core-mesh errors
+  so a failed island mesh cannot keep the loading screen open forever.
+- Bump the raft.js cache URL to F11.29.
+- Add tests/raft-island-startup-regression.test.js and include it in npm test.
+
+Passed checks:
+- node --check game/raft/js/raft.js
+- npm test (full project suite, including the new regression test)
+- npm run test:babylon
+- npm run audit:babylon (30 production scripts, no Three.js runtime/namespace/
+  bridge/fallback)
+- local HTTP smoke: Raft page, raft.js, Babylon native runtime and local
+  Babylon bundle all returned HTTP 200
+- full archive integrity test (no ZIP errors)
+- all 951 file entries from F11.28 are preserved; release contains 955 entries
+  including node_modules, data and backups
+- data/world.json, data/players.json, data/block-blast-leaderboard.json and
+  package-lock.json match the F11.28 archive byte-for-byte
+
+Limitations:
+- A visual browser/GPU test was not completed because headless Chromium in
+  this environment could not initialize EGL/WebGL. The target Android browser
+  and existing multiplayer save still need a real-device confirmation.
+
+Compatibility:
+- No save schema, persistence format, multiplayer message format, or server
+  authority rules were changed. Babylon.js remains the production renderer.

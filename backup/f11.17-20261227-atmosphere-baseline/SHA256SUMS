@@ -1,8 +1,0 @@
-d39d4f5b0cdb3ab01198f7979c9cb8fa490eda9163b3d2bce79f997961ac9ce8  ./PROGRESS.md
-eb5bfd63d1c43ab60d12ab988515bb9fe44bc4e9b37fe8ae8253e0f3e54c3255  ./game/raft/index.html
-5e07c79d7d31f6fa005ebb2c7ff7136ae27885606422c5833496f0e70a146206  ./game/raft/js/graphics-core.js
-550f3881a4390c5c9a8031541c5c3ee32eb357d8d035c71c2f16698557d60c70  ./game/raft/js/graphics.js
-205faaa1a387590d59c644efeb4bd2ebb4971e978f424912a33ba9316f491b80  ./game/raft/js/raft.js
-ad4747ef10aad7cf3982385618467732f1babbd612a0529c8a4f58bd6bca40fb  ./package.json
-15d8cf28fa0b4ccf4c381f3be1593d6e98f6d1a6386476db670b70c2243fe02b  ./tests/device-profiles.test.js
-1e3f0687aaa6055a3072444c62c617703458451d30334baf6c3c8d1926498d0c  ./tests/graphics-core.test.js

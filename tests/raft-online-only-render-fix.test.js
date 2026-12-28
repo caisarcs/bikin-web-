@@ -11,14 +11,14 @@ const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
 assert.match(html, /window\.RAFT_REQUIRE_ONLINE=true/, 'halaman Raft harus mendeklarasikan mode online wajib sebelum script game');
 assert.match(server, /window\.RAFT_REQUIRE_ONLINE=true;window\.MP=1/, 'server harus menyuntikkan penanda online wajib dan multiplayer');
 assert.match(raft, /Mode Offline Dinonaktifkan/, 'akses HTML statis harus diblokir dengan informasi yang jelas');
-assert.match(raft, /function startGame\(\)\{if\(window\.RAFT_REQUIRE_ONLINE&&!\(/, 'startGame harus menolak sesi tanpa koneksi server aktif');
-assert.match(raft, /joined=true;startGame\(\);loadGame\(\)/, 'server session harus menjadi authoritative sebelum pemain masuk');
+assert.match(raft, /function startGame\(\)\{wasInWater=false;swimDepth=\.45;dive=0;if\(window\.RAFT_REQUIRE_ONLINE&&!\(/, 'startGame harus mereset status renang lalu menolak sesi tanpa koneksi server aktif');
+assert.match(raft, /enteringWorld=true;joined=true;worldLoading\.show[\s\S]*if\(!startGameDeferred\(\)\)throw[\s\S]*if\(!await loadGameProgressive\(d,/, 'server session harus authoritative dan entry/load berlangsung progresif sebelum pemain masuk');
 assert.match(raft, /joined=false;paused=true;menu=true/, 'simulasi harus dijeda saat koneksi server putus');
 assert.match(raft, /if\(started\)\{joined=true;paused=false;menu=false;ov\.remove\(\)/, 'reconnect berhasil harus membuka overlay dan melanjutkan sesi');
 assert.doesNotMatch(raft, /smoothstep\(\.45,-\.05,s\.y\)/, 'shader tidak boleh memakai smoothstep dengan edge terbalik');
 assert.match(raft, /1\.-smoothstep\(-\.05,\.45,s\.y\)/, 'transisi warna langit harus menggunakan edge berurutan');
 assert.match(raft, /catch\(e\)\{reportRaftFrameError\('simulation',e\)\}/, 'error simulasi tidak boleh menghentikan render loop');
-assert.match(raft, /catch\(e\)\{reportRaftFrameError\('WebGL render',e\)\}/, 'error WebGL harus menampilkan informasi diagnostik');
+assert.match(raft, /catch\(e\)\{reportRaftFrameError\('Babylon native render',e\)\}/, 'error diagnostik harus mengikuti backend Babylon native');
 assert.match(raft, /webglcontextlost/, 'konteks WebGL yang hilang harus dideteksi');
 assert.match(raft, /webglcontextrestored/, 'pemulihan konteks WebGL harus memaksa material diperbarui');
 

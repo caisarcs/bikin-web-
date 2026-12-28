@@ -1,0 +1,6 @@
+F11.27 — Babylon Matrix MultiplyToRef Compatibility Hotfix
+
+Perbaikan kompatibilitas Matrix.MultiplyToRef untuk Babylon.js 9.40, runtime
+cache-busting, dan tes runtime dengan bundle Babylon lokal. F11.26 tetap
+menjadi basis; tidak ada pengubahan format save atau protokol multiplayer.
+Lihat F11.27-MATRIX-COMPAT-HOTFIX.md.

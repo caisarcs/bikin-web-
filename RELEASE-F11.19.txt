@@ -1,0 +1,27 @@
+RAFT SURVIVAL — F11.19 BABYLON FIRST-PERSON CAMERA + RAYCAST
+Tanggal: 27 Desember 2026
+
+Isi rilis:
+- Adapter kamera Babylon UniversalCamera yang menerima posisi/yaw/pitch dari state luar.
+- Pointer lock desktop dengan drag fallback, drag sentuh/pen satu pointer, pitch clamp, validasi pose, dan cleanup event.
+- Center raycast dengan scene.pickWithRay, predicate, dan jarak maksimum.
+- Babylon preview Orbit/First-person toggle, crosshair, dan indikator target raycast.
+- Tes otomatis kamera ditambahkan pada npm test dan npm run test:babylon.
+- Peta konversi koordinat mencatat perbedaan arah kamera local -Z Three.js dan +Z Babylon.
+
+Status migrasi:
+- Kamera first-person Babylon dipakai di halaman preview/lab, belum di runtime produksi.
+- Runtime game utama tetap Three.js r128 agar gameplay, multiplayer, save, dan kontrol lama tidak berubah.
+- Visual WebGL/Android/GPU fisik belum diverifikasi dalam environment ini; Chromium headless gagal inisialisasi EGL/SwiftShader.
+
+Perintah verifikasi:
+  npm test
+  npm run test:babylon
+  npm run audit:babylon
+
+Pemeriksaan integritas tambahan:
+- Semua 903 file dari F11.18 tetap ada; tidak ada file lama yang dihapus.
+- 8 file baru ditambahkan dan 8 file lama yang memang terkait preview/tes/dokumentasi berubah.
+- `data/world.json` sempat tertulis oleh server smoke test pertama yang tidak memakai RAFT_DATA_DIR; file kemudian dipulihkan byte-per-byte dari F11.18. Test ulang dan smoke test kedua dengan direktori data sementara tidak mengubah save proyek.
+- `data/players.json` dan `package-lock.json` identik dengan F11.18.
+- HTTP smoke test: halaman preview dan CSS/JS pendukung semuanya HTTP 200 dengan RAFT_DATA_DIR terisolasi.

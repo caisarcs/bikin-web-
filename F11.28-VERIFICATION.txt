@@ -1,0 +1,27 @@
+Raft Survival F11.28 — Verification report
+
+Root cause: F11.27 used undeclared IN in eight drift-pickup registrations and
+in the spawn weight total. The correct, already-declared weighted catalog is IT.
+All those references have been restored to IT.
+
+Passed:
+- node --check game/raft/js/raft.js
+- npm test (including tests/raft-item-spawn-pool.test.js)
+- npm run test:babylon
+- npm run audit:babylon (30 production scripts; no Three.js runtime/bridge/fallback)
+- Runtime source scan: no standalone IN identifier remains in raft.js
+- Local HTTP smoke: /game/raft/, local Babylon bundle, Babylon native runtime,
+  and raft.js all returned HTTP 200
+- Data hashes unchanged: data/world.json, data/players.json,
+  data/block-blast-leaderboard.json, package-lock.json
+
+The automated checks do not replace a real browser/device play test. The Raft
+world entry must still be confirmed on the target Android browser with the
+user's existing save.
+
+Cache handling: the production raft.js URL is versioned as
+`?v=f1128-item-spawn-fix` to force clients to fetch the corrected runtime.
+The complete test suite writes to the local world file as part of persistence
+coverage; after tests, data/world.json was restored byte-for-byte from the
+F11.27 release baseline and its SHA-256 was verified. Other project data and
+package-lock.json also match their baseline hashes.

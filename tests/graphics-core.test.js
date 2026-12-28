@@ -42,7 +42,7 @@ core.PRESET_IDS.forEach((id, i) => { const r = core.migrate(mk({ rakit_gfx: Stri
 for (const v of ['9', '-1', 'abc', '', '2.5', ' ']) t('rakit_gfx tak valid ' + J(v) + ' -> default', core.migrate(mk({ rakit_gfx: v }), false).cfg.preset === 'high' && core.migrate(mk({ rakit_gfx: v }), false).source === 'default');
 const K = { pr: 2, sh: 3072, ex: 1.2, rf: 1, bl: 1, mb: 1, lf: 0, px: 0 };
 m = core.migrate(mk({ rakit_gfx: '5', rakit_k2: J(K) }), false);
-t('Kustom lama penuh dipetakan', m.cfg.preset === 'custom' && eq(m.cfg.custom, { resolution: 2, adaptiveResolution: 1, shadowQuality: 3, exposure: 1.2, colorGrade: 1, reflection: 1, bloom: 1, motionBlur: 1, lensFlare: 0, surfaceRelief: 0, atmosphereQuality: 2 }), J(m.cfg.custom));
+t('Kustom lama penuh dipetakan', m.cfg.preset === 'custom' && eq(m.cfg.custom, { resolution: 2, adaptiveResolution: 1, shadowQuality: 3, exposure: 1.2, colorGrade: 1, reflection: 1, bloom: 1, motionBlur: 1, lensFlare: 0, surfaceRelief: 0 }), J(m.cfg.custom));
 t('grade Kustom lama: pr 1.0 -> 0, pr 1.5 -> 1', core.migrate(mk({ rakit_k2: J({ pr: 1 }) }), false).cfg.custom.colorGrade === 0 && core.migrate(mk({ rakit_k2: J({ pr: 1.5 }) }), false).cfg.custom.colorGrade === 1);
 [[0, 0], [1024, 2], [2048, 3], [4096, 4], [500, 1], [5000, 4], [3072, 3], [1536, 2]].forEach(([sh, q]) => t('sh lama ' + sh + ' -> tingkat ' + q, core.migrate(mk({ rakit_k2: J({ sh }) }), false).cfg.custom.shadowQuality === q));
 t('sh lama tak valid -> default 3', core.migrate(mk({ rakit_k2: J({ sh: 'abc' }) }), false).cfg.custom.shadowQuality === 3);

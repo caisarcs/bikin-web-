@@ -1,6 +1,6 @@
-/* RAFT graphics: penghubung sistem grafis ke renderer Three.js + panel pengaturan.
+/* RAFT graphics: penghubung grafis ke Babylon.js native + panel pengaturan.
    Logika murni (skema, preset, migrasi, pembatas FPS, adaptif) ada di graphics-core.js.
-   raft.js memasangnya lewat RAFT.graphics.attach({T,R,S,C,sun,started}).
+   raft.js memasangnya lewat RAFT.graphics.attach({native,R,S,C,sun,started}).
    Efek lama (refleksi, bloom, motion blur, lens flare, relief) dipindah dari "patch 2" di raft.js yang
    sebelumnya tidak pernah berjalan (ReferenceError). Implementasinya masih versi lama; diganti bertahap di F4. */
 (function () {
@@ -78,52 +78,31 @@
     R.render = function (a, b) { r0(a, b); if (!inCube && a === S) post(); };
   }
   function makeBump() {
-    const T = ctx.T, c = document.createElement('canvas'); c.width = c.height = 256;
+    const N = ctx.native, c = document.createElement('canvas'); c.width = c.height = 256;
     const g = c.getContext('2d'), d = g.createImageData(256, 256);
     for (let i = 0; i < 65536; i++) { const x = i % 256, y = i >> 8, v = Math.min(255, ((Math.sin(x * .21) * Math.sin(y * .17) * .5 + .5) * .5 + Math.random() * .5) * 255) | 0; d.data[i * 4] = d.data[i * 4 + 1] = d.data[i * 4 + 2] = v; d.data[i * 4 + 3] = 255; }
     g.putImageData(d, 0, 0);
-    const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(2, 2); return t;
+    const t = new N.CanvasTexture(c); t.wrapS = t.wrapT = N.RepeatWrapping; t.repeat.set(2, 2); return t;
   }
   function fixMat(m) {                                   // tanpa alokasi; hanya sekali per versi pengaturan
     if (!m.isMeshStandardMaterial) return;
     const u = m.userData; if (u.gfxV === ver) return; u.gfxV = ver;
     if (FX.rf) { const intensity = ctx.water && m === ctx.water.material ? (FX.rf === 2 ? 1.6 : 1.25) : .8; if (m.envMapIntensity !== intensity) m.envMapIntensity = intensity; }
-    if (FX.px) { if (!m.normalMap && !m.bumpMap && !u.rb) { m.bumpMap = bump || (bump = makeBump()); m.bumpScale = .9; u.rb = 1; m.needsUpdate = true; } }
+    if (FX.px) { if (!m.bumpMap && !u.rb) { m.bumpMap = bump || (bump = makeBump()); m.bumpScale = .9; u.rb = 1; m.needsUpdate = true; } }
     else if (u.rb) { m.bumpMap = null; u.rb = 0; m.needsUpdate = true; }
   }
   function visit(o) { const m = o.material; if (!m) return; if (Array.isArray(m)) { for (let i = 0; i < m.length; i++) fixMat(m[i]); } else fixMat(m); }
   function fxTick() {
     if (!ctx || !ctx.started()) return;
-    const T = ctx.T, R = ctx.R, S = ctx.S, C = ctx.C;
-    if (FX.rf) {
-      const sz = Core.reflectionTargetSize(FX.rf, coarse());
-      if (!cc || rs !== sz) { rs = sz; if (cc) cc.dispose(); cc = new T.WebGLCubeRenderTarget(sz, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter }); ca = new T.CubeCamera(.1, 900, cc); }
-      const previousEnvironment = S.environment;
-      const previousTarget = R.getRenderTarget ? R.getRenderTarget() : null;
-      const previousWaterVisible = ctx.water ? ctx.water.visible : null;
-      const previousAutoUpdate = R.shadowMap.autoUpdate;
-      const previousShadowEnabled = R.shadowMap.enabled;
-      let captured = false;
-      try {
-        // Capture dari permukaan air, bukan dari kepala pemain. Air disembunyikan agar tidak memantulkan dirinya sendiri.
-        if (ctx.water) ctx.water.visible = false;
-        S.environment = null; R.shadowMap.autoUpdate = false; R.shadowMap.enabled = false; inCube = 1;
-        ca.position.set(C.position.x, ctx.water ? ctx.water.position.y + .22 : .35, C.position.z);
-        ca.update(R, S); captured = true;
-      } catch (err) {
-        console.warn('[RAFT] Reflection capture gagal; renderer dipulihkan.', err);
-        S.environment = previousEnvironment || null;
-      } finally {
-        inCube = 0; R.shadowMap.autoUpdate = previousAutoUpdate; R.shadowMap.enabled = previousShadowEnabled;
-        if (ctx.water && previousWaterVisible !== null) ctx.water.visible = previousWaterVisible;
-        // CubeCamera dapat meninggalkan render target aktif saat WebGL gagal; selalu kembalikan layar utama.
-        try { R.setRenderTarget(previousTarget || null); } catch (_) { try { R.setRenderTarget(null); } catch (_) { } }
-      }
-      if (captured) {
-        S.environment = cc.texture;
-        if (ctx.water && ctx.water.material) { ctx.water.material.envMap = cc.texture; ctx.water.material.envMapIntensity = FX.rf === 2 ? 1.6 : 1.25; ctx.water.material.needsUpdate = true; }
-      }
+    const N = ctx.native, R = ctx.R, S = ctx.S, C = ctx.C;
+    if (R.isBabylonNative) {
+      if (FX.rf && ctx.water && R.setReflectionProbe) {
+        const sz = Core.reflectionTargetSize(FX.rf, coarse());
+        R.setReflectionProbe({ enabled: true, water: ctx.water, size: Math.min(sz, coarse() ? 128 : 256), strength: FX.rf === 2 ? 1.6 : 1.25 });
+      } else if (R.setReflectionProbe) R.setReflectionProbe(false);
+      if (S.environment) S.environment = null;
     } else {
+      if (R.setReflectionProbe) R.setReflectionProbe(false);
       if (S.environment) S.environment = null;
       if (ctx.water && ctx.water.material && ctx.water.material.envMap) { ctx.water.material.envMap = null; ctx.water.material.needsUpdate = true; }
     }
@@ -133,7 +112,7 @@
     const R = ctx.R;
     FX.rf = cur.reflection | 0; FX.bl = cur.bloom | 0; FX.mb = cur.motionBlur | 0; FX.lf = cur.lensFlare | 0; FX.px = cur.surfaceRelief | 0;
     if (FX.bl || FX.lf || FX.mb) wrapRender();
-    if (!v3) v3 = new ctx.T.Vector3();
+    if (!v3) v3 = new ctx.native.Vector3();
     if (FX.bl || FX.lf) { cb = cb || mkCanvas('screen'); cb.style.display = 'block'; cb.style.filter = FX.bl ? 'blur(5px) brightness(.75) contrast(2.6)' : 'blur(1px)'; cb.style.opacity = FX.bl === 2 ? .6 : FX.bl ? .45 : 1; }
     else if (cb) cb.style.display = 'none';
     if (FX.mb) { cm = cm || mkCanvas('normal'); cm.style.display = 'block'; cm.style.filter = R.domElement.style.filter || ''; }
@@ -150,7 +129,7 @@
   }
   function apply() {
     if (!ctx) return;
-    const T = ctx.T, R = ctx.R, sun = ctx.sun;
+    const N = ctx.native, R = ctx.R, sun = ctx.sun;
     cur = Core.resolve(resolvedConfig()); ver++;
     cap = Core.devicePixelRatioCap(cur, window.devicePixelRatio || 1, coarse()); PR = cap;
     R.setPixelRatio(PR); R.setSize(innerWidth, innerHeight);
@@ -158,12 +137,11 @@
     const sh = coarse() ? Core.SHADOW[Math.min(cur.shadowQuality, 2)] : cur.shadow; // perangkat sentuh maksimal shadow map 1024
     if (sh.size > 0) { R.shadowMap.enabled = true; sun.castShadow = true; sun.shadow.mapSize.set(sh.size, sh.size); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } sun.shadow.bias = -.00012; sun.shadow.normalBias = .035; }
     else { sun.castShadow = false; R.shadowMap.enabled = false; if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
-    const type = sh.soft ? T.PCFSoftShadowMap : T.PCFShadowMap;
+    const type = sh.soft ? 'pcf-soft' : 'pcf';
     if (R.shadowMap.type !== type) { R.shadowMap.type = type; recompileAll(); }
     R.shadowMap.needsUpdate = true;
+    if (R.isBabylonNative && R.setShadowOptions) R.setShadowOptions({ enabled: sh.size > 0, size: sh.size, soft: !!sh.soft, bias: .00012, normalBias: .035 });
     R.toneMappingExposure = cur.exposure;
-    // Atmosfer adalah ShaderMaterial terpisah dari material objek; update uniform tanpa compile ulang shader.
-    if (ctx.sky && ctx.sky.material && ctx.sky.material.uniforms && ctx.sky.material.uniforms.aq) ctx.sky.material.uniforms.aq.value = cur.atmosphereQuality | 0;
     R.domElement.style.filter = GRADE[cur.colorGrade] || ''; vg.style.display = cur.colorGrade ? 'block' : 'none';
     fxApply();
   }
@@ -206,10 +184,11 @@
   function disposeTree(root) {
     if (!root) return;
     root.traverse(o => {
-      if (o.geometry && !o.isSprite && o.geometry.dispose) o.geometry.dispose();   // geometri Sprite dipakai bersama
+      if (o.geometry && !o.isSprite && o.geometry.dispose) o.geometry.dispose();
+      if (o.__raftGeometry && !o.isSprite) o.__raftGeometry.dispose(); // metadata VertexData Babylon-native
       const m = o.material; if (!m) return;
       const list = Array.isArray(m) ? m : [m];
-      for (let i = 0; i < list.length; i++) { const x = list[i]; if (window.RaftPBR && window.RaftPBR.forget) window.RaftPBR.forget(x); if (x.isSpriteMaterial && x.map && x.map.dispose) x.map.dispose(); if (x.dispose) x.dispose(); }
+      for (let i = 0; i < list.length; i++) { const x = list[i]; if (x.isSpriteMaterial && x.map && x.map.dispose) x.map.dispose(); if (x.dispose) x.dispose(); }
     });
   }
 
@@ -237,9 +216,7 @@
         ROW('Shadow', OPT('shadowQuality', ['Mati', 'Rendah (512)', 'Sedang (1024)', 'Tinggi (2048)', 'Ultra (4096)'], c.shadowQuality)) +
         ROW('Eksposur', RNG('exposure', sc.exposure, c.exposure)) + ROW('Warna sinematik', OPT('colorGrade', ['Mati', 'Ringan', 'Kuat'], c.colorGrade)) +
         ROW('Refleksi', OPT('reflection', ['Mati', 'Rendah', 'Tinggi'], c.reflection)) + ROW('Bloom', OPT('bloom', ['Mati', 'Normal', 'Kuat'], c.bloom)) +
-        ROW('Motion blur', CHK('motionBlur', c.motionBlur)) + ROW('Lens flare', CHK('lensFlare', c.lensFlare)) + ROW('Relief permukaan', CHK('surfaceRelief', c.surfaceRelief)) +
-        ROW('Atmosfer (Rayleigh + Mie)', OPT('atmosphereQuality', ['Basic', 'Low', 'High', 'Ultra'], c.atmosphereQuality)) +
-        '<div style="font-size:11px;opacity:.62;margin:2px 4px 8px">Ultra menambah haze, extinction, halo matahari, dan pendekatan multiple scattering. Basic mempertahankan langit ringan.</div></div>';
+        ROW('Motion blur', CHK('motionBlur', c.motionBlur)) + ROW('Lens flare', CHK('lensFlare', c.lensFlare)) + ROW('Relief permukaan', CHK('surfaceRelief', c.surfaceRelief)) + '</div>';
     }
     h += '<div><button data-reset="1" style="' + BS + OFF + '">↺ Reset grafik</button></div>';
     uiRoot.innerHTML = h;

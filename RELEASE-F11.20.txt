@@ -1,0 +1,49 @@
+RAFT SURVIVAL — RILIS F11.20
+Renderer Produksi Babylon.js
+Tanggal rilis: 27 Desember 2026
+
+PERUBAHAN UTAMA
+- Halaman live /game/raft/ sekarang memilih Babylon.js Engine + Scene sebagai renderer GPU utama saat runtime yang dipatok berhasil dimuat.
+- Babylon mengelola canvas produksi, gambar scene, sinkronisasi mesh/material/texture/light native, kamera, shadow map, dan reflection probe air.
+- Simulasi Raft, otoritas multiplayer server, protokol WebSocket, format save pemain/dunia, kontrol, dan halaman website non-Raft tetap memakai jalur lama.
+- Three.js r128 masih dipakai sebagai API kompatibilitas CPU untuk pembuatan model/geometri dan sebagai fallback WebGL darurat. Jalur Babylon normal tidak membuat THREE.WebGLRenderer.
+
+KEBUTUHAN RUNTIME
+- Babylon.js 9.40.0 dimuat dari URL cdnjs dengan versi tetap:
+  https://cdnjs.cloudflare.com/ajax/libs/babylonjs/9.40.0/babylon.min.js
+- Lingkungan build tidak dapat mengunduh binary karena DNS/jaringan keluar diblokir. Karena itu bundle tidak disimpan lokal di ZIP ini. Jalur Babylon membutuhkan internet; jika gagal dimuat, halaman melaporkan backend aktif dan menggunakan fallback Three.js yang tetap dipertahankan.
+
+BUG YANG DITEMUKAN DAN DIPERBAIKI
+- Geometri sumber yang dipakai banyak mesh bisa membuat mesh Babylon berikutnya tidak memiliki vertex buffer; cache kini melacak setiap pasangan geometri sumber dan mesh native.
+- Material opaque dapat memicu ReferenceError karena variabel alpha tidak terdefinisi; pemeriksaan sekarang memakai alpha dari material native yang sudah disinkronkan.
+- Transparansi StandardMaterial sekarang memakai mode alpha-blend bersama milik Babylon, `Material.MATERIAL_ALPHABLEND`.
+- Tekstur HTMLImageElement sebelumnya dikirim seolah-olah sebagai ukuran DynamicTexture dan dapat tampil kosong; gambar sekarang disalin ke kanvas dinamis Babylon. CanvasTexture tetap terhubung ke canvas aslinya dan perubahan versi sumber memicu upload ulang GPU.
+- Reflection dan shadow render target dapat berhenti diperbarui setelah refresh satu kali; sekarang keduanya memakai interval berkala yang dibatasi (refleksi air: 120 frame desktop / 240 frame perangkat coarse/mobile; bayangan: 4 frame desktop / 6 frame coarse/mobile).
+- Lampu directional bulan tanpa bayangan dapat menggantikan lampu matahari yang menjadi sumber shadow; generator sekarang mempertahankan referensi lampu yang memang menghasilkan bayangan.
+- Point light di dalam grup sekarang memakai posisi/visibilitas dunia dan dibuang ketika sumbernya dihapus dari scene.
+- Reflection probe air mengikuti posisi dunia mesh, tidak memasukkan permukaan airnya sendiri ke daftar pantulan, dan memiliki tes interval terpisah untuk desktop/mobile.
+- Diagnostik fallback sekarang memberi label sesuai renderer yang benar-benar aktif.
+- Smoke test server memakai RAFT_DATA_DIR sementara agar tidak menulis ulang save proyek.
+
+VERIFIKASI
+- `npm test`: LULUS (seluruh skrip tes proyek; log terbaru berisi 66 baris).
+- `npm run test:babylon`: LULUS.
+- `npm run audit:babylon`: LULUS — 548 referensi T.* lama dari 54 jenis API; satu referensi WebGLRenderer hanya berada di jalur fallback darurat.
+- Sintaks JavaScript: LULUS — 162 file JavaScript proyek.
+- HTTP smoke test: LULUS — 8 endpoint produksi/preview mengembalikan HTTP 200; HTML live memuat URL runtime Babylon yang dipatok.
+- Perbandingan arsip F11.19: seluruh 911 path file lama masih ada; tidak ada path lama yang dihapus.
+- Seluruh 4 file data/ lama identik byte-per-byte dengan F11.19. data/world.json, data/players.json, dan package-lock.json juga cocok dengan hash SHA-256 baseline.
+- Manifest rilis mencantumkan hash semua file yang dikemas kecuali file manifest itu sendiri.
+
+BATASAN YANG DIKETAHUI
+- Runtime Babylon belum disimpan lokal; tanpa akses CDN, game memilih fallback Three.js.
+- Masih ada 548 referensi API Three.js sebagai authoring model/geometri/math dan utilitas gameplay CPU. Rilis ini mengganti renderer utama, bukan menulis ulang semua pembuat model ke API Babylon native.
+- Adapter shader lama mencakup shader langit produksi dan uniform yang dipakai saat ini, bukan semua shader khusus Three.js. Kesetaraan persis custom-depth-material belum diklaim.
+- `roughnessMap` dan `metalnessMap` Three.js merupakan input terpisah sedangkan Babylon PBR memakai layout gabungan; keduanya belum dipaketkan bersama bila suatu material mengisi kedua map sekaligus.
+- Sebagian efek bloom/motion-blur/lens-flare masih memakai overlay DOM/canvas, belum seluruhnya berupa post-process native Babylon.
+- Inisialisasi Chromium EGL/SwiftShader tidak tersedia di lingkungan ini. Kompilasi shader GPU nyata, kesamaan visual, rendering sentuh Android, tampilan multiplayer dua perangkat, dan FPS di Mali-G615 atau GPU desktop belum diverifikasi. Tes otomatis renderer menggunakan test double API Babylon dan bukan bukti output GPU fisik.
+
+PELESTARIAN PROYEK
+- Semua 911 path file F11.19 dipertahankan.
+- node_modules, backup, halaman/aset non-Raft, dan seluruh file save/data ikut disertakan.
+- Tidak ada file data lama atau package-lock.json yang diubah oleh migrasi ini.

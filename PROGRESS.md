@@ -1,6 +1,6 @@
 # PROGRESS — Raft Survival / KiosPanel
 
-Diperbarui: 2026-12-26 · Basis audit: `proyek-F11.14-fullscreen-auto-on-first-interaction.zip` (unggahan pengguna). Semua hasil Bagian 1 diverifikasi pada salinan ekstrak; save runtime pengguna tidak disertakan dan tidak diubah.
+Diperbarui: 2026-12-27 · Basis kerja terakhir: `proyek-F11.15-raft-fauna-full.zip` (unggahan pengguna). Semua hasil Bagian 1 diverifikasi pada salinan ekstrak; save runtime pengguna tidak disertakan dan tidak diubah.
 
 ## 1. Status ringkas terkini
 
@@ -9,7 +9,7 @@ Diperbarui: 2026-12-26 · Basis audit: `proyek-F11.14-fullscreen-auto-on-first-i
 | F0–F3 | Selesai; tes dan catatan historis berada pada bagian di bawah. Browser/GPU fisik memiliki batas pengujian yang dicatat. |
 | F4–F5 | Selesai pada source F11.14; audit stabilisasi F5 dan server persistence tersedia. |
 | F6–F8 | Sistem survival, keamanan multiplayer dasar, eksplorasi 16 pulau, peti server-side, dan migrasi save memiliki implementasi serta tes otomatis. |
-| F10–F11.14 | Berisi integrasi gameplay, mob, navigasi/perahu, optimasi, dokumentasi, dan fullscreen lintas halaman sesuai catatan di bawah. |
+| F10–F11.16 | Berisi integrasi gameplay, mob/fauna, navigasi/perahu, optimasi, fullscreen, kontrol kedalaman berenang, model fauna, dan kontrol sentuh sesuai catatan di bawah. |
 | **Bagian 1 — Audit & stabilisasi** | **SELESAI untuk temuan yang aman diperbaiki dalam lingkup ini.** Tes otomatis penuh lulus. Risiko inventaris multiplayer yang masih mempercayai snapshot klien tetap terbuka dan ditandai sebagai blocker untuk pekerjaan otoritas inventaris berikutnya. |
 | Browser visual / perangkat nyata | NOT TESTED pada sesi ini; jangan menyimpulkan FPS, kualitas GPU, atau kelancaran Android dari tes Node. |
 
@@ -615,48 +615,116 @@ Dokumentasi fitur dan catatan pengerjaan tingkat proyek dikumpulkan di folder `C
 - Menambahkan tes regresi scope blend hiu dan jarak spawn loot.
 - `npm test`: seluruh tes lulus. Verifikasi visual Android masih diperlukan.
 
+## F11.16 — Swim depth, fauna models, dan kontrol sentuh (27 Desember 2026)
 
-## F11.16 — PBR materials untuk Raft (27 Desember 2026)
+**Status: source + tes otomatis PASS. Uji visual gameplay dan sentuhan pada HP nyata belum terverifikasi.** Berbasis ZIP F11.15 yang diunggah; file lain, `data/`, `node_modules/`, aset, backup historis, halaman website non-Raft, Catur, dan Block Blast dipertahankan.
 
-**Status: implementasi dan tes otomatis selesai; visual browser/GPU nyata belum terverifikasi.**
+### Perubahan
+- Menambahkan `game/raft/js/swim-control-core.js` sebagai helper murni untuk status berenang, kedalaman awal, batas kedalaman, kecepatan naik/turun, dan target buoyancy. Pemain kini mempertahankan kedalaman terakhir saat tidak menekan kontrol vertikal, dapat naik menuju permukaan, dan dapat menyelam hingga batas 22 unit di bawah permukaan.
+- Kontrol PC: `Space` naik saat di air; `Ctrl` turun/menyelam. Di darat, Space tetap lompat dan Ctrl tidak mengubah gerak normal.
+- Kontrol sentuh: tombol terpisah untuk naik/lompat dan menyelam; analog virtual kini terlihat, mengikuti titik sentuh, dibatasi radius, dan mendukung joystick + look multi-touch. Pointer capture, cancel, blur, pergantian menu, dan kehilangan fokus melepaskan input agar kontrol tidak macet.
+- Tata letak tombol aksi, naik, menyelam, serang, tebang, ganti senjata, dan chat dirapikan untuk layar sentuh dengan ruang antar tombol dan safe-area.
+- Hiu detail F11.15 dipertahankan lalu ditambah sirip dorsal belakang/pelvic, garis lateral, detail insang dan nostril, serta mata yang lebih natural.
+- Model fauna diperbaiki: proporsi/orientasi badan dan ekor ikan, tubuh belut moray melengkung, tubuh lumba-lumba terpisah dari anjing laut, sirip pari lebar berbentuk cakram, dan delapan lengan gurita berbentuk tabung dengan suction cups.
+- Tidak ada perubahan pada protokol multiplayer, save version, katalog fauna, loot, populasi spawn, atau dependency proyek.
 
-- Menambahkan `game/raft/js/pbr-materials.js`: tekstur prosedural bersama untuk albedo, normal, roughness, dan metalness. Ukuran map 128×128 pada pointer sentuh dan 256×256 pada desktop; map dibuat sekali saat inisialisasi, tidak di setiap frame atau per objek.
-- Material utama yang dibuat pada `raft.js` dialihkan ke factory PBR. Pemilahan meliputi kayu, batu/tanah/kain/tali/vegetasi, plastik/cat, logam, dan kaca. Bagian air tetap memakai normal map gelombang kustom agar tidak kehilangan animasi permukaannya.
-- Peti kematian yang muncul dinamis di `f10.2-world.js` memakai factory PBR yang sama. Jalur `disposeTree` dan pembuangan visual peti melepas material dari registry PBR.
-- Nilai awal: kayu 0,90/0,00; batu-kain-tali 0,95/0,00; plastik 0,45/0,02; logam 0,28/0,90; kaca 0,08/0,00 (roughness/metalness). Kategori dapat diatur lewat `RaftPBR.setCategory()` dan disimpan terpisah dari save dunia.
-- Menambahkan `game/raft/PBR-MATERIALS.md` berisi peta jenis material, kanal map, ukuran tekstur, API kategori, dan batas uji. Tidak menambahkan dependency baru.
-- Graphify dipakai untuk menelusuri scene/material utama dan Context7 untuk referensi `MeshStandardMaterial`/texture maps. Graphify mengindeks commit lama; Context7 mengembalikan dokumentasi r160 meski diminta r128. Karena itu tidak menganggap hasil plugin sebagai bukti kecocokan versi; implementasi memakai API yang sudah ada pada Three.js r128 di ZIP dan tes kontrak lokal.
-- **PASS otomatis:** `tests/pbr-materials.test.js` untuk map, roughness/metalness, encoding sRGB/linear, persistensi kategori, cleanup registry, script order, cakupan factory material, serta pengecualian air; `node --check` pada file yang diubah.
-- **NOT TESTED:** visual browser interaktif, Android/HP, GPU Mali-G615 MC2, FPS, kualitas tekstur pada objek bergerak, dan multiplayer lintas perangkat. Tidak ada klaim FPS atau hasil visual fisik.
-- Checkpoint sebelum patch: `backup/f11.16-20261227-pbr-baseline/` dengan file baseline dan SHA-256; rollback tersedia lewat `rollback-f11.16-pbr.sh`. Semua backup lama, `node_modules/`, halaman lain, data, dan aset yang sudah ada dipertahankan dalam ZIP lengkap.
+### Verifikasi
+- PASS `npm test`: seluruh suite proyek lulus setelah perubahan termasuk helper kedalaman, regresi input sentuh, regresi model fauna, AI, save/load, multiplayer, item drop dan keamanan server.
+- PASS `node --check game/raft/js/raft.js` dan `node --check game/raft/js/swim-control-core.js`.
+- PASS HTTP smoke lokal: `/game/raft/index.html` disajikan server dengan halaman berukuran 5.369 byte dan memuat `swim-control-core.js` sebelum `raft.js`.
+- Chromium headless dicoba untuk screenshot, tetapi proses tidak selesai dalam batas 30 detik; karena itu visual scene/gameplay tidak dinyatakan lulus.
+- **NOT TESTED:** gestur pada HP nyata, Android, Mali-G615, performa/FPS GPU, dan multiplayer antarperangkat. Tes unit membuktikan logika controller, bukan feel atau frame rate pada hardware.
+
+### Plugin dan referensi
+- Graphify dipakai untuk navigasi simbol terkait `raft.js`, tetapi indeks kode yang tersedia berumur sekitar 11 hari; hasilnya hanya petunjuk lokasi, bukan bukti keadaan source terkini.
+- Context7 dipakai untuk referensi Three.js; hasil dokumentasi yang dikembalikan berlabel r160 meski query menyebut r128. API modern tidak disalin begitu saja; perubahan memakai pola yang tersedia di source lokal Three.js r128.
+
+Checkpoint baseline: `backup/f11.16-20261227-swim-fauna-controls-baseline/` (salinan file yang diubah + SHA-256). Detail perbaikan: `Catatan/Perbaikan/FIX-SWIM-FAUNA-TOUCH-CONTROLS.md`.
 
 
-## F11.17 — Atmospheric scattering (27 Desember 2026)
+## F11.17 — Babylon.js migration spike
+- Menggunakan dokumentasi Babylon.js melalui Context7 untuk Engine/Scene, render loop, PBR material, TransformNode, ShaderMaterial, thin instances, dan ShadowGenerator.
+- Menambahkan `game/raft/babylon-preview.html` + CSS/JS untuk menguji scene air, rakit contoh, hiu, ikan, kamera pointer/touch, pencahayaan, dan shadow pada profil sentuh/desktop.
+- Runtime Raft produksi sengaja tetap pada Three.js r128. Audit menemukan sekitar 550 referensi API `T.*` lintas 50+ tipe API dalam `raft.js`; penggantian CDN saja akan merusak boot scene. Lihat `game/raft/BABYLON-MIGRATION.md` untuk urutan port penuh.
+- Menambahkan `tests/babylon-preview.test.js` dan memasukkannya ke `npm test`.
 
-**Status: implementasi terintegrasi; tes otomatis dan pemeriksaan sintaks dijalankan. Visual browser interaktif, Android/Mali, dan FPS GPU fisik belum diuji.**
+## F11.18 — Babylon ocean subsystem + API migration map (27 Desember 2026)
 
-- Menambahkan `game/raft/js/atmosphere-core.js` untuk perhitungan pure-function: Rayleigh phase, Henyey–Greenstein Mie phase, air-mass dekat horizon, turbidity aerosol dari awan/hujan/kabut/angin, twilight, sun transmission, dan aerial fog density.
-- Meningkatkan shader skydome desktop/coarse: Rayleigh scattering, Mie forward-scattering, optical-depth/transmittance, aerosol tint dan haze horizon, solar disc dengan fade/limb darkening, moon disc, serta pendekatan multiple-scattering pada Ultra. Cloud FBM, aurora, bintang, dan lapisan awan lama tetap dipertahankan.
-- Menghubungkan solar elevation dan weather runtime ke uniform atmosfer; sun light intensity mengikuti extinction, `FogExp2` mengikuti haze/cuaca, dan sky yang sama dipakai cube-camera water reflection.
-- Menambahkan pengaturan `Atmosfer (Rayleigh + Mie)` Basic/Low/High/Ultra pada Kustom. Preset Very Low→Basic, Low/Medium→Low, High→High, Extreme→Ultra. Setting ditambah secara kompatibel ke schema v3; konfigurasi lama yang tidak punya field ini mendapat default High (nilai 2) pada Kustom.
-- Menambah `tests/atmosphere-core.test.js` dan `tests/raft-atmosphere-integration.test.js`; package test menjalankan keduanya. Tidak ada dependency baru dan renderer tetap Three.js r128.
-- Plugin dipakai: Context7 untuk shader/ShaderMaterial reference, Firecrawl developer search untuk contoh atmospheric-scattering Three.js, Graphify untuk penelusuran dampak alur sky/weather/graphics. Context7 hanya mengembalikan dokumentasi r160, sehingga API r160 tidak disalin; kode dibatasi pada ShaderMaterial/uniforms GLSL ES 1.00 dan engine lokal r128.
-- Model yang dipakai adalah analytic single-scattering + multiple-scattering approximation ringan, bukan volumetric raymarch penuh atau spectral physical sky. Detail dan batasnya dijelaskan di `game/raft/ATMOSPHERIC-SCATTERING.md`.
-- Checkpoint sebelum perubahan ada di `backup/f11.17-20261227-atmosphere-baseline/` dengan manifest SHA-256 dan skrip rollback. `data/`, `node_modules/`, backup lama, dan halaman non-Raft tidak diubah.
+**Status: implementasi bersama dan preview Babylon otomatis PASS. Renderer produksi masih Three.js; migrasi penuh belum selesai.**
 
-## F11.18 — Procedural Geometry Upgrade (2026-12-27)
+- Menambahkan `game/raft/js/water-wave-core.js`, helper matematis UMD/CommonJS yang memuat fungsi gelombang, gradien analitik, normal permukaan, warna vertex, dan generator grid mesh dinamis.
+- Runtime utama Raft memakai `RAFT_WATER_CORE.sampleWave()` untuk permukaan yang dipakai perenang, rakit, perahu, kail, dan item terapung. Gradient buffer legacy juga memakai helper bersama. Hasil rumus diuji terhadap ekspresi lama dengan toleransi 1e-12; perilaku matematis tidak berubah.
+- Menambahkan `game/raft/js/babylon-ocean.js`: Babylon `VertexData` updatable untuk posisi/normal/warna, PBR material, procedural normal map bergerak, update origin mengikuti kamera, dan disposal resource.
+- Babylon preview mengganti ground plane statis dengan ocean mesh dinamis. Update grid disampling tiap tiga frame; profil coarse memakai 32 segmen dan desktop 64 segmen.
+- Menambahkan `game/raft/BABYLON-API-MAP.md` dan `scripts/audit-babylon-api.js`, inventaris otomatis terhadap source terkini: 548 referensi `T.*` pada 54 jenis API; jumlah teratas Mesh 109, Group 100, MeshStandardMaterial 80, CylinderGeometry 47.
+- Tes baru `tests/water-wave-core.test.js`, `tests/babylon-ocean-renderer.test.js`, `tests/babylon-api-map.test.js` masuk ke npm test.
+- **PASS:** seluruh `npm test`; `node --check` pada JS baru dan `raft.js`; tes rumus lama/gradien; adapter Babylon melalui test double; audit API.
+- **PASS:** SHA-256 `data/world.json`, `data/players.json`, dan `package-lock.json` tidak berubah setelah test suite.
 
-Status: **IMPLEMENTED — AUTOMATED TESTS PASS**
+### Belum selesai / batas verifikasi
+- Renderer produksi dan scene gameplay belum dipindahkan: sky/weather shader, kamera first-person dan pointer lock, material/geometry factory, struktur rakit/building, islands, item drops, mobs/fauna, player models, raycast, instancing/culling, shadows, post-processing, dan graphics presets masih bergantung ke Three.js r128.
+- Babylon ocean di preview belum diuji lewat browser dengan GPU nyata karena lingkungan build tidak menyediakan verifikasi visual yang dapat diandalkan. Android Mali-G615 dan FPS fisik belum diuji.
+- CDN Babylon preview memerlukan internet. Runtime utama tetap offline-capable lewat Three.js lokal.
 
-- Added `game/raft/js/procedural-geometry.js`, a deterministic Three.js r128 procedural geometry module with no added runtime dependency.
-- Replaced the flat cylindrical island surface with concentric-ring terrain relief, a tapered/stratified cliff skirt, biome vertex colors, generated normals, and UVs for the existing PBR maps.
-- Added deterministic, irregular boulder fields merged per island into one mesh.
-- Replaced harvestable tree placeholders with biome-aware palm, mangrove, broadleaf, conifer, and dry-scrub geometry; preserved existing `island:slot` harvest keys and multiplayer/save synchronization.
-- Replaced placeholder plant shapes with dedicated geometry for grass, flower, fern, aloe, poison, cactus, mangrove, coral, rami, and iceflower. Flora stems/leaves are merged into one mesh per specimen.
-- Kept coarse-device geometry reductions and disabled vegetation shadow casting for coarse pointer devices; preserved receive-shadow behavior.
-- Added a legacy primitive fallback if the optional procedural module is unavailable.
-- Added `tests/procedural-geometry.test.js` using the exact bundled Three.js r128 build (18 checks, including full-world coarse/fine geometry budgets).
-- Added `RAFT-PROCEDURAL-GEOMETRY.md` and a baseline manifest/rollback script under `backup/f11.18-20261227-procedural-geometry-baseline/`.
-- No new external runtime dependency. No save format, server authority, tree/flora key, reward, route, island radius, or collision rule was changed.
+Checkpoint baseline: `backup/f11.17-20261227-babylon-ocean-baseline/`.
 
-Verification: procedural geometry tests **18/18 PASS**; full `npm test` suite **PASS** (all existing Raft and non-Raft tests). Chromium browser screenshot smoke test could not initialize GL/SwiftShader in this container, so browser/GPU rendering and real-device FPS still require in-game validation; automated geometry tests do not prove final visual quality or GPU-specific performance.
+## F11.19 — Babylon first-person camera and center raycast (27 Desember 2026)
+
+**Status: implementasi modul + tes otomatis PASS; visual WebGL/browser tidak terverifikasi di container.** Berbasis source F11.18 yang diekstrak, tanpa menghapus file atau data lama.
+
+- Menambahkan `game/raft/js/babylon-player-camera.js` berbasis Babylon `UniversalCamera` sebagai adapter kamera first-person yang menerima pose dari state luar (`setPose`), tanpa memindahkan simulasi player ke renderer.
+- Kontrol desktop: pointer lock setelah klik utama, dengan drag fallback jika pointer lock ditolak. Kontrol sentuh/pen: drag satu pointer yang di-capture; pointer-up/cancel/lost-capture dan blur melepaskan input.
+- Pitch dibatasi ±1,5 radian. Nilai posisi/rotasi non-finite diabaikan. `setEnabled(false)` dan `dispose()` melepas pointer lock/listener.
+- `pickCenter(maxDistance, predicate)` memakai ray dari arah kamera dengan `scene.pickWithRay()` dan menyaring mesh non-pickable, invisible, disabled, predicate, serta jarak maksimum.
+- Babylon preview menambah tombol Orbit/First-person, reticle, dan nama objek yang sedang dibidik. Crate, hiu, dan ikan diberi metadata target raycast.
+- Tes baru `tests/babylon-player-camera.test.js`; tes `babylon-preview` dan `babylon-ocean-renderer` diperluas; `npm test` dan `npm run test:babylon` memasukkan tes ini.
+- Catatan koordinat: Three.js camera di game lama menghadap local -Z; Babylon UniversalCamera menghadap +Z. Integrasi pose pemain nanti butuh adapter konversi yaw (offset π), bukan menyalin yaw langsung.
+- Baseline sebelum implementasi: `npm test` lulus. Tes kamera dijalankan RED sebelum modul dibuat; setelah implementasi, seluruh tes modul dan tes Babylon lulus.
+- **NOT TESTED:** Browser visual WebGL, sentuhan pada Android/Mali-G615, FPS GPU fisik, pointer lock perangkat nyata, dan multiplayer antarperangkat. Chromium headless dicoba di container tetapi gagal membuat EGL/SwiftShader context (`xcb_connect`/`EGL_NOT_INITIALIZED`) sehingga tidak ada klaim visual.
+- Runtime produksi `game/raft/index.html` dan `game/raft/js/raft.js` tetap memakai Three.js r128. Save/protokol multiplayer tidak diubah.
+
+Rincian: `game/raft/BABYLON-MIGRATION.md`; checkpoint sebelum perubahan: `backup/f11.19-20261227-babylon-camera-baseline/`.
+- **Data-integrity incident during QA, diagnosed and recovered:** the first local HTTP preview smoke test was launched without `RAFT_DATA_DIR`, so the server used the project's real `data/` directory and wrote its normalized world snapshot on shutdown. This was caused by the QA server environment, not by the Babylon camera module or unit tests. `data/world.json` was restored byte-for-byte from the F11.18 archive baseline; `data/players.json` and `package-lock.json` were verified unchanged. Re-running `npm test` left all three files unchanged. A second HTTP smoke test used a fresh temporary `RAFT_DATA_DIR`, returned HTTP 200 for the preview and its five assets, then confirmed shutdown writes stayed in the temporary directory and the project save remained unchanged.
+
+## F11.25 — Progressive World Streaming (28 Desember 2026)
+
+**Status: perubahan pemuatan bertahap dan seluruh tes otomatis lulus; pengujian visual langsung pada perangkat Android/GPU pengguna belum tersedia.**
+
+- Menghapus pembuatan pohon dan flora untuk seluruh 16 pulau secara sinkron pada saat startup. Layout deterministik dipersiapkan sebagai metadata, sedangkan mesh hanya dibuat saat pulau masuk radius aktif.
+- Pembuatan vegetasi diproses dalam antrean `requestAnimationFrame` dengan batch kecil; geometri batang, daun dan bentuk flora dibagi pakai untuk mengurangi alokasi buffer duplikat.
+- Status pohon ditebang, jumlah pukulan, panen tumbuhan dan status pending tetap disimpan per pulau/slot meskipun mesh terkait belum dibuat.
+- Pembuatan model mob dari snapshot multiplayer dijadwalkan satu model per frame, dengan pencegahan antrean ganda dan pembatalan antrean saat pemain pindah pulau.
+- Menambahkan `tests/raft-progressive-world-streaming.test.js` dan memperbarui pemeriksaan integrasi fauna agar menguji jalur antrean baru.
+- PASS `npm test`, `npm run test:babylon`, `npm run audit:babylon` (30 script produksi diperiksa; tidak ada Three.js runtime/bridge/fallback), dan `node --check` pada file JavaScript proyek.
+- HTTP smoke check: `/game/raft/` mengembalikan HTTP 200. Uji Chromium headless tidak selesai di lingkungan build; karena itu tidak mengklaim render visual atau waktu masuk dunia pada GPU/Android.
+
+## F11.26 — Faster World Entry + Animated Loading (28 Desember 2026)
+
+**Status: implementasi streaming dan UI loading selesai; seluruh tes otomatis serta HTTP smoke test lulus. Pengukuran waktu masuk dibanding build Three.js pada perangkat/GPU yang sama belum tersedia.**
+
+- Pembuatan mesh inti pulau ditunda sampai pulau diminta oleh streaming radius aktif; satu pulau dibangun per frame. Placeholder group, peti, marker, dan API `ISX` tetap tersedia untuk kompatibilitas interaksi serta sinkronisasi.
+- Pemulihan save diproses bertahap melalui iterator operasi, batch kecil dan jeda antar-frame. Jalur `loadGame()`/`restoreWorld()` sinkron lama tetap dipertahankan untuk konsumen internal yang belum menggunakan loader async.
+- Entry multiplayer menahan pesan delta saat restore berlangsung dan memproses antrean sesuai urutan setelah dunia awal siap. Bentuk packet WebSocket, revision flow, save key, dan skema data save tidak diubah.
+- Menambahkan layar loading bertema samudra dengan animasi ombak/rakit, progres kerja restore, label tahapan, serta tips bergilir. Loading ditutup setelah rakit, pulau awal, dan entry multiplayer siap; streaming objek jauh tetap berlanjut saat bermain.
+- Streaming pohon/flora, model mob, material PBR, shader langit/awan, air, bayangan, pulau, vegetasi, dan sistem gameplay sebelumnya tetap dipertahankan. Babylon.js tetap runtime renderer produksi; Three.js tidak dimuat di halaman game.
+- Plugin yang digunakan: Graphify untuk navigasi jalur pemanggilan (indeks Graphify berumur 12 hari, sehingga diverifikasi lagi pada source arsip lokal), Context7 untuk referensi resmi Babylon.js tentang pemrosesan coroutine antar-frame dan instance mesh.
+- PASS `node --check game/raft/js/raft.js`, `node tests/raft-loading-streaming.test.js`, `npm test`, `npm run test:babylon`, dan `npm run audit:babylon` (30 script produksi diperiksa; tidak ada Three.js runtime/namespace/bridge/fallback).
+- PASS HTTP smoke test pada server lokal terisolasi: halaman `/game/raft/`, `assets/vendor/babylon.js`, `babylon-native-runtime.js`, dan `js/raft.js` merespons HTTP 200.
+- PASS integritas data: SHA-256 `data/world.json`, `data/players.json`, dan `package-lock.json` sama sebelum dan sesudah rangkaian tes.
+- **NOT TESTED:** visual browser interaktif, Android Mali-G615, GPU fisik, waktu loading/FPS benchmark versus Three.js pada perangkat yang sama, dan sesi multiplayer antarperangkat nyata. Kode mengurangi pekerjaan sinkron startup yang teridentifikasi, tetapi target kesetaraan kecepatan belum boleh dianggap terukur.
+
+Rincian: `F11.26-RAFT-STREAMING-LOADING.md`.
+
+## F11.31 — Babylon TransformNode.lookAt compatibility (28 Desember 2026)
+
+**Status: root cause direproduksi pada Babylon 9.40, adapter diperbaiki, seluruh tes otomatis lulus; validasi visual browser dan Android belum tersedia.**
+
+- Penyebab `t.subtractToRef is not a function` ditemukan pada model drum berkarat: `mkDrum()` memanggil `p.lookAt(x, y, z)`, sedangkan `TransformNode.lookAt()` native Babylon 9.40 mengharapkan satu `Vector3`. Decorator F11.30 hanya memasang adapter jika method native belum ada, sehingga pemanggilan numeric lolos ke method yang salah.
+- Menambahkan `babylon-lookat-compat.js` untuk selalu memasang adapter kompatibel pada node scene; menerima koordinat xyz maupun target vector/object dan membentuk quaternion Babylon yang valid.
+- Helper dimuat sebelum runtime Babylon; cache version runtime dan `raft.js` diperbarui ke F11.31.
+- Menambahkan tes yang mereproduksi exception pada `BABYLON.Mesh` nyata menggunakan `NullEngine`, kemudian memastikan pemanggilan numeric berhasil sesudah adapter. Bentuk target `Vector3` dan target nol juga diuji.
+- PASS `npm test`, `npm run test:babylon`, `npm run audit:babylon` (31 script produksi, tanpa Three.js runtime/namespace/bridge/fallback), dan `node --check` untuk file runtime/adaptor/gameplay yang relevan.
+- Integritas data: seluruh empat file dalam `data/` cocok byte-for-byte dengan baseline F11.30 sesuai SHA-256 manifest.
+- **NOT TESTED:** render interaktif WebGL, Android/Mali-G615 MC2, durasi masuk dunia di perangkat pengguna, dan multiplayer fisik. Chromium headless pada container gagal menginisialisasi EGL/SwiftShader.
+
+Rincian: `F11.31-LOOKAT-COMPAT-FIX.md` dan `F11.31-VERIFICATION.txt`.

@@ -1,0 +1,22 @@
+F11.25 — Progressive World Streaming
+
+Berdasarkan F11.24 secara utuh. Tidak menghapus file proyek, aset, backup, dependensi, konfigurasi, node_modules, atau data.
+
+Pembaruan utama:
+- Pohon dan flora pulau dibuat saat pulau mendekati pemain, bukan seluruh 16 pulau saat startup.
+- Antrean vegetasi dibatasi per frame dan menggunakan geometri bersama.
+- Model fauna dari snapshot multiplayer dibuat bertahap satu per frame.
+- Status panen/tebang tetap sinkron saat mesh belum dibangun.
+
+Jalankan dari folder proyek:
+  npm start
+
+Lalu buka:
+  http://localhost:3000/game/raft/
+
+Verifikasi otomatis:
+  npm test
+  npm run test:babylon
+  npm run audit:babylon
+
+Catatan: uji browser headless di lingkungan build tidak berhasil diselesaikan. Performa visual dan waktu masuk pada Android/GPU fisik tetap perlu diuji di perangkat.

@@ -1,0 +1,30 @@
+RAFT SURVIVAL — F11.21 WORLD ENTRY & SIMULATION HOTFIX
+Build date: 28 December 2026
+Basis: proyek-F11.20-raft-babylon-production-renderer.zip
+
+WHAT CHANGED
+- Restored player movement, ground collision, raft interaction, and door animation to the original shared step() scope. The previous movement-helper extraction could leave frame-local state unavailable to later simulation code.
+- Put the full-screen touch capture layer above the Babylon canvas and the HUD above the touch layer so touchscreen drags and HUD buttons do not steal each other's input.
+- Made water-gradient sampling optional and added finite X/Z fallbacks when the sampler is absent or returns incomplete values.
+- Improved render/simulation diagnostics to retain a bounded stack trace and source location.
+- startGame() now explicitly returns true on success and false when the online-only gate rejects the session.
+- continueGame() now stops when startGame() fails and restores the title screen if a save cannot be loaded.
+- loadGame(sourceData) can restore the server-provided snapshot directly, validates world collection arrays, and catches restoration failures.
+- Multiplayer world entry now requires an open WebSocket and successful startup + world restore before removing its connection overlay. Server snapshots no longer overwrite the player's localStorage save as a temporary transport mechanism.
+- Added regression tests for movement scope/door updates, water-gradient fallbacks, touch z-index, online entry, save restoration, and retry-overlay behavior.
+
+VALIDATION
+- npm test: PASS (all project test commands, including HTTP/WebSocket server integration).
+- npm run test:babylon: PASS.
+- npm run audit:babylon: PASS. Legacy Three.js authoring APIs remain in use for compatibility and the emergency fallback; this release does not claim a complete removal of Three.js.
+- node --check: PASS for 122 project JavaScript files outside node_modules/ and backup/.
+- HTTP smoke test: GET /game/raft/ returned 200; server online/multiplayer gate injection, pinned Babylon runtime, touch controls, and raft.js reference are present.
+- Existing node_modules/ and data/ were preserved byte-for-byte from the F11.20 source archive.
+
+VERIFICATION LIMITS
+- Chromium browser navigation is blocked by the build environment (ERR_BLOCKED_BY_ADMINISTRATOR). No visual browser session, live Android touch session, GPU shader compile, device FPS, or live deployed-world session is claimed.
+- The F11.20 base is the latest full project archive available in the accessible project Library. A separate F12.0 archive was not available in this session. This release must not be represented as a patch against an inaccessible F12.0 build.
+
+DEPLOYMENT
+- This is a full project ZIP, not a patch-only ZIP. It includes node_modules/, data/, backup/, all website/game sources, assets, tests, and previous files.
+- Back up the currently deployed app and live data/ separately before extraction. Keep the live server data/ intact if it contains player/world saves; do not replace live saves with an archive copy.
