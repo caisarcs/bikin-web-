@@ -25,7 +25,7 @@ function dropPosition(drop){
   if(drop.island>=0){const q=window.ISX?.[drop.island];if(!q?.g)return null;return {parent:q.g,x:drop.x,y:Math.max(1.68,drop.y||1.68),z:drop.z,wx:q.g.position.x+drop.x,wz:q.g.position.z+drop.z}}
   return {parent:S,x:drop.x,y:Math.max(1.1,drop.y||1.1),z:drop.z,wx:drop.x,wz:drop.z};
 }
-function destroyVisual(id){const g=visuals.get(id);if(!g)return;g.parent?.remove(g);g.traverse(o=>{o.geometry?.dispose?.();o.__raftGeometry?.dispose?.();if(Array.isArray(o.material))o.material.forEach(m=>m.dispose?.());else o.material?.dispose?.()});visuals.delete(id)}
+function destroyVisual(id){const g=visuals.get(id);if(!g)return;g.parent?.remove(g);g.traverse(o=>{o.geometry?.dispose?.();o.__raftGeometry?.dispose?.();if(Array.isArray(o.material))o.material.forEach(m=>m.dispose?.());else o.material?.dispose?.()});g.dispose?.(false,false);visuals.delete(id)}
 function drawDrop(drop){
   if(!Core.validDrop(drop))return;const pos=dropPosition(drop);if(!pos)return;
   destroyVisual(drop.id);

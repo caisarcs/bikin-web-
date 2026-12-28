@@ -1,0 +1,32 @@
+Raft Survival F11.54 verification
+=================================
+
+Base: raft-release-F11.53-b3-hotfix-full.zip
+Project runtime: Babylon.js 9.40.0 (native)
+Test environment Node: v22.16.0
+Package engine requirement: ^22.23.4 || ^24.22.1 || ^26.12.1
+
+PASS
+- npm test (full project test chain; exit code 0)
+- npm run test:babylon (16 renderer/water compatibility tests)
+- npm run audit:babylon (35 production JS scripts inspected)
+- npm run test:browser-support (3/3 environment-policy tests)
+- node --check index.js
+- node --check game/raft/js/raft.js
+- node --check game/raft/js/babylon-renderfx.js
+- node --check game/raft/js/babylon-native-runtime.js
+- building approval core: 12 checks
+- hook/build/visual regression checks
+
+BROWSER LIMITATION
+- Full local gameplay smoke test was blocked by Chromium URLBlocklist with ERR_BLOCKED_BY_ADMINISTRATOR.
+- WebGL 2 environment probe and Babylon 9.40.0 rendering probe passed, but they are not a full gameplay test.
+- No physical Infinix / Mali-G615 benchmark was performed. Actual device FPS and visual appearance remain unverified.
+
+PRESERVATION
+- All 1,065 file entries from the F11.53 base archive were present in the F11.54 source tree.
+- Added project files: game/raft/js/building-approval-core.js, tests/building-approval-core.test.js, tests/raft-hook-build-visual-regression.test.js.
+- Release notes and this verification report are additional F11.54 files.
+- node_modules/, data/, saves, prior app pages/assets, and backup history are retained.
+
+No public server deployment was performed.

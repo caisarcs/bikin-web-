@@ -26,17 +26,19 @@
     { key: 'bloom', type: 'enum', options: [0, 1, 2], def: 1 },
     { key: 'motionBlur', type: 'bool', def: 0 },
     { key: 'lensFlare', type: 'bool', def: 1 },
-    { key: 'surfaceRelief', type: 'bool', def: 1 }
+    { key: 'surfaceRelief', type: 'bool', def: 1 },
+    { key: 'waterStyle', type: 'enum', options: [0, 1, 2], def: 1 },
+    { key: 'renderDistance', type: 'range', min: 100, max: 260, step: 20, def: 180 }
   ];
   const BY_KEY = {}; SCHEMA.forEach(s => { BY_KEY[s.key] = s; });
   // Belum diimplementasikan (tidak ada di UI, tidak disimpan): peta jalan F3-F5.
-  const PLANNED = ['renderDistance', 'shadowDistance', 'waterQuality', 'textureQuality', 'antiAliasing', 'ambientOcclusion', 'volumetricLighting', 'particleQuality', 'foliageQuality', 'postProcessing'];
+  const PLANNED = ['shadowDistance', 'textureQuality', 'antiAliasing', 'ambientOcclusion', 'volumetricLighting', 'particleQuality', 'foliageQuality', 'postProcessing'];
   const PRESETS = {
-    verylow: { resolution: .5,   adaptiveResolution: 1, shadowQuality: 0, exposure: 1,    colorGrade: 0, reflection: 0, bloom: 0, motionBlur: 0, lensFlare: 0, surfaceRelief: 0 },
-    low:     { resolution: .75,  adaptiveResolution: 1, shadowQuality: 1, exposure: 1,    colorGrade: 0, reflection: 0, bloom: 0, motionBlur: 0, lensFlare: 0, surfaceRelief: 0 },
-    medium:  { resolution: 1,    adaptiveResolution: 1, shadowQuality: 2, exposure: 1,    colorGrade: 0, reflection: 1, bloom: 0, motionBlur: 0, lensFlare: 1, surfaceRelief: 0 },
-    high:    { resolution: 1.5,  adaptiveResolution: 1, shadowQuality: 3, exposure: 1.04, colorGrade: 1, reflection: 1, bloom: 1, motionBlur: 0, lensFlare: 1, surfaceRelief: 1 },
-    extreme: { resolution: 2.25, adaptiveResolution: 1, shadowQuality: 4, exposure: 1.1,  colorGrade: 2, reflection: 2, bloom: 2, motionBlur: 1, lensFlare: 1, surfaceRelief: 1 }
+    verylow: { resolution: .5,   adaptiveResolution: 1, shadowQuality: 0, exposure: 1,    colorGrade: 0, reflection: 0, bloom: 0, motionBlur: 0, lensFlare: 0, surfaceRelief: 0, waterStyle: 1, renderDistance: 100 },
+    low:     { resolution: .75,  adaptiveResolution: 1, shadowQuality: 1, exposure: 1,    colorGrade: 0, reflection: 0, bloom: 0, motionBlur: 0, lensFlare: 0, surfaceRelief: 0, waterStyle: 1, renderDistance: 120 },
+    medium:  { resolution: 1,    adaptiveResolution: 1, shadowQuality: 1, exposure: 1,    colorGrade: 0, reflection: 0, bloom: 0, motionBlur: 0, lensFlare: 0, surfaceRelief: 0, waterStyle: 1, renderDistance: 160 },
+    high:    { resolution: 1.5,  adaptiveResolution: 1, shadowQuality: 2, exposure: 1.04, colorGrade: 1, reflection: 1, bloom: 1, motionBlur: 0, lensFlare: 1, surfaceRelief: 1, waterStyle: 0, renderDistance: 200 },
+    extreme: { resolution: 2.25, adaptiveResolution: 1, shadowQuality: 3, exposure: 1.1,  colorGrade: 2, reflection: 2, bloom: 2, motionBlur: 1, lensFlare: 1, surfaceRelief: 1, waterStyle: 2, renderDistance: 260 }
   };
   const SUPERSAMPLE = { extreme: 1.25 };                           // hanya Extreme boleh melebihi DPR perangkat
 
@@ -84,7 +86,7 @@
     const rb = tierFor(c.maxRenderbufferSize, [2048, 4096, 8192, 16384]);
     [ram, cpu, tex, rb].forEach(v => { if (v !== null) tiers.push(v); });
     if (!tiers.length) {
-      const tier = coarse ? 1 : 3;
+      const tier = coarse ? 2 : 3; // Auto touch defaults to Medium when GPU capability APIs are unavailable
       return { tier, preset: AUTO_PRESETS[tier], fallback: true };
     }
     const average = Math.floor(tiers.reduce((a, b) => a + b, 0) / tiers.length + .5);
@@ -143,9 +145,9 @@
     const out = Object.assign({}, vals); out.ss = SUPERSAMPLE[cfg.preset] || 1; out.shadow = SHADOW[out.shadowQuality]; return out;
   }
   function pixelRatioCap(s, dpr) { const d = isNum(dpr) && dpr > 0 ? dpr : 1; return Math.min(s.resolution, d * (s.ss || 1)); }
-  // Batasi supersampling mobile tanpa mengunci resolusi ke 1.1x; tetap jaga detail pada layar HD.
-  function devicePixelRatioCap(s, dpr, coarse) { return Math.min(pixelRatioCap(s, dpr), coarse ? 1.75 : 2.25); }
-  function adaptiveFloor(cap, coarse) { return Math.min(cap, coarse ? .85 : .6); }
+  // Touch devices start slightly sharper at Medium+, but adaptive scaling can trade detail for frame time.
+  function devicePixelRatioCap(s, dpr, coarse) { const raw=pixelRatioCap(s,dpr);if(!coarse)return Math.min(raw,2.25);const d=isNum(dpr)&&dpr>0?dpr:1,cap=Math.min(d*1.25,1.25),wanted=s.resolution>=1?Math.max(raw,Math.min(1.15,cap)):raw;return Math.min(wanted,cap); }
+  function adaptiveFloor(cap, coarse) { return Math.min(cap, coarse ? .8 : .6); }
   // Snap pusat shadow ke texel agar peta bayangan tidak bergetar saat kamera bergerak.
   function snapShadowCenter(x, z, mapSize, halfExtent) {
     const size = isPositive(mapSize) ? mapSize : 512, extent = isPositive(halfExtent) ? halfExtent : 20;

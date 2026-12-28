@@ -809,3 +809,109 @@ Rincian: `F11.40-CHANGELOG.md` dan `F11.40-VERIFICATION.txt`.
 - Chromium terkelola tidak menyediakan konteks WebGL (`WebGL not supported`), sehingga tidak ada klaim screenshot/pixel GPU PASS. Server live dan Android Mali-G615 masih perlu uji langsung setelah pemasangan.
 
 Rincian: `F11.43-CHANGELOG.md` dan `F11.43-VERIFICATION.txt`.
+
+
+## F11.44 — Water/camera/mobile renderer repair
+- Native Babylon ground-water mesh + repeated moving texture; removes 32x32 per-frame water geometry uploads.
+- Mobile spawn camera aims down toward raft; server entry and local save restore use the same framing.
+- Mobile quality caps: 1x pixel ratio, no shadows/reflections/post effects, fauna distance 38m.
+- Renderer only maintains adapter-managed dirty meshes/uniforms instead of scanning all scene meshes every frame.
+- Verification in progress; see F11.44-CHANGELOG.md.
+
+
+## F11.45 — Canvas texture upload repair
+- Fixed Babylon DynamicTexture canvas upload in shared CanvasTexture adapter (`update(false)`).
+- Root cause affected ocean surface and raft wood texture; local diagnostic found canvas texture not ready.
+- Retains F11.44 camera and mobile performance fixes.
+- Verification pending.
+
+
+## F11.46 — Visible mobile ocean + spawn framing
+- Mobile ocean now uses a solid unlit blue material instead of repeated canvas texture sampling.
+- Weather tint preserves visible water color on touch devices.
+- Initial mobile camera angle changed to -0.22 rad to frame both raft and sea; old too-steep saved pitch is corrected.
+- Desktop textured/PBR water remains. F11.45 canvas upload repair retained.
+- Verification: pending.
+
+F11.46 verification update: local landscape browser test reaches GAME_READY with raft wood deck and solid blue sea visible together; 753 scene meshes; 60 FPS on Chromium SwiftShader; no page errors/console errors. Physical Mali performance remains unverified.
+
+
+## F11.47 — Raft/ocean spawn framing
+- Touch first-entry camera faces across the starter raft edge (`yaw=0`, `pitch=-0.5`) so the near deck and ocean share the view.
+- Old horizon, over-steep, or shark-facing spawn poses are corrected; sensible saved poses remain untouched.
+- Multiplayer entry uses identical framing and no longer aims first view away at the shark.
+- Browser cache version bumped to F11.47.
+- Verification in progress; see F11.47-CHANGELOG.md.
+
+
+## F11.48 — Ocean, raft texture, and mobile renderer repair
+- Root cause: Babylon CanvasTexture adapter was missing `DynamicTexture.update(false)`, preventing canvas pixels (including raft wood) from reaching the GPU.
+- Added native Babylon ground ocean mesh; mobile uses solid unlit blue, desktop uses the uploaded canvas texture.
+- Touch-device spawn camera corrected to show deck and ocean together, including multiplayer/save entry correction for old camera poses.
+- Mobile renderer load reduced (1.0x DPR cap, adaptive floor 0.7, shadows and expensive post effects off, lower fauna distance, simpler sky shader).
+- Babylon renderer suite: 13/13 pass; production API audit: 33 scripts pass; local landscape Chromium screenshot shows raft deck + ocean together with no JS/asset errors.
+- Actual Mali-G615 GPU performance and production server runtime remain unverified. Aggregate `npm test` exceeded the runner window.
+
+## F11.48 — Mobile ocean visibility + render-loop workload repair (28 Desember 2026)
+- Root cause tekstur canvas yang belum di-upload dipertahankan sebagai fixed (`DynamicTexture.update(false)`) untuk dek kayu dan konsumen tekstur lain.
+- Kamera touch kini pitch -0.34/yaw 0 supaya tepi dek dan laut masuk ke tampilan sekaligus.
+- Air mobile menggunakan permukaan opaque/unlit biru-cyan kontras tanpa sampling tekstur; desktop tetap menggunakan tile texture.
+- Pixel ratio touch maksimum 1.0 dan shadow generation dimatikan sejak awal untuk touch devices.
+- Babylon runtime tidak lagi melakukan full scan `nativeMeshes` tiap frame; sinkronisasi dibatasi pada dirty geometry, shader uniforms, dan instance yang perlu di-flush.
+- **PASS:** `npm run test:babylon`, `npm run audit:babylon` (33 skrip), `npm run test:browser-support` (3 tes), syntax checks, serta tes simulation/world-entry/water-step/performance/undefined-symbol/server integration.
+- **PASS visual lokal:** Chromium SwiftShader mencapai GAME_READY; laut biru dan dek rakit tampak bersama, 60 FPS lokal, tanpa page/console errors atau failed requests. Screenshot tersimpan sebagai `raft_f1148_world_visual.png` di lingkungan verifikasi.
+- FPS fisik dan kompatibilitas final pada Mali-G615 milik pengguna belum terukur.
+
+
+## F11.49 — Water waves, fishing rope, mobile shadows, and resolution repair
+
+- Mengembalikan gelombang air mobile melalui GPU shader; presisi shader vertex/fragment diselaraskan.
+- Memperbaiki exception update cuaca pada ShaderMaterial yang menghentikan simulasi sebelum hookStep.
+- Tali kail diperjelas dengan unlit material, radius lebih tebal dan sepuluh segmen animasi.
+- Mengembalikan shadow mobile secara selektif (PCF 512px, maksimum 112 caster terdekat dalam 64m).
+- Auto fallback mobile kini Medium; resolusi awal sekitar 1.15x (cap 1.25x), adaptive floor .8x.
+- **PASS:** `npm test`, suite Babylon, audit 33 skrip, browser support 3/3, graphics core, device profile, performance guardrail.
+- Browser local prior diagnostic proved shader ready, rope 10/10 segments, shadow generator 112 casters and no runtime errors; SwiftShader is not a Mali benchmark. Production server and physical device remain unverified.
+
+Rincian: `F11.49-CHANGELOG.md` dan `F11.49-VERIFICATION.txt`.
+
+## F11.50 — Babylon scene removal and duplicate raft fix
+
+- Root cause: Babylon scene keeps detached meshes registered; Three-style `parent.remove()` alone leaves the mesh active as a scene root.
+- `bake()` now disposes source primitive meshes before adding merged geometry.
+- `clearWorldForLoad()` disposes the old starter/saved raft roots before restoring cells; resets the cached motor mesh reference.
+- Temporary detach disables objects and reparenting re-enables them. Permanent cleanup is used for ghost, mob, boat-upgrade, demolition, and streamed visual paths.
+- Added real Babylon 9.40 NullEngine regression covering production `bake()` and `clearWorldForLoad()` paths.
+- Production live QA remained blocked at the fresh-browser name/entry prompt; no real-device FPS claim.
+
+## F11.52 — Procedural hook rope, PBR textures, atmospheric scattering, volumetric clouds, and GPU particles
+
+- Fishing rope now renders as one continuously updated procedural tube mesh rather than ten separate cylinder segments. Vertex/normal buffers are reused and static topology/UVs remain fixed to reduce per-frame allocations and draw calls.
+- Added generated braided albedo + normal maps and a Babylon PBR rope material.
+- Added Rayleigh/Mie scattering to the existing sky shader while retaining its day/night, weather, and star code.
+- Added procedural volumetric-style clouds using a camera-following shell and a short ray-march (5 steps for coarse/touch, 9 for desktop); weather coverage drives density.
+- Added sea-spray particles using Babylon GPU particles where supported, with a smaller CPU fallback.
+- **PASS:** `npm test`, `npm run test:babylon` (16 renderer tests), `npm run audit:babylon` (34 production JS scripts), `npm run test:browser-support` (3/3), and syntax checks for `raft.js` + `babylon-renderfx.js`.
+- **Browser limitation:** full local gameplay smoke test was blocked by Chromium URLBlocklist (`ERR_BLOCKED_BY_ADMINISTRATOR`). A WebGL2 availability/Babylon static mesh probe succeeded in the smoke harness, but the new cloud/particle shader output was not verified in an interactive game session.
+- **Device limitation:** GPU path, image quality, thermal load, and FPS on physical Mali-G615 MC2 remain unmeasured. Browser support determines GPU-particle selection; CPU fallback remains available.
+- Runtime used for verification: Node v22.16.0, below the package engine range (`^22.23.4 || ^24.22.1 || ^26.12.1`); repeat release verification under a supported Node version when available.
+- No live server deployment was performed.
+
+Details: `F11.52-CHANGELOG.md` and `F11.52-VERIFICATION.txt`.
+
+## F11.53 — Startup temporal-dead-zone hotfix
+
+- Fixed `ReferenceError: Cannot access 'B3' before initialization` by moving the Babylon global binding before the first procedural render-effects factory call.
+- Removed the later duplicate declaration and added a source-order regression assertion.
+- Bumped the browser asset cache key to `f1153-b3-init-order-hotfix` to force clients to fetch the repaired gameplay script.
+- All prior F11.52 renderer features, gameplay modules, saves, dependencies, and QA mode are retained.
+- Verification: full `npm test`, `npm run test:babylon`, `npm run test:browser-support`, and `npm run audit:babylon` passed.
+- Runtime/device limitation: this hotfix was verified with automated tests and Babylon NullEngine, not a physical Android GPU or public deployment.
+
+## F11.55 — Hook reel alignment, reference ocean/deck style, direct hammer build (2026-12-28)
+- Fishing cable corrected to originate at the hand reel and terminate at the actual hook eyelet (`y=0.29`); thinner braided PBR mesh, bounded slack to avoid intersection with raft planks.
+- Ocean palette updated to bright marine blue with stronger low-cost sun/wave glints; raft deck uses separate honey/golden procedural plank texture.
+- Hammer placement now uses immediate server-authoritative validation/commit without asking other players to approve. Server checks snapshot, world revision, inventory ledger and materials before broadcasting.
+- Pending hammer request resets on multiplayer disconnect.
+- All prior F11.54 paths retained; ZIP includes full `node_modules/` and `data/`.
+- Verification: `npm test`, `npm run test:babylon`, `npm run audit:babylon`, `npm run test:browser-support`, and JavaScript syntax checks pass. Full browser navigation remains blocked by Chromium URLBlocklist; public scene and physical Mali performance remain unverified. Node v22.16.0 is below the declared minimum patch version.

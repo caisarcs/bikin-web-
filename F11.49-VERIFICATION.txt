@@ -1,0 +1,24 @@
+F11.49 verification — 28 December 2026
+
+Commands completed successfully:
+- npm test
+- npm run test:babylon
+- npm run audit:babylon
+- npm run test:browser-support
+- node tests/graphics-core.test.js
+- node tests/device-profiles.test.js
+- node tests/raft-performance-optimization.test.js
+
+Observed:
+- Babylon 9.40 NullEngine renderer tests pass.
+- Mobile wave shader uses a time uniform and no per-frame CPU water vertex upload.
+- Mobile water weather tint uses a shader uniform (no StandardMaterial-only color property access).
+- Ten hook rope segments use a visible unlit material and are animated by hookStep/drawRope.
+- Mobile shadow uses 512px PCF map with at most 112 nearby casters in 64m.
+- Mobile Auto fallback is Medium; DPR starts at ~1.15x (capped 1.25x), adaptive floor 0.8x.
+- Babylon production API audit: 33 scripts, no Three.js runtime/bridge/fallback.
+- Browser support tests: 3/3.
+
+Limitations:
+- Chromium SwiftShader results are not a physical Mali-G615 benchmark.
+- Production server browser QA did not reach the playable world because multiplayer boot was waiting for a server response; the latest deployment was not certified.

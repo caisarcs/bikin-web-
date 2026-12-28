@@ -1,0 +1,25 @@
+F11.48 verification summary
+
+Babylon suite: PASS (npm run test:babylon)
+Babylon API audit: PASS (33 production scripts; no Three.js runtime/fallback)
+Browser support suite: PASS (3 tests)
+JavaScript syntax: PASS (index.js, game/raft/js, tests, scripts)
+Focused gameplay/server tests: PASS
+  - raft-simulation-safety
+  - raft-world-entry-regression
+  - raft-water-step-regression
+  - raft-performance-optimization
+  - raft-undefined-symbol-regression
+  - server-integration
+
+Local browser scene: GAME_READY
+Engine: Babylon.js 9.40.0
+Environment: Chromium + SwiftShader, touch emulation 731x411
+Scene sample: 953 meshes total, 767 visible
+Observed FPS: 60 (local SwiftShader only; not a Mali device benchmark)
+Visual result: blue ocean surface and raft wooden deck visible in same frame
+Page errors: none
+Console errors: none
+Failed asset requests: none
+
+User-device Mali-G615 performance is not physically verified.

@@ -1,0 +1,94 @@
+F11.51 VERIFICATION — 2026-12-28
+================================
+
+CHANGE SCOPE
+------------
+QA-only display-name flow behind the exact URL query `?qa=1`.
+Normal URL behavior remains unchanged. No server, session-cookie, Origin,
+player validation, capacity, save-schema, or WebSocket protocol changes.
+
+FOCUSED TESTS
+-------------
+PASS node --check game/raft/js/raft-multiplayer-boot.js
+PASS node --check tests/raft-multiplayer-qa-mode.test.js
+PASS node --check tests/raft-multiplayer-boot.test.js
+PASS node tests/raft-multiplayer-qa-mode.test.js
+PASS node tests/raft-multiplayer-boot.test.js
+PASS node tests/raft-world-entry-regression.test.js
+PASS node tests/server-integration.test.js
+
+The QA regression covers:
+- normal URL keeps manual name form and explicit continue action;
+- exact `qa=1` opt-in and malformed query rejection;
+- generated names meet the existing 2–16 character server validator;
+- duplicate-name retries are capped at three attempts;
+- non-duplicate errors return to a usable manual form;
+- duplicate manual input remains manual after fallback;
+- returning sessions request automatic entry;
+- early and late server responses both follow the QA handshake;
+- welcome reaches the gameplay consumer and post-join events are not swallowed;
+- generated QA name does not overwrite the local `rname` cookie.
+
+PROJECT TESTS
+-------------
+PASS npm test — 86 chained test scripts, exit code 0.
+PASS npm run test:babylon — 15 Babylon/water test scripts.
+PASS npm run audit:babylon — 33 production JavaScript scripts inspected;
+    no Three.js runtime, namespace, bridge, or fallback loaded.
+PASS npm run test:browser-support — 3/3 support/environment tests.
+
+BROWSER / DEVICE LIMITS
+-----------------------
+BLOCKED npm run test:browser — Chromium policy URLBlocklist blocked local Raft
+navigation with ERR_BLOCKED_BY_ADMINISTRATOR. The output separately reported
+WebGL 2 availability and a small Babylon v9.40 WebGL render probe as PASS.
+
+NOT TESTED: Full browser gameplay page, public deployment after these source
+changes, physical Android device, Mali-G615 MC2 GPU behavior, and real-device
+FPS. Do not treat local NullEngine/WebGL probe results as a device benchmark.
+
+ENVIRONMENT
+-----------
+Node.js v22.16.0, npm 10.9.2. The project's declared Node engine range is
+^22.23.4 || ^24.22.1 || ^26.12.1, so the available Node runtime is below the
+declared minimum. Tests passed on the available runtime; a release/deploy
+check should be repeated on a supported Node version.
+
+PRESERVATION (F11.50 ZIP BASELINE)
+----------------------------------
+Baseline archive: raft-survival-F11.50-babylon-scene-removal-fix-full.zip
+Baseline files checked: 1,041.
+Baseline files missing from the working tree: 0.
+Baseline files modified intentionally: package.json, game/raft/index.html,
+game/raft/js/raft-multiplayer-boot.js, tests/raft-multiplayer-boot.test.js.
+Baseline files deleted: 0.
+Baseline data files: 4, all byte-identical.
+Baseline node_modules files: 566, all byte-identical.
+package-lock.json: byte-identical; no dependency changes.
+New files: 5 (QA regression test, design spec, implementation plan, changelog,
+verification). Expected total project files in F11.51 ZIP: 1,046.
+
+PACKAGE CHECKS
+--------------
+The release ZIP is reconstructed from the F11.50 archive, replacing only the
+four intentionally modified files and adding the five files listed above.
+PASS `unzip -t raft-survival-F11.51-qa-name-toggle-full.zip` — no compressed
+data errors.
+PASS final ZIP contains 1,046 files: all 1,041 baseline files plus five new
+release files; no baseline entry is missing.
+PASS the ZIP is reconstructed from original F11.50 entries, replacing only the
+four intentionally modified files and adding the five new files.
+External SHA-256 sidecar: `raft-survival-F11.51-qa-name-toggle-full.zip.sha256`.
+
+FINAL REVIEW
+------------
+Self-review of the changed bootstrap, regression tests, plan, and spec; no
+separate reviewer process was available. The source archive has no Git
+metadata, so no branch diff or commit was created.
+
+SESSION / NAME NOTE
+-------------------
+A QA-generated name is not written to local `rname`, but the server persists
+it under the current `rid` session identity exactly like a manually entered
+name. Use a separate test browser profile/session if QA should not affect a
+regular player identity.

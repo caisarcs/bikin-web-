@@ -14,7 +14,7 @@ assert.match(raft, /motion\.stepTowards\(localSharkMotionPos/s, 'hiu mode lokal 
 assert.match(raft, /case 'DS'.*RAFT_ITEM_DROPS.*sync/s, 'snapshot drop dua-karakter diterima parser server-klien');
 assert.match(raft, /ahead>-5/, 'item di belakang kamera disembunyikan menggunakan arah pandang Babylon');
 assert.match(raft, /distSq>maxViewSq/, 'item jauh disembunyikan menggunakan batas jarak native');
-assert.match(raft, /maxView=COARSE\?58:82/s, 'objek item memiliki batas jarak render per profil perangkat');
+assert.match(raft, /maxView=COARSE\?26:44/s, 'objek item memiliki batas jarak render per profil perangkat');
 assert.match(raft, /sync\(drops\).*seen=new Set/s, 'klien merekonsiliasi interest set tanpa menghapus item server');
 assert.doesNotMatch(raft, /case 'IDM'/, 'message type IDM tiga karakter tidak digunakan karena ditolak parser server');
 assert.match(server, /SharkMotion\.selectTarget/s, 'pemilihan target hiu stabil');

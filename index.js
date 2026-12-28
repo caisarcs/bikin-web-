@@ -24,6 +24,7 @@ const ItemTransactions = require('./game/raft/js/item-transaction-core.js');
 const ItemDrops = require('./game/raft/js/item-drop-core.js');
 const ItemDropVisibility = require('./game/raft/js/item-drop-visibility-core.js');
 const WorldAuthority = require('./game/raft/js/raft-world-authority-core.js');
+const BuildApproval = require('./game/raft/js/building-approval-core.js');
 const SharkTargets = require('./game/raft/js/shark-target-core.js');
 const SharkMotion = require('./game/raft/js/shark-motion-core.js');
 const BlockBlast = require('./game/block-blast/engine.js');
@@ -316,9 +317,10 @@ if (!world.fauna) { world.fauna = FaunaPopulation.snapshot(mons, faunaClock); sa
 
 // ===== WebSocket manual =====
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
-let nid = 1, nextWorldProposal = 1;
+let nid = 1, nextWorldProposal = 1, nextBuildProposal = 1;
 const cl = new Map();
 const pendingWorldProposals = new Map();
+const pendingBuildProposals = new Map();
 let shuttingDown = false;
 function shutdown() {
   if (shuttingDown) return;
@@ -367,7 +369,7 @@ server.on('upgrade', (req, s) => {
   const c = { id: nid++, uid, s, buf: Buffer.alloc(0), frameState: { chunks: null, bytes: 0, fragments: 0 }, alive: 1, j: 0, n: '', x: 0, y: 0, z: 0, r: 0, safeSurface: false, il: null, lastIsland: -1, lastIslandAt: 0, lp: 0, lh: 0, rl: Object.create(null), msgWindowAt: 0, msgCount: 0, survivalAt: Date.now(), survivalSyncAt: 0, survivalSaveAt: 0, survivalLastPosition: null, venomUntil: 0, venomTickAt: 0 };
   cl.set(c.id, c); s.setNoDelay(true);
   s.on('data', d => onData(c, d)); s.on('error', () => {});
-  s.on('close', () => { cl.delete(c.id); if (c.j) {
+  s.on('close', () => { cl.delete(c.id); cancelBuildApprovalsForDisconnect(c.id); if (c.j) {
     for (const [token, proposal] of pendingWorldProposals) if (proposal.hostId === c.id) { pendingWorldProposals.delete(token); const sender = cl.get(proposal.from); if (sender && sender.j) sendWorldCorrection(sender, 'Host terputus; permintaan rakit dibatalkan.'); }
     bc({ t: 'q', id: c.id }); bc({ t: 'c', n: 'Server', m: c.n + ' keluar.' }); const host = getHost(); bc({ t: 'H', id: host ? host.id : 0 });
   } });
@@ -422,6 +424,34 @@ function expireWorldProposals(now = Date.now()) {
       if (sender && sender.j) sendWorldCorrection(sender, 'Permintaan perubahan rakit kedaluwarsa; dunia disinkronkan ulang.');
     }
   }
+}
+function notifyBuildProposal(proposal, status, message) {
+  const payload = { t: 'BS', proposal: proposal.token, requester: proposal.requesterId, status, itemName: proposal.itemName, message };
+  const requester = cl.get(proposal.requesterId);
+  if (requester && requester.j) tx(requester, payload);
+  for (const voterId of proposal.voters) {
+    const voter = cl.get(voterId);
+    if (voter && voter.j) tx(voter, payload);
+  }
+}
+function cancelBuildApprovalsForDisconnect(clientId) {
+  for (const [token, proposal] of pendingBuildProposals) {
+    if (!BuildApproval.cancelForDisconnect(proposal, clientId)) continue;
+    pendingBuildProposals.delete(token);
+    notifyBuildProposal(proposal, 'cancelled', 'Persetujuan dibatalkan karena salah satu pemain keluar.');
+  }
+}
+function expireBuildApprovals(now = Date.now()) {
+  for (const [token, proposal] of pendingBuildProposals) {
+    if (BuildApproval.isExpired(proposal, now) || proposal.base !== world.rev || !cl.has(proposal.requesterId) || proposal.voters.some(id => !cl.has(id))) {
+      pendingBuildProposals.delete(token);
+      notifyBuildProposal(proposal, 'cancelled', 'Waktu persetujuan habis, dunia berubah, atau pemain terputus.');
+    }
+  }
+}
+function buildProposalForRequester(clientId) {
+  for (const proposal of pendingBuildProposals.values()) if (proposal.requesterId === clientId) return proposal;
+  return null;
 }
 function acceptWorld(c, snapshot, payerUid = c.uid) {
   if (!world.w) {
@@ -914,6 +944,48 @@ function msg(c, t) {
   } else if (m.t === 'V') {                            // voice chat: relay sinyal WebRTC antar pemain
     const o = cl.get(m.to | 0);
     if (o && o.j && o.vc && m.d && JSON.stringify(m.d).length < 8000) tx(o, { t: 'V', from: c.id, d: m.d });
+  } else if (m.t === 'BP') {                           // palu: server validasi lalu langsung pasang
+    if (!world.w || !okRaft(m.w) || m.base !== world.rev || JSON.stringify(m.w).length > 420000) {
+      tx(c, { t: 'BS', requester: c.id, status: 'rejected', message: 'Dunia belum sinkron atau data bangunan tidak valid.' });
+      return;
+    }
+    const accepted = acceptWorld(c, m.w, c.uid);
+    tx(c, { t: 'BS', requester: c.id, status: accepted ? 'accepted' : 'rejected',
+      message: accepted ? 'Bangunan berhasil dipasang dan bahan divalidasi server.' : 'Server menolak pembangunan atau bahan tidak cukup.' });
+  } else if (m.t === 'BV') {                          // suara pemain untuk proposal pembangunan
+    expireBuildApprovals(now);
+    const proposal = pendingBuildProposals.get(m.proposal);
+    if (!proposal || proposal.base !== world.rev || !Number.isSafeInteger(m.proposal) || typeof m.approve !== 'boolean') {
+      tx(c, { t: 'BS', proposal: Number.isSafeInteger(m.proposal) ? m.proposal : 0, requester: proposal?.requesterId || 0, status: 'cancelled', message: 'Proposal tidak ditemukan atau sudah kedaluwarsa.' });
+      return;
+    }
+    const result = BuildApproval.recordVote(proposal, c.id, m.approve, now);
+    if (!result.ok) {
+      tx(c, { t: 'BS', requester: proposal.requesterId, status: 'pending', message: 'Suara tidak valid atau sudah dikirim.' });
+      return;
+    }
+    if (result.status === 'pending') {
+      pendingBuildProposals.set(m.proposal, result.proposal);
+      const requester = cl.get(proposal.requesterId);
+      if (requester && requester.j) tx(requester, { t: 'BS', requester: proposal.requesterId, status: 'pending',
+        total: result.total, voted: result.approvedCount, message: `Persetujuan diterima (${result.approvedCount}/${result.total}).` });
+      return;
+    }
+    pendingBuildProposals.delete(m.proposal);
+    if (result.status === 'rejected') {
+      notifyBuildProposal(result.proposal, 'rejected', 'Satu atau lebih pemain menolak pembangunan.');
+      return;
+    }
+    if (result.status === 'approved') {
+      const requester = cl.get(proposal.requesterId);
+      if (!requester || !requester.j || proposal.base !== world.rev) {
+        notifyBuildProposal(proposal, 'cancelled', 'Pemohon terputus atau dunia sudah berubah.');
+        return;
+      }
+      const accepted = acceptWorld(requester, proposal.snapshot, requester.uid);
+      notifyBuildProposal(proposal, accepted ? 'accepted' : 'rejected',
+        accepted ? 'Semua pemain setuju. Bangunan disahkan server.' : 'Server menolak pembangunan atau bahan tidak cukup.');
+    }
   } else if (m.t === 'W') {                            // hanya host yang mengesahkan snapshot rakit
     expireWorldProposals(now);
     if (!okRaft(m.w)) return;

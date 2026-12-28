@@ -1,0 +1,33 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const root = path.resolve(__dirname, '..');
+const vendor = fs.readFileSync(path.join(root, 'game/raft/assets/vendor/babylon.js'), 'utf8');
+const runtime = fs.readFileSync(path.join(root, 'game/raft/js/babylon-native-runtime.js'), 'utf8');
+const html = fs.readFileSync(path.join(root, 'game/raft/index.html'), 'utf8');
+function canvas() {
+  const ctx = { drawImage(){}, putImageData(){}, getImageData(){ return { data: new Uint8ClampedArray(64 * 64 * 4) }; }, fillRect(){}, clearRect(){}, beginPath(){}, moveTo(){}, bezierCurveTo(){}, stroke(){} };
+  return { width:64, height:64, clientWidth:64, clientHeight:64, style:{}, addEventListener(){}, removeEventListener(){}, setAttribute(){}, getContext(type){ return type === '2d' ? ctx : null; } };
+}
+const context = { console, navigator:{ userAgent:'Raft canvas texture regression' }, document:{ createElement:canvas, addEventListener(){}, removeEventListener(){}, documentElement:{ style:{} } }, URL, Blob, performance, setTimeout, clearTimeout, requestAnimationFrame(){return 1;}, cancelAnimationFrame(){}, addEventListener(){}, removeEventListener(){}, innerWidth:64, innerHeight:64, devicePixelRatio:1 };
+context.window=context; context.self=context; vm.createContext(context);
+vm.runInContext(vendor, context, { filename:'babylon.js', timeout:30000 });
+const B=context.BABYLON;
+assert.equal(B.Engine.Version,'9.40.0','test uses the exact Babylon build shipped by Raft');
+let calls=0, invertArg='not-called';
+const originalUpdate=B.DynamicTexture.prototype.update;
+B.DynamicTexture.prototype.update=function(invertY){ calls++; invertArg=invertY; return originalUpdate.call(this,invertY); };
+B.Engine=class extends B.NullEngine { constructor(c){ super({renderWidth:64,renderHeight:64,textureSize:64}); this.canvas=c; } getRenderingCanvas(){ return this.canvas; } };
+vm.runInContext(runtime, context, { filename:'babylon-native-runtime.js', timeout:30000 });
+const renderer=context.RAFT_BABYLON_NATIVE.createRenderer({ BABYLON:B, canvas:canvas(), coarse:true, pixelRatio:1 });
+const N=context.RAFT_BABYLON_NATIVE.getApi();
+const source=canvas();
+const texture=N.CanvasTexture(source);
+assert.equal(calls,1,'CanvasTexture uploads the existing canvas pixels immediately');
+assert.equal(invertArg,false,'CanvasTexture keeps source canvas orientation with update(false)');
+assert.equal(texture.getSize().width,64,'source canvas dimensions are preserved');
+assert.match(html,/babylon-native-runtime\.js\?v=f1150-scene-removal-disposal/,'browser loads the texture upload fix, not a cached older runtime');
+renderer.dispose();
+console.log('babylon-canvas-texture-upload: DynamicTexture source-canvas upload and orientation PASS');

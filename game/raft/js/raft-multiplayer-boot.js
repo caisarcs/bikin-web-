@@ -6,6 +6,7 @@
 (function (root) {
   'use strict';
   const params = new URLSearchParams(root.location.search || '');
+  const qaMode = params.get('qa') === '1';
   const diagnostics = root.RAFT_STARTUP_DIAGNOSTICS;
   if (root.RAFT_REQUIRE_ONLINE && (!root.MP && !params.has('mp'))) {
     diagnostics?.fail('MULTIPLAYER_INITIALIZATION', new Error('Server tidak menyuntikkan konfigurasi multiplayer (window.MP) dan URL tidak memiliki parameter mp.'), 'game/raft/js/raft-multiplayer-boot.js');
@@ -26,6 +27,9 @@
     queue: [],
     consumer: null,
     enterRequested: false,
+    qaAttempts: 0,
+    qaManualFallback: false,
+    joinAccepted: false,
     ready: false,
     connected: false,
     bound: new WeakSet()
@@ -43,10 +47,39 @@
     try { socket.send(JSON.stringify(message)); return true; } catch (_) { return false; }
   };
 
+  function createQaName() {
+    const bytes = new Uint8Array(4);
+    try {
+      if (root.crypto && typeof root.crypto.getRandomValues === 'function') root.crypto.getRandomValues(bytes);
+      else throw new Error('secure random unavailable');
+    } catch (_) {
+      for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+    }
+    const suffix = Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('').toUpperCase();
+    return 'QA-' + state.qaAttempts + '-' + suffix;
+  }
+
   function showNameForm(note) {
     diagnostics?.complete('MULTIPLAYER_INITIALIZATION', 'raft-multiplayer-boot.js:server-handshake');
     const input = byId('mpi'), button = byId('mpb');
     if (!input || !button) return;
+    const firstQaChallenge = qaMode && !state.qaManualFallback && !note && state.qaAttempts === 0;
+    const duplicateQaName = qaMode && !state.qaManualFallback && !!note && /nama.*sudah dipakai/i.test(String(note));
+    if ((firstQaChallenge || duplicateQaName) && state.qaAttempts < 3) {
+      state.qaAttempts += 1;
+      const qaName = createQaName();
+      input.style.display = button.style.display = 'none';
+      if (send({ t: 'j', n: qaName })) {
+        status('Mode QA aktif. Nama QA dikirim (percobaan ' + state.qaAttempts + '/3)…');
+      } else {
+        state.qaManualFallback = true;
+        input.style.display = button.style.display = 'block';
+        button.disabled = false;
+        status('Koneksi server belum siap. Masukkan nama pemain secara manual.');
+      }
+      return;
+    }
+    if (qaMode) state.qaManualFallback = true;
     input.style.display = button.style.display = 'block';
     button.disabled = false;
     button.textContent = 'Masuk ke Dunia';
@@ -66,6 +99,7 @@
   }
 
   function showWelcome(message) {
+    state.joinAccepted = true;
     diagnostics?.complete('MULTIPLAYER_INITIALIZATION', 'raft-multiplayer-boot.js:server-handshake');
     const input = byId('mpi'), button = byId('mpb');
     if (!input || !button) return;
@@ -73,7 +107,10 @@
     button.style.display = 'block';
     button.disabled = false;
     button.textContent = 'Masuk ke Dunia';
-    status('Selamat datang kembali, ' + String(message.n || 'Pemain').slice(0, 16) + '!');
+    if (qaMode) state.enterRequested = true;
+    status(qaMode
+      ? 'Mode QA aktif. Sesi diterima; masuk ke dunia otomatis…'
+      : 'Selamat datang kembali, ' + String(message.n || 'Pemain').slice(0, 16) + '!');
     button.onclick = () => {
       state.enterRequested = true;
       status('Menyiapkan dunia…');
@@ -83,13 +120,25 @@
   function capture(event) {
     let message;
     try { message = JSON.parse(event.data); } catch (_) { return; }
+    const qaHandshake = qaMode && !state.joinAccepted && !state.ready;
+    if (qaHandshake && message && message.t === 'w') {
+      if (message.need) {
+        showNameForm();
+        return;
+      }
+      showWelcome(message);
+    } else if (qaHandshake && message && message.t === 'e') {
+      showNameForm(String(message.m || 'Nama tidak dapat digunakan.'));
+      return;
+    }
+
     const consumer = state.consumer;
     if (!consumer) {
       state.queue.push(event);
-      if (message && message.t === 'w') {
+      if (!qaHandshake && message && message.t === 'w') {
         if (message.need) showNameForm();
         else showWelcome(message);
-      } else if (message && message.t === 'e') {
+      } else if (!qaHandshake && message && message.t === 'e') {
         showNameForm(String(message.m || 'Nama tidak dapat digunakan.'));
       }
       return;

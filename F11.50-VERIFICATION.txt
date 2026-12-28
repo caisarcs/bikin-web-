@@ -1,0 +1,36 @@
+F11.50 VERIFICATION
+
+Root cause verified in production source and reproduced with the bundled Babylon 9.40 NullEngine:
+- Three-style parent.remove() detached nodes but left them registered as enabled Babylon scene meshes.
+- bake() detached source primitives before adding their merged replacement, leaving both sets active.
+- clearWorldForLoad() detached the starter raft before restoring save/server raft cells, leaving the starter tiles active underneath the restored raft.
+- The same stale-node lifecycle affected mob cleanup and several replaced/demolished/streamed visuals.
+- Orphan scene meshes also inflated scene mesh count and shadow-caster traversal work, explaining the additional render lag.
+
+F11.50 changes:
+- Temporary parent removal disables the detached node; adding/reparenting it re-enables the node.
+- Permanent scene removal disposes scene nodes and unregisters meshes from runtime maintenance sets.
+- bake(), raft restore, ghost replacement, mob cleanup, boat rebuild, demolition, and streamed visual teardown use permanent removal where appropriate.
+- No save data, raft-cell records, inventory fields, or server persistence schema were removed or changed.
+
+Fresh verification performed in this session:
+- tests/babylon-scene-removal-regression.test.js: PASS (NullEngine detach/reparent, recursive removal, actual production bake() and clearWorldForLoad()).
+- npm run test:babylon: PASS (all listed Babylon and water-wave tests).
+- npm run audit:babylon: PASS (33 production JS scripts inspected; no Three.js runtime/bridge/fallback loaded).
+- npm run test:browser-support: PASS (3/3 tests).
+- tests/server-integration.test.js: PASS standalone and when run immediately after raft-interaction-ui.test.js.
+- tests/raft-demolition.test.js: PASS (32 assertions).
+- tests/raft-island-scope.test.js: PASS (5 assertions).
+- Babylon island mesh NullEngine test, light sync, vector distance, sun matrix, canvas texture upload, and mobile fidelity tests: PASS individually.
+- Syntax checks for babylon-native-runtime.js, raft.js, f10.2-world.js, audit script, and new regression test: PASS.
+- Old F11.49 cache token search: CLEAN.
+
+Aggregate-suite limitation:
+- npm test did not complete within the command runner's 300-second limit in the final attempt.
+- A preceding aggregate attempt reached server-integration.test.js and reported a WebSocket frame timeout; that test then passed alone and in sequence after raft-interaction-ui.test.js.
+- Therefore the aggregate npm test result is NOT marked PASS. The suite was partially exercised in aggregate and affected server/Babylon tests were verified separately as listed above.
+
+Live production QA:
+- URL: http://160.19.167.234:11920/game/raft/
+- Fresh browser reached multiplayer lobby/name-entry prompt and remained at “WebSocket tersambung. Menunggu respons server…”.
+- No playable world or FPS metric was accessible, so the duplicate raft was not visually reproduced on production and no real-device FPS measurement is claimed.

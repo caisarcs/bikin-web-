@@ -10,6 +10,7 @@ const raft = fs.readFileSync(path.join(root, 'game/raft/js/raft.js'), 'utf8');
 const bootScript = html.indexOf('./js/raft-multiplayer-boot.js');
 const babylonScript = html.indexOf('./assets/vendor/babylon.js');
 assert.ok(bootScript >= 0 && babylonScript > bootScript, 'multiplayer boot must run before the Babylon runtime and synchronous scene build');
+assert.match(html, /\.\/js\/raft-multiplayer-boot\.js\?v=f1151-qa-name-mode/, 'browser cache key must change when the QA bootstrap behavior changes');
 assert.match(boot, /new WebSocket\(socketUrl\)/, 'boot must start the WebSocket before scene construction');
 assert.match(boot, /attachSocket\(socket, true\)/, 'boot must request the player session immediately');
 assert.match(boot, /state\.queue\.push\(event\)/, 'early server messages must be buffered until gameplay attaches');

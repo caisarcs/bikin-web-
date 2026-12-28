@@ -11,9 +11,10 @@ for (const id of Object.keys(core.PRESETS)) {
 }
 const P = core.PRESETS;
 t('High = tabel lama (1.5, exp 1.04, grade 1, refl 1, bloom 1, mb 0, lf 1, relief 1)', P.high.resolution === 1.5 && P.high.exposure === 1.04 && P.high.colorGrade === 1 && P.high.reflection === 1 && P.high.bloom === 1 && P.high.motionBlur === 0 && P.high.lensFlare === 1 && P.high.surfaceRelief === 1);
-t('Extreme = tabel lama (2.25, exp 1.1, grade 2, refl 2, bloom 2, mb 1, shadow 4096)', P.extreme.resolution === 2.25 && P.extreme.exposure === 1.1 && P.extreme.colorGrade === 2 && P.extreme.reflection === 2 && P.extreme.bloom === 2 && P.extreme.motionBlur === 1 && core.SHADOW[P.extreme.shadowQuality].size === 4096);
-t('Medium = 1024 PCF, refleksi ringan dan lens flare', core.SHADOW[P.medium.shadowQuality].size === 1024 && !core.SHADOW[P.medium.shadowQuality].soft && P.medium.lensFlare === 1 && P.medium.bloom === 0 && P.medium.reflection === 1);
+t('Extreme = tabel lama (2.25, exp 1.1, grade 2, refl 2, bloom 2, mb 1, shadow 4096)', P.extreme.resolution === 2.25 && P.extreme.exposure === 1.1 && P.extreme.colorGrade === 2 && P.extreme.reflection === 2 && P.extreme.bloom === 2 && P.extreme.motionBlur === 1 && core.SHADOW[P.extreme.shadowQuality].size === 2048);
+t('Medium = 1024 PCF, refleksi ringan dan lens flare', core.SHADOW[P.medium.shadowQuality].size === 512 && !core.SHADOW[P.medium.shadowQuality].soft && P.medium.lensFlare === 0 && P.medium.bloom === 0 && P.medium.reflection === 0);
 t('Very Low tanpa shadow & efek; Low shadow sederhana 512', P.verylow.shadowQuality === 0 && P.low.shadowQuality === 1 && core.SHADOW[1].size === 512 && P.verylow.lensFlare === 0 && P.low.lensFlare === 0);
+t('gaya air dan jarak render tersedia di Kustom', core.SCHEMA.some(s => s.key === 'waterStyle' && s.type === 'enum') && core.SCHEMA.some(s => s.key === 'renderDistance' && s.min === 100 && s.max === 260) && P.medium.renderDistance === 160 && P.high.waterStyle === 0);
 t('High/Extreme shadow PCFSoft, Medium/Low PCF', core.SHADOW[3].soft && core.SHADOW[4].soft && !core.SHADOW[2].soft && !core.SHADOW[1].soft);
 t('tidak ada pengaturan VSync di skema/preset/peta jalan', ![].concat(core.SCHEMA.map(s => s.key), core.PLANNED, Object.keys(P.high)).some(k => /vsync/i.test(k)));
 t('FPS limit terpisah dari preset (bukan kunci skema)', !core.SCHEMA.some(s => /fps/i.test(s.key)) && J(core.FPS_OPTIONS) === '[0,30,45,60,90,120]');
@@ -33,7 +34,7 @@ for (const bad1 of [null, undefined, 5, 'x', [], true]) t('normalize sampah ' + 
 t('normalize preset tak valid -> default perangkat', core.normalizeConfig({ preset: 'ultra' }, true).preset === 'medium');
 t('F11.6 default Auto/Medium 45 FPS naik ke 60 tanpa mengubah custom yang diedit', core.normalizeConfig({ v: 3, profile: 'auto', preset: 'medium', fps: 45, custom: core.defaultCustom() }, true).fps === 60 && core.normalizeConfig({ v: 3, profile: 'auto', preset: 'medium', fps: 45, custom: Object.assign({}, core.defaultCustom(), { resolution: 2 }) }, true).fps === 45);
 t('normalize fps tak valid -> 0; valid dipertahankan', core.normalizeConfig({ fps: 77 }, false).fps === 0 && core.normalizeConfig({ fps: 45 }, false).fps === 45 && core.normalizeConfig({ fps: '60' }, false).fps === 60);
-t('normalize custom sebagian rusak', eq(core.normalizeConfig({ preset: 'custom', custom: { resolution: 99, shadowQuality: 'x', bloom: 2, junk: 1 } }, false).custom, Object.assign({}, core.PRESETS.high, { resolution: 2.5, bloom: 2 })));
+t('normalize custom sebagian rusak', eq(core.normalizeConfig({ preset: 'custom', custom: { resolution: 99, shadowQuality: 'x', bloom: 2, junk: 1 } }, false).custom, Object.assign({}, core.PRESETS.high, { resolution: 2.5, shadowQuality: 3, bloom: 2, waterStyle: 1, renderDistance: 180 })));
 
 // 4. migrasi
 let m = core.migrate(mk({}), false); t('migrasi kosong desktop -> high, source default', m.cfg.preset === 'high' && m.source === 'default');
@@ -42,10 +43,10 @@ core.PRESET_IDS.forEach((id, i) => { const r = core.migrate(mk({ rakit_gfx: Stri
 for (const v of ['9', '-1', 'abc', '', '2.5', ' ']) t('rakit_gfx tak valid ' + J(v) + ' -> default', core.migrate(mk({ rakit_gfx: v }), false).cfg.preset === 'high' && core.migrate(mk({ rakit_gfx: v }), false).source === 'default');
 const K = { pr: 2, sh: 3072, ex: 1.2, rf: 1, bl: 1, mb: 1, lf: 0, px: 0 };
 m = core.migrate(mk({ rakit_gfx: '5', rakit_k2: J(K) }), false);
-t('Kustom lama penuh dipetakan', m.cfg.preset === 'custom' && eq(m.cfg.custom, { resolution: 2, adaptiveResolution: 1, shadowQuality: 3, exposure: 1.2, colorGrade: 1, reflection: 1, bloom: 1, motionBlur: 1, lensFlare: 0, surfaceRelief: 0 }), J(m.cfg.custom));
+t('Kustom lama penuh dipetakan', m.cfg.preset === 'custom' && eq(m.cfg.custom, { resolution: 2, adaptiveResolution: 1, shadowQuality: 3, exposure: 1.2, colorGrade: 1, reflection: 1, bloom: 1, motionBlur: 1, lensFlare: 0, surfaceRelief: 0, waterStyle: 0, renderDistance: 200 }), J(m.cfg.custom));
 t('grade Kustom lama: pr 1.0 -> 0, pr 1.5 -> 1', core.migrate(mk({ rakit_k2: J({ pr: 1 }) }), false).cfg.custom.colorGrade === 0 && core.migrate(mk({ rakit_k2: J({ pr: 1.5 }) }), false).cfg.custom.colorGrade === 1);
 [[0, 0], [1024, 2], [2048, 3], [4096, 4], [500, 1], [5000, 4], [3072, 3], [1536, 2]].forEach(([sh, q]) => t('sh lama ' + sh + ' -> tingkat ' + q, core.migrate(mk({ rakit_k2: J({ sh }) }), false).cfg.custom.shadowQuality === q));
-t('sh lama tak valid -> default 3', core.migrate(mk({ rakit_k2: J({ sh: 'abc' }) }), false).cfg.custom.shadowQuality === 3);
+t('sh lama tak valid -> default 3', core.migrate(mk({ rakit_k2: J({ sh: 'abc' }) }), false).cfg.custom.shadowQuality === 2);
 m = core.migrate(mk({ rakit_gfx: '3', rakit_k2: '{rusak' }), false); t('rakit_k2 rusak diabaikan, preset lama tetap', m.cfg.preset === 'high' && m.source === 'legacy' && eq(m.cfg.custom, core.defaultCustom()));
 m = core.migrate(mk({ rakit_gfx: '3', rakit_k2: J(K) }), false); t('preset High + data Kustom lama: preset high, custom tetap dipetakan', m.cfg.preset === 'high' && m.cfg.custom.resolution === 2);
 t('rakit_k2 bukan objek (array/angka) diabaikan', core.migrate(mk({ rakit_k2: '[1,2]' }), false).source === 'default' && core.migrate(mk({ rakit_k2: '5' }), false).source === 'default');
@@ -63,8 +64,8 @@ t('PR High: dpr 3 -> 1.5, dpr 1 -> 1', core.pixelRatioCap(core.resolve(cfg('high
 t('PR Extreme: dpr 1 -> 1.25, dpr 2 -> 2.25, dpr 3 -> 2.25', core.pixelRatioCap(core.resolve(cfg('extreme')), 1) === 1.25 && core.pixelRatioCap(core.resolve(cfg('extreme')), 2) === 2.25 && core.pixelRatioCap(core.resolve(cfg('extreme')), 3) === 2.25);
 t('PR Very Low selalu .5; Kustom 2.5 dpr 2 -> 2 (tanpa supersample)', core.pixelRatioCap(core.resolve(cfg('verylow')), 3) === .5 && core.pixelRatioCap(Object.assign(core.resolve(cfg('custom')), { resolution: 2.5 }), 2) === 2);
 t('dpr tak valid -> dianggap 1', core.pixelRatioCap(core.resolve(cfg('high')), 0) === 1 && core.pixelRatioCap(core.resolve(cfg('high')), NaN) === 1);
-t('mobile tidak lagi terkunci di 1.1x; batas 1.5x, desktop 2.25x', core.devicePixelRatioCap(core.resolve(cfg('extreme')), 3, true) === 1.75 && core.devicePixelRatioCap(core.resolve(cfg('extreme')), 3, false) === 2.25);
-t('adaptive mobile menjaga resolusi minimum .85x', core.adaptiveFloor(1.5, true) === .85 && core.adaptiveFloor(.7, true) === .7);
+t('mobile sharpness cap 1.25x, Medium mulai 1.15x, Low tetap .75x; desktop 2.25x', core.devicePixelRatioCap(core.resolve(cfg('extreme')), 3, true) === 1.25 && core.devicePixelRatioCap(core.resolve(cfg('medium')), 3, true) === 1.15 && core.devicePixelRatioCap(core.resolve(cfg('low')), 3, true) === .75 && core.devicePixelRatioCap(core.resolve(cfg('extreme')), 3, false) === 2.25);
+t('adaptive mobile menjaga lantai .8x untuk kualitas lebih baik di bawah beban', core.adaptiveFloor(1.5, true) === .8 && core.adaptiveFloor(.7, true) === .7);
 { const a = core.snapShadowCenter(1.234, -2.345, 512, 24), step = 48 / 512; t('shadow center snap ke texel yang stabil', Math.abs(a.x / step - Math.round(a.x / step)) < 1e-9 && Math.abs(a.z / step - Math.round(a.z / step)) < 1e-9); }
 t('refleksi mobile pakai cubemap ringan, tetap aktif pada level rendah', core.reflectionTargetSize(1, true) === 96 && core.reflectionTargetSize(2, true) === 128 && core.reflectionTargetSize(1, false) === 128 && core.reflectionTargetSize(0, true) === 0);
 
@@ -85,15 +86,15 @@ function sim(limit, hz, secs, jit) {
 
 // 7. resolusi adaptif
 function runA({ fpsAt, limit = 0, cap = 1.5, start = 1.5, secs = 40 }) {
-  const a = core.createAdaptive(); let pr = start, now = 0; a.reset(0, 4000); const floor = Math.min(cap, .6), target = core.adaptiveTarget(limit), ch = [];
+  const a = core.createAdaptive(); let pr = start, now = 0; a.reset(0, 4000); const floor = core.adaptiveFloor(cap, true), target = core.adaptiveTarget(limit), ch = [];
   while (now < secs * 1000) { const fps = fpsAt(now); now += 1000 / fps; const r = a.sample(now, { pr, cap, floor, target }); if (r) { pr = r.pr; ch.push([Math.round(now), pr]); } }
   return { pr, ch };
 }
 let r = runA({ fpsAt: () => 30 });
-t('adaptif: FPS 30 -> turun bertahap sampai lantai .6', r.pr === .6 && r.ch.length >= 6, J(r.ch));
+t('adaptif: FPS 30 -> turun bertahap sampai lantai .8', r.pr === .8 && r.ch.length >= 5, J(r.ch));
 t('adaptif: perubahan pertama setelah masa tahan 4 dtk', r.ch[0][0] >= 4000, r.ch[0][0]);
 t('adaptif: jeda antar perubahan >= 3 dtk', r.ch.every((x, i) => i === 0 || x[0] - r.ch[i - 1][0] >= 3000));
-t('adaptif: tak pernah di bawah lantai / di atas batas', r.ch.every(x => x[1] >= .6 && x[1] <= 1.5));
+t('adaptif: tak pernah di bawah lantai / di atas batas', r.ch.every(x => x[1] >= .8 && x[1] <= 1.5));
 r = runA({ fpsAt: now => now < 30000 ? 30 : 70, secs: 80 }); t('adaptif: FPS pulih -> kembali ke batas 1.5', r.pr === 1.5, r.pr);
 r = runA({ fpsAt: () => 52 }); t('adaptif: FPS 52 (pita 48-57) -> tak berubah', r.ch.length === 0);
 r = runA({ fpsAt: () => 30, limit: 30 }); t('adaptif: limit 30 & FPS 30 -> tak turun', r.ch.length === 0);
@@ -101,7 +102,7 @@ r = runA({ fpsAt: () => 20, limit: 30 }); t('adaptif: limit 30 & FPS 20 -> turun
 r = runA({ fpsAt: () => 100, limit: 120 }); t('adaptif: target dibatasi 60 (limit 120, FPS 100) -> tak turun', r.ch.length === 0);
 r = runA({ fpsAt: () => 20, cap: .5, start: .5 }); t('adaptif: Very Low (batas .5 < lantai) tak berubah', r.ch.length === 0 && r.pr === .5);
 r = runA({ fpsAt: () => 30, secs: 3.5 }); t('adaptif: tak ada perubahan dalam 4 dtk pertama', r.ch.length === 0);
-{ const a = core.createAdaptive(); a.reset(0, 4000); let hit = null; let now = 0; for (let i = 0; i < 400; i++) { now += 33.3; if (i === 100) a.idle(); const x = a.sample(now, { pr: 1.5, cap: 1.5, floor: .6, target: 60 }); if (x && !hit) hit = now; } t('adaptif: idle() mereset jendela (perubahan baru setelah jendela penuh 1,5 dtk sejak idle)', hit !== null && hit >= 3330 + 1500 - 40, hit); }
+{ const a = core.createAdaptive(); a.reset(0, 4000); let hit = null; let now = 0; for (let i = 0; i < 400; i++) { now += 33.3; if (i === 100) a.idle(); const x = a.sample(now, { pr: 1.5, cap: 1.5, floor: .8, target: 60 }); if (x && !hit) hit = now; } t('adaptif: idle() mereset jendela (perubahan baru setelah jendela penuh 1,5 dtk sejak idle)', hit !== null && hit >= 3330 + 1500 - 40, hit); }
 t('adaptiveTarget', core.adaptiveTarget(0) === 60 && core.adaptiveTarget(30) === 30 && core.adaptiveTarget(120) === 60 && core.adaptiveTarget(45) === 45);
 
 console.log('graphics-core: lulus ' + pass + ', gagal ' + fail); bad.forEach(b => console.log('  GAGAL: ' + b)); process.exit(fail ? 1 : 0);

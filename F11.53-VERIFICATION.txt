@@ -1,0 +1,26 @@
+F11.53 VERIFICATION
+Date: 2026-12-28
+Base: raft-survival-F11.52-procedural-rendering-full.zip
+
+ROOT CAUSE FIXED
+- Live startup diagnostic showed: ReferenceError: Cannot access 'B3' before initialization at raft.js:51:52.
+- `const renderFx = ...create(B3, ...)` occurred before `const B3 = window.BABYLON` (the latter was declared later in the script), triggering JavaScript's temporal dead zone.
+- Moved `const B3 = window.BABYLON` directly after the Babylon runtime preflight, before renderer/effects initialization.
+- Removed the later duplicate binding, retaining `const CS=64`.
+- Added regression check verifying B3's declaration precedes the renderFx factory call.
+- Updated script cache key to `f1153-b3-init-order-hotfix` in the HTML and relevant test expectations.
+
+PASS
+- node --check game/raft/js/raft.js
+- node --check game/raft/js/babylon-renderfx.js
+- npm test (full project suite)
+- npm run test:babylon (16 renderer tests)
+- npm run test:browser-support (3/3)
+- npm run audit:babylon (34 production JS scripts)
+- Source-preservation: all 1,063 entries from the F11.52 base archive retained; only the intended hotfix files and release notes changed.
+- Existing F11.52 procedural hook rope, PBR textures, atmospheric scattering, volumetric cloud, GPU particle/fallback, game data and node_modules retained.
+
+LIMITATIONS
+- Public server was not modified by this ZIP creation. Upload/deploy F11.53 before retesting the reported URL.
+- No new full Chromium gameplay session or physical Android/Mali-G615 benchmark was performed in this hotfix turn.
+- Runtime Node used for tests: v22.16.0, below the project's declared supported range ^22.23.4 || ^24.22.1 || ^26.12.1.

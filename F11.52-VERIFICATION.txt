@@ -1,0 +1,29 @@
+F11.52 VERIFICATION
+Date: 2026-12-28
+Base: raft-survival-F11.51-qa-name-toggle-full.zip
+
+IMPLEMENTED
+- One dynamic procedural tube mesh for the fishing rope; updates vertex/normal data in place and reuses static indices/UVs.
+- Procedural braided albedo and normal textures on a Babylon PBR material.
+- Rayleigh/Mie atmospheric-scattering terms injected into the current sky shader.
+- Procedural cloud shell with 5 volumetric ray-march steps on coarse/touch and 9 on desktop.
+- Sea-spray GPU particles when supported, otherwise CPU ParticleSystem fallback.
+- Existing QA name mode and other gameplay/server systems retained.
+
+PASS
+- node --check game/raft/js/babylon-renderfx.js
+- node --check game/raft/js/raft.js
+- npm test (full project suite)
+- npm run test:babylon (16 renderer tests)
+- npm run audit:babylon (34 production JS scripts)
+- npm run test:browser-support (3/3)
+- ZIP source preservation check: all 1,046 file entries from the F11.51 base archive exist in the working tree.
+- node_modules/, data/, package-lock.json, and QA name-mode entry point remain present.
+
+LIMITATIONS / NOT VERIFIED
+- npm run test:browser was attempted; Chromium's policy URLBlocklist blocked local Raft navigation with ERR_BLOCKED_BY_ADMINISTRATOR. Its initial WebGL2 availability and Babylon v9.40.0 static-mesh probe passed, but full gameplay startup/rendering did not run.
+- NullEngine validates scene objects and generated buffer data, not final shader pixels or GPU frame time.
+- GPU-particle runtime support varies by browser/GPU; CPU fallback is available.
+- Physical Android/Mali-G615 MC2 rendering, FPS, battery/thermal impact, and touch gameplay were not measured.
+- Runtime Node version was v22.16.0, below package.json engine range ^22.23.4 || ^24.22.1 || ^26.12.1.
+- No public server deployment was performed.

@@ -76,6 +76,6 @@ camera.computeWorldMatrix(true);arm.computeWorldMatrix(true);
 assert.equal(arm.parent,camera,'held arm transform must be parented to camera using Babylon native hierarchy');
 assert.ok(arm.getAbsolutePosition().asArray().every(Number.isFinite),'camera-parented arm must have a finite world transform');
 
-assert.match(html,/raft\.js\?v=f1143-mobile-water-renderer/,'release must invalidate cached gameplay script');
+assert.match(html,/raft\.js\?v=f1155-hook-reel-ocean-honey-planks-instant-build/,'release must invalidate cached gameplay script');
 renderer.dispose();
 console.log('babylon-hemi-light-sync: Babylon 9.40 NullEngine light, material, fog, camera and transform API audit PASS');

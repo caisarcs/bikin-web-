@@ -65,13 +65,13 @@ assert.ok(Math.abs(a.distanceTo(b) - Math.sqrt(41)) < 1e-10);
 assert.deepEqual(a.asArray(), beforeA);
 assert.deepEqual(b.asArray(), beforeB);
 
-assert.match(raft, /function drawRope\(hand,k\)[\s\S]*?_top\.distanceTo\(hand\)/,
+assert.match(raft, /function drawRope\(hand\)[\s\S]*?_top\.distanceTo\(hand\)/,
   'rope rendering must continue to use the tested Vector3 distance compatibility method');
 assert.match(runtime, /define\(vp, 'distanceToSquared'[\s\S]*?dx \* dx \+ dy \* dy \+ dz \* dz/,
   'distance squared must be computed directly from coordinates');
 assert.match(runtime, /define\(vp, 'distanceSquared'[\s\S]*?this\.distanceToSquared\(v\)/,
   'legacy compatibility alias must resolve to the self-contained implementation');
-assert.match(html, /babylon-native-runtime\.js\?v=f1143-mobile-water-renderer/,
+assert.match(html, /babylon-native-runtime\.js\?v=f1154-shadow-throttle/,
   'runtime cache key must change when the compatibility shim changes');
 
 renderer.dispose();

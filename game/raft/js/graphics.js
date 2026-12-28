@@ -17,7 +17,7 @@
   let recommendation = Core.recommendPreset({}, coarse()), autoPreset = recommendation.preset;
   const activePreset = () => Core.resolveProfile(cfg.profile, autoPreset, cfg.preset);
   const resolvedConfig = () => Object.assign({}, cfg, { preset: activePreset() });
-  let cur = Core.resolve(resolvedConfig());
+  let cur = Core.resolve(resolvedConfig()), activeShadowSetting = cur.shadow;
   const save = () => store.set(Core.KEY, JSON.stringify(cfg));
   limiter.set(cfg.fps);
   if (mig.source === 'legacy' || mig.source === 'v2') save(); // v2/legacy -> v3; kunci lama dibiarkan
@@ -110,7 +110,7 @@
   }
   function fxApply() {
     const R = ctx.R;
-    FX.rf = cur.reflection | 0; FX.bl = cur.bloom | 0; FX.mb = cur.motionBlur | 0; FX.lf = cur.lensFlare | 0; FX.px = cur.surfaceRelief | 0;
+    FX.rf = coarse() ? 0 : (cur.reflection | 0); FX.bl = coarse() ? 0 : (cur.bloom | 0); FX.mb = coarse() ? 0 : (cur.motionBlur | 0); FX.lf = coarse() ? 0 : (cur.lensFlare | 0); FX.px = coarse() ? 0 : (cur.surfaceRelief | 0);
     if (FX.bl || FX.lf || FX.mb) wrapRender();
     if (!v3) v3 = new ctx.native.Vector3();
     if (FX.bl || FX.lf) { cb = cb || mkCanvas('screen'); cb.style.display = 'block'; cb.style.filter = FX.bl ? 'blur(5px) brightness(.75) contrast(2.6)' : 'blur(1px)'; cb.style.opacity = FX.bl === 2 ? .6 : FX.bl ? .45 : 1; }
@@ -133,8 +133,11 @@
     cur = Core.resolve(resolvedConfig()); ver++;
     cap = Core.devicePixelRatioCap(cur, window.devicePixelRatio || 1, coarse()); PR = cap;
     R.setPixelRatio(PR); R.setSize(innerWidth, innerHeight);
+    if (ctx.C) ctx.C.maxZ = cur.renderDistance;
+    if (typeof ctx.setWaterStyle === 'function') ctx.setWaterStyle(cur.waterStyle);
     adaptive.reset(performance.now(), 4000);
-    const sh = coarse() ? Core.SHADOW[Math.min(cur.shadowQuality, 2)] : cur.shadow; // perangkat sentuh maksimal shadow map 1024
+    const sh = coarse() ? (cur.shadowQuality > 0 ? Core.SHADOW[1] : Core.SHADOW[0]) : cur.shadow; // sentuh memakai 512px PCF lokal, kecuali Very Low dipilih eksplisit
+    activeShadowSetting = sh;
     if (sh.size > 0) { R.shadowMap.enabled = true; sun.castShadow = true; sun.shadow.mapSize.set(sh.size, sh.size); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } sun.shadow.bias = -.00012; sun.shadow.normalBias = .035; }
     else { sun.castShadow = false; R.shadowMap.enabled = false; if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
     const type = sh.soft ? 'pcf-soft' : 'pcf';
@@ -159,7 +162,7 @@
     if (r) { PR = r.pr; ctx.R.setPixelRatio(PR); ctx.R.setSize(innerWidth, innerHeight); }
   }
   const idle = () => adaptive.idle();
-  const shadowsOn = () => cur.shadow.size > 0;
+  const shadowsOn = () => activeShadowSetting.size > 0;
 
   // ---------- API pengaturan ----------
   function refresh() { if (uiRoot && uiRoot.isConnected) renderUI(); }
@@ -206,7 +209,7 @@
     let h = '<div style="opacity:.8;font-size:13px">Profil perangkat</div>' + Core.PROFILE_IDS.map(id => '<button data-profile="' + id + '" style="' + BS + (cfg.profile === id ? ON : OFF) + '">' + Core.PROFILE_LABEL[id] + '</button>').join('');
     h += '<div style="opacity:.65;font-size:12px;margin:2px 4px">' + profileHelp + ' Rekomendasi Auto: ' + Core.PRESET_LABEL[autoPreset] + (recommendation.fallback ? ' (fallback)' : '') + '.</div>';
     h += '<div style="opacity:.8;font-size:13px;margin-top:8px">Preset grafis</div>' + Core.PRESET_IDS.map(id => '<button data-p="' + id + '" style="' + BS + (current === id ? ON : OFF) + '">' + Core.PRESET_LABEL[id] + '</button>').join('');
-    h += '<div style="opacity:.65;font-size:12px;margin:2px 4px">Memilih preset grafis akan mengaktifkan Manual.</div>';
+    h += '<div style="opacity:.65;font-size:12px;margin:2px 4px">Memilih preset grafis akan mengaktifkan Manual. Pilih Kustom untuk mengubah gaya air dan jarak render.</div>';
     h += '<div style="opacity:.65;font-size:12px;margin:2px 4px">Resolusi aktif ' + PR.toFixed(2) + '× (batas ' + cap.toFixed(2) + '×)</div>';
     h += '<div style="opacity:.8;font-size:13px;margin-top:8px">Batas FPS</div>' + Core.FPS_OPTIONS.map(f => '<button data-f="' + f + '" style="' + BS + (cfg.fps === f ? ON : OFF) + ';padding:9px 11px">' + (f || 'Bebas') + '</button>').join('');
     if (current === 'custom') {
@@ -216,6 +219,7 @@
         ROW('Shadow', OPT('shadowQuality', ['Mati', 'Rendah (512)', 'Sedang (1024)', 'Tinggi (2048)', 'Ultra (4096)'], c.shadowQuality)) +
         ROW('Eksposur', RNG('exposure', sc.exposure, c.exposure)) + ROW('Warna sinematik', OPT('colorGrade', ['Mati', 'Ringan', 'Kuat'], c.colorGrade)) +
         ROW('Refleksi', OPT('reflection', ['Mati', 'Rendah', 'Tinggi'], c.reflection)) + ROW('Bloom', OPT('bloom', ['Mati', 'Normal', 'Kuat'], c.bloom)) +
+        ROW('Gaya air', OPT('waterStyle', ['Tropis', 'Samudra', 'Stylized'], c.waterStyle)) + ROW('Jarak render', RNG('renderDistance', sc.renderDistance, c.renderDistance)) +
         ROW('Motion blur', CHK('motionBlur', c.motionBlur)) + ROW('Lens flare', CHK('lensFlare', c.lensFlare)) + ROW('Relief permukaan', CHK('surfaceRelief', c.surfaceRelief)) + '</div>';
     }
     h += '<div><button data-reset="1" style="' + BS + OFF + '">↺ Reset grafik</button></div>';

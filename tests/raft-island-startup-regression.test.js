@@ -14,5 +14,5 @@ assert.match(source, /async function confirmGameReady\([\s\S]*?R\.getStats\(\)\.
 const startupEntry = source.slice(source.indexOf('async function startNewGame'), source.indexOf('function mconf'));
 assert.doesNotMatch(startupEntry, /worldLoading\.update\((?:76|88|100),/, 'startup loading percentages must not use hard-coded completion claims');
 assert.match(source, /for\(let k=0;k<SN\.length;k\+\+\)\{const row=SN\[k\]/, 'map rendering must support extra islands without indexing beyond story metadata');
-assert.match(html, /raft\.js\?v=f1143-mobile-water-renderer/, 'browser cache must be invalidated for startup diagnostics and strict island readiness');
+assert.match(html, /raft\.js\?v=f1155-hook-reel-ocean-honey-planks-instant-build/, 'browser cache must be invalidated for startup diagnostics and strict island readiness');
 console.log('PASS island catalogue declaration, bounded stream wait, mesh error handling and extra-island map bounds');
