@@ -87,7 +87,7 @@ function handleClaim(message){
   else toast(message?.m||'Peti tidak dapat diambil.');
 }
 function checkPoisonPlant(now){
-  if(!started||paused||now<lastPoisonAt)return;
+  if(!started||paused||window.RAFT_ITEM_TX?.online()||now<lastPoisonAt)return;
   const islandIndex=currentIsland(),island=window.ISX?.[islandIndex];
   if(!island?.g||!Array.isArray(window.RAFT_FLORA?.plants))return;
   const player={x:P.p.x-island.g.position.x,z:P.p.z-island.g.position.z};
@@ -110,6 +110,6 @@ function tick(){
   else{nearId=null;panel.style.display='none';panel.disabled=false;panel.textContent='📦 Ambil isi peti kematian'}
 }
 readLocal();localDrops.forEach(drawDrop);
-const oldStep=step;step=function(dt){oldStep(dt);try{if(started&&!paused&&st.hp<=0)playerDeath();tick()}catch(e){if(!step.f102err){step.f102err=1;console.error('[F10.2] death/world layer:',e)}}};
+const oldStep=step;step=function(dt){oldStep(dt);try{if(started&&!paused&&st.hp<=0)playerDeath();tick()}catch(e){if(!step.f102err){step.f102err=1;window.RAFT_STARTUP_DIAGNOSTICS?.recordError(e,'f10.2-world.js:death-world-step');console.error('[F10.2] death/world layer:',e)}}};
 window.RAFT_DEATH_UI=Object.freeze({syncServerDrops,addServerDrop:addLocal,removeDrop,handleCreated,handleClaim,getDrops:allDrops,expire:()=>{localDrops=Core.expireDrops(localDrops);persist()}});
 })();

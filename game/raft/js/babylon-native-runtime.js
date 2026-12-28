@@ -43,7 +43,15 @@
     define(vp, 'project', { value(camera) { const m=camera.getTransformationMatrix(); const out=B.Vector3.TransformCoordinates(this, m); return this.copyFrom(out); } });
     define(vp, 'addScaledVector', { value(v, s) { this.x += v.x * s; this.y += v.y * s; this.z += v.z * s; return this; } });
     define(vp, 'lengthSq', { value() { return this.x * this.x + this.y * this.y + this.z * this.z; } });
-    define(vp, 'distanceTo', { value(v) { return Math.sqrt(this.distanceSquared(v)); } });
+    // Babylon Vector3 does not expose Three.js' distanceTo()/distanceToSquared()
+    // helpers. Keep the compatibility math self-contained: do not delegate to a
+    // non-native distanceSquared() method that may not exist on Babylon vectors.
+    define(vp, 'distanceToSquared', { value(v) {
+      const dx = this.x - v.x, dy = this.y - v.y, dz = this.z - v.z;
+      return dx * dx + dy * dy + dz * dz;
+    } });
+    define(vp, 'distanceSquared', { value(v) { return this.distanceToSquared(v); } });
+    define(vp, 'distanceTo', { value(v) { return Math.sqrt(this.distanceToSquared(v)); } });
     define(vp, 'lerp', { value(v, a) { this.x += (v.x - this.x) * a; this.y += (v.y - this.y) * a; this.z += (v.z - this.z) * a; return this; } });
     define(vp, 'applyQuaternion', { value(q) { const x=this.x,y=this.y,z=this.z,qx=q.x,qy=q.y,qz=q.z,qw=q.w, ix=qw*x+qy*z-qz*y, iy=qw*y+qz*x-qx*z, iz=qw*z+qx*y-qy*x, iw=-qx*x-qy*y-qz*z; this.x=ix*qw+iw*-qx+iy*-qz-iz*-qy; this.y=iy*qw+iw*-qy+iz*-qx-ix*-qz; this.z=iz*qw+iw*-qz+ix*-qy-iy*-qx; return this; } });
     define(vp, 'applyMatrix4', { value(m) { const mm=m.m||m.elements||m, out=B.Vector3.TransformCoordinates(this, mm); return this.copyFrom(out); } });
@@ -55,7 +63,16 @@
     define(cp, 'set', { value(v) { const c = toColor3(B, v); return this.copyFrom(c); } });
     define(cp, 'setHex', { value(v) { return this.copyFrom(toColor3(B, v)); } });
     define(cp, 'setRGB', { value(r,g,b) { return this.copyFromFloats(r,g,b); } });
-    define(cp, 'copy', { value(v) { return this.copyFrom(v); } });
+    define(cp, 'copy', { value(v) { this.copyFrom(v); return this; } });
+    // Babylon Color3 has no instance lerp() method. Raft's colour builders
+    // use the chainable Three-style c.copy(a).lerp(b, amount) form.
+    define(cp, 'lerp', { value(v, amount) {
+      const t = Number(amount);
+      this.r += (v.r - this.r) * t;
+      this.g += (v.g - this.g) * t;
+      this.b += (v.b - this.b) * t;
+      return this;
+    } });
     define(cp, 'multiplyScalar', { value(s) { this.r*=s;this.g*=s;this.b*=s;return this; } });
     define(cp, 'addScalar', { value(s) { this.r+=s;this.g+=s;this.b+=s;return this; } });
 
@@ -103,12 +120,18 @@
 
   function createRuntime(options) {
     options = options || {};
+    const diagnostics = root.RAFT_STARTUP_DIAGNOSTICS;
+    diagnostics?.begin('RUNTIME_INITIALIZATION', 'game/raft/js/babylon-native-runtime.js');
     const B = patchMath(options.BABYLON || root.BABYLON);
     if (!B || !B.Engine || !B.Scene || !B.MeshBuilder || !B.VertexData) throw new Error('Babylon.js 9.x belum termuat lengkap. Raft membutuhkan BABYLON.Engine, Scene, MeshBuilder dan VertexData.');
     const canvas = options.canvas;
     if (!canvas) throw new Error('Canvas Babylon Raft tidak ditemukan.');
+    diagnostics?.complete('RUNTIME_INITIALIZATION', 'game/raft/js/babylon-native-runtime.js');
     const coarse = !!options.coarse;
+    diagnostics?.begin('ENGINE_INITIALIZATION', 'BABYLON.Engine');
     const engine = new B.Engine(canvas, !coarse, { preserveDrawingBuffer:false, stencil:true, powerPreference:'high-performance', doNotHandleContextLost:false }, false);
+    diagnostics?.complete('ENGINE_INITIALIZATION', 'BABYLON.Engine');
+    diagnostics?.begin('SCENE_INITIALIZATION', 'BABYLON.Scene + camera');
     const scene = new B.Scene(engine);
     scene.useRightHandedSystem = true;
     scene.autoClear = true;
@@ -217,7 +240,7 @@
       cylinder:(rt,rb,h,radial,heights,open)=>geometryFromBuilder('cylinder',()=>B.MeshBuilder.CreateCylinder('geom-cylinder',{height:h,diameterTop:rt*2,diameterBottom:rb*2,tessellation:seg(radial),subdivisions:seg(heights||1,1,32),cap:open?B.Mesh.NO_CAP:B.Mesh.CAP_ALL},scene),{radiusTop:rt,radiusBottom:rb,height:h}),
       cone:(r,h,radial)=>geometryFromBuilder('cone',()=>B.MeshBuilder.CreateCylinder('geom-cone',{height:h,diameterTop:0,diameterBottom:2*r,tessellation:seg(radial)},scene),{radiusTop:0,radiusBottom:r,height:h}),
       torus:(r,t,rad,segm,arc)=>geometryFromBuilder('torus',()=>B.MeshBuilder.CreateTorus('geom-torus',{diameter:2*r,thickness:2*t,tessellation:seg(segm),arc:clamp(arc/(Math.PI*2),.001,1)},scene),{radius:r,tube:t}).rotateX(Math.PI/2),
-      plane:(w,h,xs=1,ys=1)=>{const nx=seg(xs,1,96),ny=seg(ys,1,96),g=new NativeGeometry(),p=[],uv=[],ix=[];for(let y=0;y<=ny;y++)for(let x=0;x<=nx;x++){const u=x/nx,v=y/ny;p.push((u-.5)*w,(.5-v)*h,0);uv.push(u,1-v);}for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){const a=y*(nx+1)+x,b=a+1,c=a+nx+1,d=c+1;ix.push(a,b,c,b,d,c);}g.setAttribute('position',new NativeBufferAttribute(new Float32Array(p),3));g.setAttribute('uv',new NativeBufferAttribute(new Float32Array(uv),2));g.setIndex(new Uint32Array(ix));g.computeVertexNormals();g.parameters={width:w,height:h,widthSegments:nx,heightSegments:ny};return g;},
+      plane:(w,h,xs=1,ys=1)=>{const nx=seg(xs,1,96),ny=seg(ys,1,96),g=new NativeGeometry(),p=[],uv=[],ix=[];for(let y=0;y<=ny;y++)for(let x=0;x<=nx;x++){const u=x/nx,v=y/ny;p.push((u-.5)*w,(.5-v)*h,0);uv.push(u,1-v);}for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){const a=y*(nx+1)+x,b=a+1,c=a+nx+1,d=c+1;ix.push(a,c,b,b,c,d);}g.setAttribute('position',new NativeBufferAttribute(new Float32Array(p),3));g.setAttribute('uv',new NativeBufferAttribute(new Float32Array(uv),2));g.setIndex(new (p.length/3>65535?Uint32Array:Uint16Array)(ix));g.computeVertexNormals();g.parameters={width:w,height:h,widthSegments:nx,heightSegments:ny};return g;},
       ico:(r,detail)=>geometryFromBuilder('ico',()=>B.MeshBuilder.CreateIcoSphere('geom-ico',{radius:r,subdivisions:seg(detail+1,1,5)},scene),{radius:r,detail}),
       tube:(curve,segments,r,tubular)=>geometryFromBuilder('tube',()=>B.MeshBuilder.CreateTube('geom-tube',{path:curve.getPoints(seg(segments,3,256)),radius:r,tessellation:seg(tubular),cap:B.Mesh.NO_CAP},scene),{radius:r,tubularSegments:tubular}),
       lathe:(points,segments)=>geometryFromBuilder('lathe',()=>B.MeshBuilder.CreateLathe('geom-lathe',{shape:points.map(p=>new B.Vector3(p.x,p.y,0)),tessellation:seg(segments),sideOrientation:B.Mesh.DOUBLESIDE},scene),{segments}),
@@ -265,7 +288,7 @@
       Sprite:function(material){const g=api.PlaneGeometry(1,1);const m=api.Mesh(g,material);m.billboardMode=B.Mesh.BILLBOARDMODE_ALL;m.isPickable=false;return m;},
       InstancedMesh:function(geometry,material,count){const mesh=api.Mesh(geometry,material);mesh.__raftThinCount=count;mesh.__raftThinMatrices=new Float32Array(count*16);mesh.setMatrixAt=(index,matrix)=>{if(index<0||index>=count)return;const mat=makeMatrix(B,matrix);mat.copyToArray(mesh.__raftThinMatrices,index*16);};mesh.instanceMatrix={needsUpdate:false};mesh.__raftFlushInstances=()=>{if(mesh.thinInstanceSetBuffer){mesh.thinInstanceSetBuffer('matrix',mesh.__raftThinMatrices,16,true);mesh.thinInstanceCount=count;}mesh.instanceMatrix.needsUpdate=false;};return mesh;},
       HemisphereLight:function(color,groundColor,intensity){const l=new B.HemisphericLight('raft-hemi-'+(++nodeCounter),new B.Vector3(0,1,0),scene);l.diffuse=toColor3(B,color);l.groundColor=toColor3(B,groundColor);l.intensity=intensity;lights.add(l);return l;},
-      DirectionalLight:function(color,intensity){const l=new B.DirectionalLight('raft-sun-'+(++nodeCounter),new B.Vector3(-.4,-1,.5),scene);l.diffuse=toColor3(B,color);l.intensity=intensity;l.target=decorateNode(new B.TransformNode('raft-light-target-'+nodeCounter,scene));l.position.set(0,40,0);let cast=false,mapSize=1024;const shadow={mapSize:{set(w,h){mapSize=Math.max(w,h);if(l.__raftShadow){l.__raftShadow.dispose();l.__raftShadow=null;createShadow();}}},camera:{left:-24,right:24,top:24,bottom:-24,near:1,far:120,updateProjectionMatrix(){}},bias:-.00012,normalBias:.035,map:{dispose(){}}};l.shadow=shadow;l.__raftEnsureShadow=()=>{if(!cast)return;if(!l.__raftShadow)createShadow();};function createShadow(){if(!B.ShadowGenerator)return;l.__raftShadow=new B.ShadowGenerator(mapSize,l);l.__raftShadow.bias=.00012;l.__raftShadow.normalBias=.035;l.__raftShadow.usePercentageCloserFiltering=true;l.__raftShadow.filteringQuality=coarse?B.ShadowGenerator.QUALITY_LOW:B.ShadowGenerator.QUALITY_HIGH;activeShadow=l.__raftShadow;}Object.defineProperty(l,'castShadow',{get(){return cast;},set(v){cast=!!v;if(cast)createShadow();else if(l.__raftShadow){const old=l.__raftShadow;old.dispose();l.__raftShadow=null;if(activeShadow===old)activeShadow=null;}}});l.__raftSyncDirection=()=>{const d=l.target.position.subtract(l.position);if(d.lengthSquared()>1e-5)l.direction.copyFrom(d.normalize());};lights.add(l);return l;},
+      DirectionalLight:function(color,intensity){const l=new B.DirectionalLight('raft-sun-'+(++nodeCounter),new B.Vector3(-.4,-1,.5),scene);l.diffuse=toColor3(B,color);l.intensity=intensity;l.target=decorateNode(new B.TransformNode('raft-light-target-'+nodeCounter,scene));l.position.set(0,40,0);l.updateMatrixWorld=function(force){if(typeof l.computeWorldMatrix==='function')l.computeWorldMatrix(!!force);return l;};let cast=false,mapSize=1024;const shadow={mapSize:{set(w,h){mapSize=Math.max(w,h);if(l.__raftShadow){l.__raftShadow.dispose();l.__raftShadow=null;createShadow();}}},camera:{left:-24,right:24,top:24,bottom:-24,near:1,far:120,updateProjectionMatrix(){}},bias:-.00012,normalBias:.035,map:{dispose(){}}};l.shadow=shadow;l.__raftEnsureShadow=()=>{if(!cast)return;if(!l.__raftShadow)createShadow();};function createShadow(){if(!B.ShadowGenerator)return;l.__raftShadow=new B.ShadowGenerator(mapSize,l);l.__raftShadow.bias=.00012;l.__raftShadow.normalBias=.035;l.__raftShadow.usePercentageCloserFiltering=true;l.__raftShadow.filteringQuality=coarse?B.ShadowGenerator.QUALITY_LOW:B.ShadowGenerator.QUALITY_HIGH;activeShadow=l.__raftShadow;}Object.defineProperty(l,'castShadow',{get(){return cast;},set(v){cast=!!v;if(cast)createShadow();else if(l.__raftShadow){const old=l.__raftShadow;old.dispose();l.__raftShadow=null;if(activeShadow===old)activeShadow=null;}}});l.__raftSyncDirection=()=>{const d=l.target.position.subtract(l.position);if(d.lengthSquared()>1e-5)l.direction.copyFrom(d.normalize());};lights.add(l);return l;},
       PointLight:function(color,intensity,distance,decay){const l=new B.PointLight('raft-point-'+(++nodeCounter),B.Vector3.Zero(),scene);l.diffuse=toColor3(B,color);l.intensity=intensity;l.range=distance||0;l.__raftDecay=decay;lights.add(l);return l;},
       Raycaster:class {constructor(){this.ray=null;}setFromCamera(coords,camera){const x=(coords.x||0),y=(coords.y||0);this.ray=scene.createPickingRay((x+1)*.5*engine.getRenderWidth(),(1-y)*.5*engine.getRenderHeight(),B.Matrix.Identity(),camera,false);}intersectObjects(objects,recursive){if(!this.ray)return[];const targets=new Set();for(const obj of objects||[]){if(!obj)continue;if(obj.getClassName?.()==='Mesh'||obj instanceof B.AbstractMesh)targets.add(obj);if(recursive&&obj.getChildMeshes)for(const c of obj.getChildMeshes(false))targets.add(c);}const hits=scene.multiPickWithRay(this.ray,m=>targets.has(m),false)||[];return hits.filter(h=>h.hit).sort((a,b)=>a.distance-b.distance).map(h=>({object:h.pickedMesh,distance:h.distance,point:h.pickedPoint}));}},
       Frustum:function(){return {intersectsSphere(){return true;},setFromProjectionMatrix(){}};},
@@ -303,6 +326,7 @@
 
     state={B,scene,engine,camera,renderer,api,coarse,nativeMeshes,geometries,lights};
     root.RAFT_RENDERER_STATUS={backend:'babylon-native',version:B.Engine.Version||'9.x',main:true,three:false};
+    diagnostics?.complete('SCENE_INITIALIZATION', 'BABYLON.Scene + camera');
     return renderer;
   }
 

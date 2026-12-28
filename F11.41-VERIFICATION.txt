@@ -1,0 +1,9 @@
+F11.41 verification
+
+Regression addressed: TypeError: sun.updateMatrixWorld is not a function
+Test: tests/babylon-sun-light-matrix-compat.test.js
+Engine: bundled Babylon.js 9.40.0 with NullEngine
+
+Expected: DirectionalLight.updateMatrixWorld(force) delegates to computeWorldMatrix(force), then the shadow anchor synchronizes the native direction vector.
+Physical Mali-G615 frame rate: NOT YET VERIFIED.
+Full live-server GAME_READY: NOT RE-TESTED IN THIS BUILD.

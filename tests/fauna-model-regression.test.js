@@ -5,6 +5,8 @@ const path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname, '../game/raft/js/raft.js'), 'utf8');
 assert.match(source, /rearDorsal=/, 'shark has the second dorsal fin');
 assert.match(source, /const lateral=new N\.Mesh\(new N\.TubeGeometry/, 'shark model includes side-line detail');
+assert.match(source, /const lateral=new N\.Mesh\(new N\.TubeGeometry\([^;]+,gm2\)/, 'shark side-line uses the declared dark detail material');
+assert.doesNotMatch(source, /\blineM\b/, 'shark side-line must not reference the undeclared legacy material name');
 assert.match(source, /Fish are aligned nose-forward on \+Z/, 'generic fish forward axis is corrected');
 assert.match(source, /const eel=new N\.Mesh\(new N\.TubeGeometry/, 'moray uses a continuous curved body');
 assert.match(source, /if\(ty==='dolphin'\)/, 'dolphin and seal models are no longer the same shape');

@@ -20,7 +20,7 @@ assert.match(startGame, /started=true[\s\S]*return true/, 'successful startup mu
 const loadGame = between(raft, 'function loadGame(sourceData){', 'function continueGame(){');
 assert.match(loadGame, /sourceData&&typeof sourceData==='object'/, 'server-provided save state should be loaded without writing it over localStorage');
 assert.match(loadGame, /for\(const key of \['cells','floors','decks','fences','props','items'\]\)/, 'world collections must be normalized before restore');
-assert.match(loadGame, /catch\(e\)\{console\.error\('\[RAFT loadGame: restore\]'/, 'restore failures must be caught and reported');
+assert.match(loadGame, /catch\(e\)\{startupDiagnostics\?\.recordError\(e,'raft\.js:loadGame:restore'\);console\.error\('\[RAFT loadGame: restore\]'/, 'restore failures must be caught and reported');
 assert.match(loadGame, /return false/, 'load failure must reach the entry controller');
 
 const continueGame = between(raft, 'async function continueGame(){', 'async function pauseAction');

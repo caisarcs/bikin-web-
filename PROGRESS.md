@@ -728,3 +728,84 @@ Rincian: `F11.26-RAFT-STREAMING-LOADING.md`.
 - **NOT TESTED:** render interaktif WebGL, Android/Mali-G615 MC2, durasi masuk dunia di perangkat pengguna, dan multiplayer fisik. Chromium headless pada container gagal menginisialisasi EGL/SwiftShader.
 
 Rincian: `F11.31-LOOKAT-COMPAT-FIX.md` dan `F11.31-VERIFICATION.txt`.
+
+## F11.37 — Perbaikan kamera tangan first-person Babylon (28 Desember 2026)
+
+**Status: penyebab `C.add is not a function` diperbaiki; seluruh suite otomatis PASS. Browser full-page dan perangkat nyata belum dapat diverifikasi.**
+
+- Error berasal dari `C=R.camera`: kode memakai `C.add(arm)` yang bukan API kamera Babylon.js. Diganti dengan `arm.parent=C`, yaitu relasi parent native Babylon. Offset/rotasi lokal tangan dipertahankan.
+- Cache key `game/raft/js/raft.js` diubah menjadi `f1137-camera-arm-parent` agar browser mengambil file gameplay yang sudah diperbaiki.
+- Regresi Babylon.js 9.40 `NullEngine` menguji parent kamera dan koordinat transform dunia; tes memastikan `C.add(arm)` tidak muncul lagi.
+- **PASS:** `npm test`, `npm run test:babylon`, `npm run audit:babylon` (33 skrip produksi tanpa Three.js runtime/bridge/fallback), `npm run test:browser-support` (3 tes), serta tes fokus startup/integrasi.
+- Browser smoke: WebGL 2 dan render mesh Babylon PASS, tetapi navigasi halaman Raft diblokir oleh Chromium managed URLBlocklist (`ERR_BLOCKED_BY_ADMINISTRATOR`); karena itu status `GAME_READY` belum terverifikasi melalui browser penuh.
+- Runner memakai Node v22.16.0, di bawah versi minimum yang dideklarasikan package. Seluruh tes tetap lulus pada runner tersebut; pengujian ulang dengan Node versi yang disyaratkan masih terbuka.
+- Tidak ada perubahan server, multiplayer authority/protocol, format save, data dunia, aset, atau dependensi. Semua file arsip F11.36 tetap dipertahankan; `node_modules/` dan `data/` byte-identical. Baseline `raft.js` sebelum patch tersimpan pada `backup/f11.36-camera-arm-parent-baseline/`.
+
+Rincian: `F11.37-CHANGELOG.md` dan `F11.37-VERIFICATION.txt`.
+
+## F11.38 — Babylon HemisphereLight diffuse color sync (28 Desember 2026)
+
+**Status: perbaikan error render loop diimplementasikan; seluruh suite otomatis lulus. Pengujian pada server live dan perangkat Android/Mali-G615 belum dilakukan.**
+
+- Log perangkat menunjukkan startup mencapai 100% dan `GAME_READY`, tetapi loop simulasi kemudian mencatat `TypeError: Cannot read properties of undefined (reading 'copy')` pada `raft.js:859:78`.
+- Forensik ZIP F11.37 menemukan baris lama `hemi.color.copy(U.hz.value)` masih tertinggal di arsip rilis. `BABYLON.HemisphericLight` tidak memiliki properti Three.js `color`; properti warna diffuse Babylon adalah `diffuse`.
+- Memperbaiki sinkronisasi menjadi `hemi.diffuse.copyFrom(U.hz.value)` dan memperbarui cache key `raft.js` menjadi `f1138-hemi-diffuse-sync` agar file baru diminta browser.
+- Menambahkan `tests/babylon-hemi-light-sync.test.js`, memakai Babylon.js 9.40 `NullEngine` untuk memeriksa tipe Color3, penyalinan warna diffuse, dan memastikan pemanggilan Three.js yang salah tidak kembali.
+- PASS `npm test`, `npm run test:babylon`, `npm run audit:babylon` (33 skrip produksi, tanpa Three.js runtime/namespace/bridge/fallback), `npm run test:browser-support` (3 tes), dan `node --check` pada file produksi terkait.
+- Node runner tersedia v22.16.0, di bawah versi minimum yang dideklarasikan package (`^22.23.4 || ^24.22.1 || ^26.12.1`); seluruh tes tetap PASS pada runtime tersedia.
+- Seluruh 1004 file F11.37 dipertahankan. `node_modules/` (566 file) dan `data/` (4 file) byte-identical. Tidak ada perubahan pada server authority, protokol multiplayer, format save, atau world data.
+- **NOT TESTED:** halaman server live pengguna dan Android Mali-G615. Setelah deploy F11.38, periksa network URL `raft.js?v=f1138-hemi-diffuse-sync` dan pastikan error `hemi.color.copy` tidak muncul lagi.
+
+Rincian: `F11.38-CHANGELOG.md` dan `F11.38-VERIFICATION.txt`.
+
+## F11.39 — Babylon native renderer API audit (28 Desember 2026)
+
+**Status: tiga pemanggilan API warna yang tidak kompatibel diperbaiki; suite otomatis, Babylon NullEngine, dan audit 33 skrip produksi PASS. Full browser page dan Android Mali belum dapat diverifikasi.**
+
+- Log F11.38 `setRGB` mengarah ke `sun.color.setRGB(...)`. `sun` adalah `BABYLON.DirectionalLight`; warna native disimpan pada `sun.diffuse`. Diperbaiki menjadi `sun.diffuse.copyFromFloats(...)`.
+- Audit lanjutan menemukan dua kesalahan penggunaan `BABYLON.Color3.set(hex)` bergaya Three.js: warna fog saat underwater dan warna build ghost. Keduanya kini mengonversi hex melalui `N.Color(hex)` lalu `copyFrom(...)` ke Color3 native.
+- Cache key `raft.js` diperbarui ke `f1139-native-light-api-audit`.
+- Memperluas tes NullEngine untuk HemisphereLight, DirectionalLight, PBR/Basic material colors, fog, camera methods/world direction, dan parenting transform lengan first-person.
+- Memperluas `audit-babylon-api.js` untuk memindai 33 skrip produksi aktif dan menolak properti `light.color` serta integer hex yang diteruskan langsung ke `Color3.set`.
+- **PASS:** `npm test`, `npm run test:babylon`, `npm run audit:babylon`, `npm run test:browser-support` (3 tes), dan `node --check` pada file runtime utama.
+- Browser smoke: WebGL 2 dan Babylon mesh probe PASS, tetapi navigasi ke halaman game diblokir oleh Chromium `URLBlocklist` (`ERR_BLOCKED_BY_ADMINISTRATOR`). Oleh karena itu full startup `GAME_READY` tidak diklaim.
+- Node runner v22.16.0 masih di bawah rentang minimum package; tes lulus pada runtime tersedia. Perangkat Android Mali-G615 dan server live pengguna belum diuji.
+- Semua 1007 file F11.38 tetap ada. `node_modules/` dan `data/` identik byte-for-byte; save schema, world data, multiplayer protocol, dan server authority tidak diubah.
+
+Rincian: `F11.39-CHANGELOG.md` dan `F11.39-VERIFICATION.txt`.
+
+## F11.40 — Babylon Vector3 distance compatibility (28 Desember 2026)
+
+**Status: penyebab `this.distanceSquared is not a function` diperbaiki; seluruh suite otomatis dan tes Babylon 9.40 NullEngine lulus. Full browser page, server live, dan Android Mali belum terverifikasi.**
+
+- Log F11.39 melacak error ke `drawRope()` (`raft.js:787`), yang memanggil `_top.distanceTo(hand)`. Adapter `Vector3.distanceTo()` sebelumnya memanggil `this.distanceSquared(v)`, tetapi helper itu tidak tersedia pada prototype Babylon Vector3 maupun dipasang oleh runtime.
+- Menambahkan implementasi mandiri `distanceToSquared()` menggunakan selisih X/Y/Z, alias legacy `distanceSquared()`, dan mengarahkan `distanceTo()` ke helper tersebut. Perhitungan tidak mengubah kedua endpoint.
+- Cache key runtime diperbarui menjadi `f1140-vector-distance-compat` agar browser tidak memakai JS runtime lama.
+- Menambahkan tes regresi Babylon.js 9.40 NullEngine untuk jarak 3D, squared distance, simetri, nilai nol, koordinat pecahan, non-mutasi, dan jalur jarak yang dipakai `drawRope()`.
+- Memperbarui `npm test`, `npm run test:babylon`, dan `scripts/audit-babylon-api.js` agar regresi kompatibilitas jarak ikut diperiksa.
+- **PASS:** `npm test`, `npm run test:babylon`, `npm run audit:babylon` (33 skrip produksi), `npm run test:browser-support` (3 tes), dan pemeriksaan sintaks JavaScript.
+- Browser smoke: WebGL 2 serta probe Babylon 9.40/mesh PASS, tetapi Chromium memblokir navigasi game lokal melalui kebijakan `URLBlocklist` (`ERR_BLOCKED_BY_ADMINISTRATOR`); full page `GAME_READY` tidak diklaim.
+- Node runner v22.16.0 masih di bawah rentang minimum yang dideklarasikan package; tes lulus pada runtime yang tersedia. Server live pengguna dan Android Mali-G615 belum diuji.
+- Semua file F11.39 dipertahankan; tidak ada file lama dihapus. `node_modules/` dan `data/` diverifikasi byte-identical terhadap basis F11.39. Tidak ada perubahan format save, data dunia, server authority, atau protokol multiplayer.
+
+Rincian: `F11.40-CHANGELOG.md` dan `F11.40-VERIFICATION.txt`.
+
+
+## F11.41 — Shadow update exception from Android gameplay video
+- Fixed Babylon 9.40 DirectionalLight compatibility: `updateMatrixWorld()` delegates to native `computeWorldMatrix()`; shadow anchor explicitly synchronizes the light direction.
+- Bumped runtime/gameplay cache keys and added NullEngine regression coverage for the exact sun/target update sequence.
+- Confirmed cause for one major source of stutter: repeated caught exceptions inside the render loop. Physical Mali-G615 FPS and final visual quality still require a fresh live-device diagnostic.
+
+## F11.43 — Mobile water renderer repair (28 Desember 2026)
+
+**Status: jalur air mobile diringankan dan dibuat opaque; tes Babylon NullEngine, audit runtime, dan tes regresi terkait PASS. Pixel GPU browser dan perangkat Android belum terverifikasi.**
+
+- Air utama sebelumnya berupa plane 240×240 dengan PBR + normal-map + alpha blending (`opacity .95`). Alpha blending pada plane raksasa berisiko salah urut karena Babylon menyortir mesh transparan berdasarkan bounding sphere; perubahan normal F11.42 saja belum mengatasi jalur ini.
+- Mengubah air menjadi opaque. Layar sentuh kini memakai Basic/unlit StandardMaterial Babylon tanpa shader PBR/normal-map; desktop tetap PBR. Warna vertex dan gelombang dinamis dipertahankan.
+- Indeks plane menggunakan `Uint16Array` jika jumlah vertex muat, dengan `Uint32Array` hanya untuk geometri yang lebih besar.
+- Menambahkan tes `babylon-mobile-water-render` yang memakai Babylon.js 9.40 NullEngine dan menguji material mobile/desktop, alpha, depth write, normal, index, dynamic vertex update, dan scene render.
+- **PASS:** `npm run test:babylon`, `npm run audit:babylon` (33 skrip), `npm run test:browser-support` (3 tes), `node tests/raft-torch-integration.test.js`, dan `node tests/raft-undefined-symbol-regression.test.js`.
+- `npm test` mencapai rangkaian tes Babylon terakhir tetapi proses gabungan berhenti di batas waktu runner sebelum status terminal; tes Babylon yang tersisa lulus pada pemanggilan `npm run test:babylon` terpisah.
+- Chromium terkelola tidak menyediakan konteks WebGL (`WebGL not supported`), sehingga tidak ada klaim screenshot/pixel GPU PASS. Server live dan Android Mali-G615 masih perlu uji langsung setelah pemasangan.
+
+Rincian: `F11.43-CHANGELOG.md` dan `F11.43-VERIFICATION.txt`.

@@ -6,7 +6,13 @@
 (function (root) {
   'use strict';
   const params = new URLSearchParams(root.location.search || '');
-  if (!root.MP && !params.has('mp')) return;
+  const diagnostics = root.RAFT_STARTUP_DIAGNOSTICS;
+  if (root.RAFT_REQUIRE_ONLINE && (!root.MP && !params.has('mp'))) {
+    diagnostics?.fail('MULTIPLAYER_INITIALIZATION', new Error('Server tidak menyuntikkan konfigurasi multiplayer (window.MP) dan URL tidak memiliki parameter mp.'), 'game/raft/js/raft-multiplayer-boot.js');
+    return;
+  }
+  if (!root.MP && !params.has('mp')) { diagnostics?.skip('MULTIPLAYER_INITIALIZATION', 'Mode multiplayer tidak diminta.', 'raft-multiplayer-boot.js'); return; }
+  diagnostics?.begin('MULTIPLAYER_INITIALIZATION', 'game/raft/js/raft-multiplayer-boot.js', 45000);
 
   const overlay = document.createElement('div');
   overlay.id = 'raftMultiplayerBoot';
@@ -38,6 +44,7 @@
   };
 
   function showNameForm(note) {
+    diagnostics?.complete('MULTIPLAYER_INITIALIZATION', 'raft-multiplayer-boot.js:server-handshake');
     const input = byId('mpi'), button = byId('mpb');
     if (!input || !button) return;
     input.style.display = button.style.display = 'block';
@@ -59,6 +66,7 @@
   }
 
   function showWelcome(message) {
+    diagnostics?.complete('MULTIPLAYER_INITIALIZATION', 'raft-multiplayer-boot.js:server-handshake');
     const input = byId('mpi'), button = byId('mpb');
     if (!input || !button) return;
     input.style.display = 'none';
@@ -109,6 +117,8 @@
       else status('Terhubung. Menunggu respons server…');
     }, { once: true });
     socket.addEventListener('error', () => {
+      const error = new Error('WebSocket error sebelum bootstrap multiplayer selesai.');
+      diagnostics?.recordError(error, 'raft-multiplayer-boot.js:WebSocket');
       if (!state.connected) status('Gagal menyambung ke server Raft. Periksa alamat dan status server.');
     });
     socket.addEventListener('close', () => {
@@ -142,6 +152,7 @@
     const socket = new WebSocket(socketUrl);
     attachSocket(socket, true);
   } catch (error) {
+    diagnostics?.fail('MULTIPLAYER_INITIALIZATION', error, 'raft-multiplayer-boot.js:WebSocket constructor');
     status('WebSocket tidak dapat dibuat: ' + String(error && error.message || error));
   }
 

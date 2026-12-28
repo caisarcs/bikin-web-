@@ -19,7 +19,7 @@ assert.match(server,/\+m\.y\.toFixed\(2\)/,'snapshot multiplayer menyertakan ket
 assert.match(server,/m\.tod >= 0 && m\.tod < 1/,'waktu klien divalidasi sebelum mengatur aktivitas fauna');
 assert.match(client,/tod:\+tod\.toFixed\(4\)/,'klien mengirim waktu lokal untuk perilaku fauna');
 assert.match(client,/case 'M':MON\.sync\(m\)/,'klien menerima snapshot mob');
-assert.match(client,/const MON_RENDER_DISTANCE=38/,'klien memakai jarak render fauna untuk menghemat draw calls');
+assert.match(client,/const MON_RENDER_DISTANCE=52/,'klien memakai jarak render fauna untuk menghemat draw calls');
 assert.match(client,/if\(near&&!o\.g&&!o\.pending\)/,'model fauna masuk antrean saat masuk jarak render dan tidak dibuat berulang');
 assert.match(client,/row\.g=mk\(row\.ty\)/,'model fauna dibuat bertahap dari antrean frame');
 assert.match(client,/Number\.isFinite\(a\[6\]\)\?a\[6\]/,'klien mengatur tinggi mob dari server');

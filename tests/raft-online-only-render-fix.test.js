@@ -24,6 +24,6 @@ assert.match(raft, /webglcontextrestored/, 'pemulihan konteks WebGL harus memaks
 
 assert.match(raft, /shark\.userData\.attackBlend=/, 'blend serangan hiu harus tersimpan pada userData dalam scope simulasi');
 assert.doesNotMatch(raft, /let sharkAttackBlend=0/, 'deklarasi blend hiu yang berada di scope terpisah tidak boleh dipakai');
-assert.match(server, /radius = 10 \+ Math\.random\(\) \* 16/, 'loot laut harus muncul pada radius yang lebih dekat agar terlihat dari rakit');
+assert.match(server, /radius = 7 \+ Math\.random\(\) \* 9/, 'loot laut harus muncul pada radius yang lebih dekat agar terlihat dari rakit');
 assert.match(pkg.scripts.test, /raft-online-only-render-fix\.test\.js/, 'tes baru harus terhubung ke npm test');
 console.log('raft-online-only-render-fix: offline entry blocked, online session gate, disconnect pause/reconnect, shader edge order and render diagnostics PASS');

@@ -18,7 +18,7 @@
       for (const k in mods) {
         const m = mods[k];
         if (m.status !== 'active' || typeof m.init !== 'function') continue;
-        try { m.init(api); done.push(k); } catch (e) { console.error('[RAFT] modul gagal init:', k, e); }
+        try { m.init(api); done.push(k); } catch (e) { window.RAFT_STARTUP_DIAGNOSTICS?.recordError(e, 'core.js:RAFT.init/' + k); console.error('[RAFT] modul gagal init:', k, e); }
       }
       return done;
     },

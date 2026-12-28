@@ -1,0 +1,42 @@
+RAFT SURVIVAL F11.36 — VERIFICATION
+Date: 2026-12-28
+
+1. npm test
+   Result: PASS (exit 0)
+   Scope: complete existing Node test suite.
+
+2. npm run audit:babylon
+   Result: PASS (exit 0)
+   Output: 33 production JS scripts inspected; no Three.js runtime, namespace, bridge or fallback loaded.
+
+3. npm run test:browser-support
+   Result: PASS (exit 0)
+   Tests: 3 passed.
+
+4. npm run test:browser
+   Result: ENVIRONMENT BLOCKED (exit 2; not an application failure)
+   Confirmed: Chromium 144 + Xvfb + SwiftShader creates WebGL 2 context; local Babylon.js 9.40.0 creates a scene and mesh and renders one frame.
+   Blocked at: navigation to http://127.0.0.1:<port>/game/raft/ with net::ERR_BLOCKED_BY_ADMINISTRATOR.
+   Environment cause: managed Chromium URLBlocklist policy blocks all URL navigation.
+
+5. Node runtime
+   Available: v22.16.0
+   Project requirement: ^22.23.4 || ^24.22.1 || ^26.12.1
+   Status: below required Node version; runtime verification on supported Node remains pending.
+
+6. Production code scope
+   No gameplay JS, server authority, save format, world data, renderer or asset files modified.
+
+7. Preservation comparison against extracted F11.35 working baseline
+   Baseline files: 995
+   F11.36 files before packaging: 1000 (5 added project artifacts after excluding temporary Python cache and internal ledger)
+   Removed baseline files: 0
+   Modified baseline files: package.json, tests/browser-smoke.py
+   Added release files: F11.36-CHANGELOG.md, F11.36-VERIFICATION.txt, docs/superpowers/plans/2026-12-28-f11-36-browser-and-startup-repair.md, tests/browser_smoke_support.py, tests/browser_smoke_support_test.py
+   node_modules: 566 files, byte-identical
+   data/: 4 files, byte-identical
+
+8. PostHog
+   Connected project: Default project
+   Event ingestion: false; no recent events or error-tracking issues available.
+   No SDK, session recording, user tracking, or telemetry code was added in this release.

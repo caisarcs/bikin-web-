@@ -1,0 +1,19 @@
+{
+  "name": "kiospanel",
+  "version": "1.0.0",
+  "private": true,
+  "description": "KiosPanel portfolio website on Node.js",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "test": "node tests/fullscreen-ui.test.js && node tests/block-blast-engine.test.js && node tests/block-blast-server.test.js && node tests/block-blast-drag-ui.test.js && node tests/island-world-core.test.js && node tests/world-state-core.test.js && node tests/player-state-core.test.js && node tests/survival-core.test.js && node tests/survival-authority-core.test.js && node tests/story-state-core.test.js && node tests/raft-authority-integration.test.js && node tests/death-core.test.js && node tests/hazard-core.test.js && node tests/swim-control-core.test.js && node tests/raft-touch-control-regression.test.js && node tests/raft-simulation-safety.test.js && node tests/raft-world-entry-regression.test.js && node tests/raft-water-step-regression.test.js && node tests/raft-survival-integration.test.js && node tests/server-validation-core.test.js && node tests/multiplayer-security-core.test.js && node tests/persistence-core.test.js && node tests/raft-global-scope.test.js && node tests/raft-undefined-symbol-regression.test.js && node tests/server-data-integrity.test.js && node tests/websocket-frame-core.test.js && node tests/graphics-core.test.js && node tests/device-profiles.test.js && node tests/raft-performance-optimization.test.js && node tests/raft-island-scope.test.js && node tests/raft-tree-controls.test.js && node tests/raft-demolition.test.js && node tests/torch-core.test.js && node tests/raft-torch-integration.test.js && node tests/raft-multiplayer-connection.test.js && node tests/building-level-core.test.js && node tests/building-placement-core.test.js && node tests/npc-trade-core.test.js && node tests/fauna-database.test.js && node tests/fauna-population.test.js && node tests/fauna-integration.test.js && node tests/fauna-model-regression.test.js && node tests/mob-loot-core.test.js && node tests/items-crops-core.test.js && node tests/mob-ai-integration.test.js && node tests/unarmed-combat.test.js && node tests/raft-interaction-ui.test.js && node tests/server-integration.test.js && node tests/f10-systems.test.js && node tests/navigation-core.test.js && node tests/raft-navigation.test.js && node tests/item-system-core.test.js && node tests/item-inventory-core.test.js && node tests/item-transaction-core.test.js && node tests/item-drop-core.test.js && node tests/item-drop-visibility-core.test.js && node tests/shark-motion-core.test.js && node tests/raft-world-visual-regression.test.js && node tests/shark-target-core.test.js && node tests/raft-world-authority-core.test.js && node tests/raft-online-only-render-fix.test.js && node tests/water-wave-core.test.js && node tests/babylon-native-runtime.test.js && node tests/babylon-matrix-compat.test.js && node tests/babylon-ocean-renderer.test.js && node tests/babylon-player-camera.test.js && node tests/babylon-local-assets.test.js && node tests/raft-multiplayer-boot.test.js && node tests/raft-progressive-world-streaming.test.js && node tests/raft-loading-streaming.test.js && node tests/raft-item-spawn-pool.test.js && node tests/raft-island-startup-regression.test.js && node tests/island-runtime-integration.test.js && node tests/babylon-lookat-compat.test.js && node tests/babylon-color3-lerp-compat.test.js",
+    "test:babylon": "node tests/water-wave-core.test.js && node tests/babylon-ocean-renderer.test.js && node tests/babylon-player-camera.test.js && node tests/babylon-native-runtime.test.js && node tests/babylon-matrix-compat.test.js && node tests/babylon-lookat-compat.test.js && node tests/babylon-color3-lerp-compat.test.js",
+    "audit:babylon": "node scripts/audit-babylon-api.js"
+  },
+  "dependencies": {
+    "express": "^5.1.0"
+  },
+  "engines": {
+    "node": "^22.23.4 || ^24.22.1 || ^26.12.1"
+  }
+}

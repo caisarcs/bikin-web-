@@ -1,0 +1,37 @@
+Raft Survival F11.40 verification summary
+Date: 2026-12-28
+Base: F11.39 Babylon native API audit
+
+ROOT CAUSE
+BABYLON.Vector3.distanceTo() shim called this.distanceSquared(v), but the runtime shim had never defined distanceSquared(). The failure was reached from raft.js drawRope() while measuring the rope from the hook endpoint to the hand.
+
+FIX
+- Added self-contained Vector3.distanceToSquared() using direct X/Y/Z deltas.
+- Added Vector3.distanceSquared() compatibility alias.
+- Updated Vector3.distanceTo() to call distanceToSquared().
+- Bumped babylon-native-runtime.js cache key to f1140-vector-distance-compat.
+- Added actual Babylon.js 9.40 NullEngine regression test.
+- Added the regression test to npm test and npm run test:babylon.
+- Extended scripts/audit-babylon-api.js.
+
+PASS
+- node --check game/raft/js/babylon-native-runtime.js
+- node --check tests/babylon-vector-distance-compat.test.js
+- node --check scripts/audit-babylon-api.js
+- node tests/babylon-vector-distance-compat.test.js
+- npm test
+- npm run test:babylon
+- npm run audit:babylon (33 production scripts inspected)
+- npm run test:browser-support (3 tests)
+- ZIP integrity check
+- All F11.39 archive paths retained
+- node_modules and data contents byte-identical to F11.39
+
+ENVIRONMENT LIMITATION
+npm run test:browser: WebGL2 and Babylon.js 9.40 mesh probe passed. Chromium policy URLBlocklist blocked navigation to the local Raft game URL with ERR_BLOCKED_BY_ADMINISTRATOR. Full page startup/GAME_READY not verified in this runner.
+
+NOT TESTED
+- Live user server deployment
+- Android device / Mali-G615 MC2
+- Full interactive gameplay after deployment
+- Node version satisfying package.json engines (runner is Node v22.16.0)

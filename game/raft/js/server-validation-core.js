@@ -128,9 +128,10 @@
     const validFlags = map => plainObject(map) && Object.keys(map).length <= 80 && Object.entries(map).every(([key, flag]) => Items.isItemId(key) && (flag === true || flag === false || flag === 0 || flag === 1));
     if (!validFlags(value.gear) || !validFlags(value.researched)) return false;
     if ('durability' in value && !Items.validDurabilityMap(value.durability)) return false;
-    if (!plainObject(value.status) || Object.keys(value.status).some(k => !['hp', 'f', 'w', 's'].includes(k))) return false;
+    if (!plainObject(value.status) || Object.keys(value.status).some(k => !['hp', 'f', 'w', 's', 'venom'].includes(k))) return false;
     if (!['hp', 'f', 'w'].every(k => finite(value.status[k], 0, 100))) return false;
     if ('s' in value.status && !finite(value.status.s, 0, 100)) return false;
+    if ('venom' in value.status && !finite(value.status.venom, 0, 60)) return false;
     if (!Array.isArray(value.hotbar) || value.hotbar.length > 5 || !value.hotbar.every(item => item === null || (typeof item === 'string' && item.length <= 40 && (item === 'hook' || Items.isItemId(item))))) return false;
     if (!Number.isInteger(value.selected) || value.selected < 0 || value.selected > 4) return false;
     if (!DIFFICULTIES.has(value.difficulty)) return false;

@@ -1,0 +1,21 @@
+F11.42 — VERIFICATION
+=====================
+Basis: raft-survival-F11.41-shadow-matrix-fix-full.zip
+
+Implemented:
+- Fixed Babylon native PlaneGeometry index winding. Plane normals now face +Z, then +Y after the water's -PI/2 X rotation.
+- Adjusted initial multiplayer camera framing when the saved pitch is invalid or essentially horizontal. The view tilts down toward the raft/ocean and, when reframing is needed, faces the authoritative shark position.
+- Increased fauna model render/build range on the currently active island from 38 m to 52 m. Fauna remains island-scoped; it is not spawned into open sea.
+- Brought server-generated floating ocean loot closer to the raft (7–16 m instead of 10–26 m).
+- Added a regression test that instantiates the real Babylon adapter geometry and verifies its actual normals.
+
+Passed:
+- npm run test:babylon
+- npm run audit:babylon (33 production JavaScript files inspected; no Three.js runtime/bridge/fallback)
+- npm run test:browser-support (3/3)
+- Node syntax checks for index.js, game/raft/js/raft.js and game/raft/js/babylon-native-runtime.js
+- Focused fauna, item-drop, shark-motion/target, water-step, world-visual, multiplayer-boot, progressive-world-streaming, save-streaming, island-runtime and Babylon NullEngine regression tests.
+
+Limitations:
+- The combined npm test command did not finish within the execution time limit. It reached the final Babylon NullEngine section without reporting an assertion failure; the remaining NullEngine tests passed individually afterward.
+- Full browser-hosted multiplayer smoke testing could not be completed because the managed Chromium environment blocks localhost navigation. This ZIP has not been verified on the user's phone/server after deployment.

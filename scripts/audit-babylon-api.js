@@ -29,11 +29,45 @@ for (const file of scriptPaths) {
   if (/\bwindow\.THREE\b|\bTHREE\s*\.|\bnew\s+THREE\b/.test(source)) {
     throw new Error(`Three.js namespace use in active runtime: ${path.relative(root, file)}`);
   }
+  if (/\.(?:color|diffuse|groundColor|emissiveColor|albedoColor)\.set\(\s*0x/i.test(source)) {
+    throw new Error(`Hex integer passed to Babylon Color3.set(r,g,b) in active runtime: ${path.relative(root, file)}`);
+  }
 }
 const raft = fs.readFileSync(path.join(raftDir, 'js/raft.js'), 'utf8');
+const runtime = fs.readFileSync(path.join(raftDir, 'js/babylon-native-runtime.js'), 'utf8');
 if (!/nativeRuntime\.createRenderer\(/.test(raft) || !/window\.RAFT_BABYLON_NATIVE/.test(raft)) throw new Error('raft.js does not create the native Babylon renderer');
 if (/RAFT_BABYLON_RENDERER|RAFT_FORCE_THREE_RENDERER|\bTHREE\s*\./.test(raft)) throw new Error('Legacy renderer path remains in raft.js');
-const runtime = fs.readFileSync(path.join(raftDir, 'js/babylon-native-runtime.js'), 'utf8');
+// Keep native Babylon light and Color3 APIs explicit. Three.js Color.set(hex)
+// and Light.color are not valid Babylon 9.40 call sites.
+if (/\b(?:sun|moon|hemi)\.color\b/.test(raft)) throw new Error('Three.js light.color access remains in active raft.js; use Babylon diffuse/groundColor');
+if (/\.(?:color|diffuse|groundColor|emissiveColor|albedoColor)\.set\(\s*0x/i.test(raft)) throw new Error('Hex integer passed to Babylon Color3.set(r,g,b); convert with N.Color(hex) and copyFrom');
+for (const [name, re] of [
+  ['native directional diffuse update', /sun\.diffuse\.copyFromFloats\(/],
+  ['native hemispheric diffuse update', /hemi\.diffuse\.copyFrom\(/],
+  ['native hex fog conversion', /S\.fog\.color\.copyFrom\(N\.Color\(0x/],
+  ['native hex build ghost conversion', /gm\.color\.copyFrom\(N\.Color\(/]
+]) if (!re.test(raft)) throw new Error(`raft.js missing ${name}`);
+for (const [name, re] of [
+  ['light diffuse adapter', /DirectionalLight:function\(color,intensity\)[\s\S]*?l\.diffuse=toColor3\(B,color\)/],
+  ['directional light matrix compatibility adapter', /l\.updateMatrixWorld=function\(force\)\{if\(typeof l\.computeWorldMatrix==='function'\)l\.computeWorldMatrix\(!!force\);return l;\}/],
+  ['material color alias', /function aliasMaterial\([\s\S]*?color:\{configurable:true,get\(\)\{return m\.albedoColor\|\|m\.diffuseColor/],
+  ['fog Color3 adapter', /const fog = \{ color:new B\.Color3/],
+  ['camera world direction adapter', /camera\.getWorldDirection = function/],
+  ['camera matrix update adapter', /camera\.updateMatrixWorld = function/],
+  ['transform node parent/add adapter', /node\.add = function\(\.\.\.children\)/]
+]) if (!re.test(runtime)) throw new Error(`Native runtime missing ${name}`);
+if (!/define\(vp, 'distanceToSquared'[\s\S]*?dx \* dx \+ dy \* dy \+ dz \* dz/.test(runtime)) {
+  throw new Error('Babylon Vector3 distanceToSquared adapter must calculate coordinate deltas directly');
+}
+if (!/define\(vp, 'distanceTo'[\s\S]*?Math\.sqrt\(this\.distanceToSquared\(v\)\)/.test(runtime)) {
+  throw new Error('Babylon Vector3 distanceTo adapter must use the self-contained distanceToSquared implementation');
+}
+if (!/babylon-native-runtime\.js\?v=f1143-mobile-water-renderer/.test(html)) {
+  throw new Error('Babylon native runtime cache key is stale for F11.43 mobile water renderer');
+}
+if (!/raft\.js\?v=f1143-mobile-water-renderer/.test(html)) {
+  throw new Error('Raft gameplay cache key is stale for F11.43 mobile water renderer');
+}
 for (const [name, re] of [
   ['BABYLON Engine', /new B\.Engine\(/], ['BABYLON Scene', /new B\.Scene\(/],
   ['BABYLON Mesh', /new B\.Mesh\(/], ['BABYLON VertexData', /new B\.VertexData\(/],
