@@ -49,7 +49,7 @@ assert.match(remoteAnimationBlock, /window\.RAFT_REMOTE_PLAYERS\|\|\{\}/);
 assert.doesNotMatch(remoteAnimationBlock, /\bfor\(const k in RP\)/);
 
 // Graphics must be initialized before the main scene script; no test-only NullEngine shim.
-assert.ok(html.indexOf('./js/graphics.js') < html.indexOf('./js/raft.js?v=f1155-hook-reel-ocean-honey-planks-instant-build'));
+assert.ok(html.indexOf('./js/graphics.js') < html.indexOf('./js/raft.js?v=f1156-world-space-hook-rope-ocean-glint-honey-deck'));
 assert.doesNotMatch(html, /NullEngine-test|__raftCanvas/);
 
 console.log('raft-undefined-symbol-regression: 15 pemeriksaan lulus');

@@ -28,6 +28,6 @@ const texture=N.CanvasTexture(source);
 assert.equal(calls,1,'CanvasTexture uploads the existing canvas pixels immediately');
 assert.equal(invertArg,false,'CanvasTexture keeps source canvas orientation with update(false)');
 assert.equal(texture.getSize().width,64,'source canvas dimensions are preserved');
-assert.match(html,/babylon-native-runtime\.js\?v=f1154-shadow-throttle/,'browser loads the texture upload fix, not a cached older runtime');
+assert.match(html,/babylon-native-runtime\.js\?v=f1156-local-to-world-output-fix/,'browser loads the texture upload fix, not a cached older runtime');
 renderer.dispose();
 console.log('babylon-canvas-texture-upload: DynamicTexture source-canvas upload and orientation PASS');

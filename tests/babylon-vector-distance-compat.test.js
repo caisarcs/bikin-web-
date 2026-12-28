@@ -56,6 +56,18 @@ assert.equal(top.distanceTo(hand), 13);
 assert.equal(hand.distanceTo(top), 13, 'distance must be symmetric');
 assert.equal(top.distanceTo(top), 0, 'distance to self must be zero');
 
+// localToWorld must return transformed coordinates and support a reusable output vector.
+const hookParent = new N.Group();
+hookParent.position.set(5, 6, 7);
+const hookNode = new N.Group();
+hookNode.position.set(0, .29, 0);
+hookParent.add(hookNode);
+hookParent.updateMatrixWorld(true);
+const localEyelet = new N.Vector3(0, 0, 0), worldEyelet = new N.Vector3();
+assert.equal(hookNode.localToWorld(localEyelet, worldEyelet), worldEyelet, 'world transform returns the provided reusable vector');
+assert.deepEqual(Array.from(worldEyelet.asArray(), v => Number(v.toFixed(4))), [5, 6.29, 7], 'local eyelet is transformed through every parent to world space');
+assert.deepEqual(Array.from(hookNode.localToWorld(localEyelet).asArray(), v => Number(v.toFixed(4))), [5, 6.29, 7], 'legacy one-argument localToWorld still returns a transformed vector');
+
 // Verify non-integer coordinates and no mutation of either endpoint.
 const a = new N.Vector3(-1.5, 2.25, .5);
 const b = new N.Vector3(2.5, -1.75, 3.5);
@@ -71,7 +83,7 @@ assert.match(runtime, /define\(vp, 'distanceToSquared'[\s\S]*?dx \* dx \+ dy \* 
   'distance squared must be computed directly from coordinates');
 assert.match(runtime, /define\(vp, 'distanceSquared'[\s\S]*?this\.distanceToSquared\(v\)/,
   'legacy compatibility alias must resolve to the self-contained implementation');
-assert.match(html, /babylon-native-runtime\.js\?v=f1154-shadow-throttle/,
+assert.match(html, /babylon-native-runtime\.js\?v=f1156-local-to-world-output-fix/,
   'runtime cache key must change when the compatibility shim changes');
 
 renderer.dispose();

@@ -30,7 +30,7 @@ assert.ok([sun.direction.x,sun.direction.y,sun.direction.z].every(Number.isFinit
 assert.ok(Math.abs(sun.direction.length()-1)<1e-6,'sun direction must be normalized');
 assert.match(raft,/sun\.target\.updateMatrixWorld\(true\);sun\.updateMatrixWorld\(true\);sun\.__raftSyncDirection\?\.\(\)/,'shadow-anchor must sync the native light direction after moving the light and its target');
 assert.match(runtime,/l\.updateMatrixWorld=function\(force\)\{if\(typeof l\.computeWorldMatrix==='function'\)l\.computeWorldMatrix\(!!force\);return l;\}/,'DirectionalLight adapter must bridge updateMatrixWorld to Babylon computeWorldMatrix');
-assert.match(html,/babylon-native-runtime\.js\?v=f1154-shadow-throttle/,'native runtime cache key must be invalidated for F11.43');
-assert.match(html,/raft\.js\?v=f1155-hook-reel-ocean-honey-planks-instant-build/,'gameplay cache key must be invalidated for F11.43');
+assert.match(html,/babylon-native-runtime\.js\?v=f1156-local-to-world-output-fix/,'native runtime cache key must be invalidated for F11.43');
+assert.match(html,/raft\.js\?v=f1156-world-space-hook-rope-ocean-glint-honey-deck/,'gameplay cache key must be invalidated for F11.43');
 renderer.dispose();
 console.log('babylon-sun-light-matrix-compat: Babylon 9.40 NullEngine shadow-light matrix update regression PASS');

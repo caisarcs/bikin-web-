@@ -177,7 +177,7 @@
     if (id === 'auto') detectRecommendation();
     save(); apply(); refresh(); return true;
   }
-  function setCustom(key, val) { const v = Core.clampSetting(key, val); if (v === undefined) return false; cfg.custom[key] = v; save(); if (activePreset() === 'custom') apply(); refresh(); return true; }
+  function setCustom(key, val) { const v = Core.clampSetting(key, val); if (v === undefined) return false; if (key === 'waterStyle' && activePreset() !== 'custom') { cfg.custom = Core.sanitizeValues(Object.assign({}, cur, { waterStyle: v })); cfg.profile = 'manual'; cfg.preset = 'custom'; save(); apply(); refresh(); return true; } cfg.custom[key] = v; save(); if (activePreset() === 'custom') apply(); refresh(); return true; }
   function setFps(f) { f = Number(f); if (Core.FPS_OPTIONS.indexOf(f) < 0) return false; cfg.fps = f; limiter.set(f); save(); refresh(); return true; }
   function reset() { cfg = Core.defaultConfig(coarse()); detectRecommendation(); limiter.set(cfg.fps); save(); apply(); refresh(); }
   const state = () => ({ profile: cfg.profile, profileLabel: Core.PROFILE_LABEL[cfg.profile], preset: activePreset(), manualPreset: cfg.preset, autoPreset, recommendation: Object.assign({}, recommendation), fps: cfg.fps, custom: Object.assign({}, cfg.custom), effective: Object.assign({}, cur), pixelRatio: PR, cap, source: mig.source, attached: !!ctx, fx: Object.assign({}, FX), version: ver });
@@ -209,9 +209,9 @@
     let h = '<div style="opacity:.8;font-size:13px">Profil perangkat</div>' + Core.PROFILE_IDS.map(id => '<button data-profile="' + id + '" style="' + BS + (cfg.profile === id ? ON : OFF) + '">' + Core.PROFILE_LABEL[id] + '</button>').join('');
     h += '<div style="opacity:.65;font-size:12px;margin:2px 4px">' + profileHelp + ' Rekomendasi Auto: ' + Core.PRESET_LABEL[autoPreset] + (recommendation.fallback ? ' (fallback)' : '') + '.</div>';
     h += '<div style="opacity:.8;font-size:13px;margin-top:8px">Preset grafis</div>' + Core.PRESET_IDS.map(id => '<button data-p="' + id + '" style="' + BS + (current === id ? ON : OFF) + '">' + Core.PRESET_LABEL[id] + '</button>').join('');
-    h += '<div style="opacity:.65;font-size:12px;margin:2px 4px">Memilih preset grafis akan mengaktifkan Manual. Pilih Kustom untuk mengubah gaya air dan jarak render.</div>';
+    h += '<div style="opacity:.65;font-size:12px;margin:2px 4px">Memilih preset grafis akan mengaktifkan Manual. Gaya air bisa diganti kapan saja; pengaturan lanjutan tersedia di Kustom.</div>';
     h += '<div style="opacity:.65;font-size:12px;margin:2px 4px">Resolusi aktif ' + PR.toFixed(2) + '× (batas ' + cap.toFixed(2) + '×)</div>';
-    h += '<div style="opacity:.8;font-size:13px;margin-top:8px">Batas FPS</div>' + Core.FPS_OPTIONS.map(f => '<button data-f="' + f + '" style="' + BS + (cfg.fps === f ? ON : OFF) + ';padding:9px 11px">' + (f || 'Bebas') + '</button>').join('');
+    h += '<div style="margin:8px 3px;padding:7px 0;border-top:1px solid rgba(255,255,255,.12)">' + ROW('Gaya air', OPT('waterStyle', ['Tropis', 'Samudra', 'Samudra Cerah'], cur.waterStyle)) + '</div>' + '<div style="opacity:.8;font-size:13px;margin-top:8px">Batas FPS</div>' + Core.FPS_OPTIONS.map(f => '<button data-f="' + f + '" style="' + BS + (cfg.fps === f ? ON : OFF) + ';padding:9px 11px">' + (f || 'Bebas') + '</button>').join('');
     if (current === 'custom') {
       const c = cfg.custom;
       h += '<div style="margin:10px 3px 4px;padding-top:6px;border-top:1px solid rgba(255,255,255,.15)">' +
@@ -219,7 +219,7 @@
         ROW('Shadow', OPT('shadowQuality', ['Mati', 'Rendah (512)', 'Sedang (1024)', 'Tinggi (2048)', 'Ultra (4096)'], c.shadowQuality)) +
         ROW('Eksposur', RNG('exposure', sc.exposure, c.exposure)) + ROW('Warna sinematik', OPT('colorGrade', ['Mati', 'Ringan', 'Kuat'], c.colorGrade)) +
         ROW('Refleksi', OPT('reflection', ['Mati', 'Rendah', 'Tinggi'], c.reflection)) + ROW('Bloom', OPT('bloom', ['Mati', 'Normal', 'Kuat'], c.bloom)) +
-        ROW('Gaya air', OPT('waterStyle', ['Tropis', 'Samudra', 'Stylized'], c.waterStyle)) + ROW('Jarak render', RNG('renderDistance', sc.renderDistance, c.renderDistance)) +
+        ROW('Jarak render', RNG('renderDistance', sc.renderDistance, c.renderDistance)) +
         ROW('Motion blur', CHK('motionBlur', c.motionBlur)) + ROW('Lens flare', CHK('lensFlare', c.lensFlare)) + ROW('Relief permukaan', CHK('surfaceRelief', c.surfaceRelief)) + '</div>';
     }
     h += '<div><button data-reset="1" style="' + BS + OFF + '">↺ Reset grafik</button></div>';

@@ -12,10 +12,12 @@ const server = fs.readFileSync(path.join(root, 'index.js'), 'utf8');
 
 // Rope must originate at the visible reel and terminate at the real eyelet.
 assert.match(game, /const hookEyelet=V\(0,\.29,0\)/, 'rope endpoint matches the actual anchor eyelet');
-assert.match(game, /arm\.localToWorld\(V\(0,-\.018,-\.1\)\)/, 'rope starts at the reel center on the hand');
-assert.match(game, /hk\.computeWorldMatrix\(true\);_top\.copy\(hookEyelet\);hk\.localToWorld\(_top\);const sag=Math\.min\(\.2,_top\.distanceTo\(hand\)\*\.007\);hookRope\.update\(hand,_top,sag\)/);
+assert.match(game, /hookLineGuide=V\(0,\.01,-\.135\)/, 'rope exits from the front rim of the visible hand reel');
+assert.match(game, /arm\.localToWorld\(hookLineGuide,_hookLineStart\)/, 'rope start uses the returned world-space transform in a reusable output vector');
+assert.match(game, /hk\.localToWorld\(hookEyelet,_top\);const length=_top\.distanceTo\(hand\),sag=Math\.min\(\.12,length\*\.0045\);hookRope\.update\(hand,_top,sag\)/, 'hook eyelet is transformed into the reusable world-space endpoint vector');
 assert.match(game, /drawRope\(hand\)/, 'rope is updated from reel to hook in held, flight, floating and retrieval states');
-assert.match(game, /createRope\(\{radius:COARSE\?\.009:\.0075,rings:COARSE\?20:28,radialSegments:6\}\)/, 'rope is a fine fishing cord rather than an oversized cable');
+assert.match(game, /createRope\(\{radius:COARSE\?\.012:\.01,rings:COARSE\?20:28,radialSegments:6\}\)/, 'rope remains fine but visibly readable on mobile');
+assert.match(game, /addScaledVector\(dir,\.58\+\.3\*sc\)/, 'held hook clears the hand reel so the tether is visible');
 assert.match(renderFx, /single dynamic braided PBR mesh/);
 
 // Hammer placement commits directly through the server, with no approval/vote UI.
@@ -34,19 +36,21 @@ assert.match(game, /case 'BR':break/);
 assert.match(game, /w\.addEventListener\('close',\(\)=>\{if\(sock===w\)sock=null;buildProposalPending=false/, 'disconnect clears pending hammer state');
 
 // Water matches the blue glossy reference; planks use a dedicated warm deck texture.
-assert.match(game, /vec3\(\.012,\.12,\.31\)/, 'mobile ocean base is saturated marine blue');
-assert.match(game, /sunGlint|reflectionBand/);
+assert.match(game, /vec3\(\.008,\.18,\.34\)/, 'bright mobile ocean uses a lighter saturated marine-blue base');
+assert.match(game, /reflectionBand=exp\(-pow\(\(vWaveUv\.x-\.56[\s\S]{0,140}\*5\.8,2\.0\)\);float sunGlint=pow\([\s\S]{0,130}\*\.86/);
 assert.match(game, /waterCtx\.fillStyle='#0b4f90'/);
 assert.match(game, /waterMat\.specularPower=128/);
 assert.match(game, /const deckWoodT=\(\(\)=>/);
 assert.match(game, /const WM=\[.*?\]\.map\(c=>new N\.MeshStandardMaterial\(\{map:deckWoodT/);
-assert.match(game, /#c18e55/);
+assert.match(game, /#d8a45f/);
 
 // Water style and render distance remain exposed in Custom graphics controls.
-assert.match(graphics, /ROW\('Gaya air', OPT\('waterStyle'/);
+assert.match(graphics, /ROW\('Gaya air', OPT\('waterStyle', \['Tropis', 'Samudra', 'Samudra Cerah'\], cur\.waterStyle\)\)/, 'water style selector is visible for every preset');
+assert.match(graphics, /key === 'waterStyle'[\s\S]{0,220}cfg\.preset = 'custom'/, 'changing water style switches to a custom copy of current settings');
 assert.match(graphics, /ROW\('Jarak render', RNG\('renderDistance'/);
 assert.match(graphics, /ctx\.C\.maxZ = cur\.renderDistance/);
 assert.match(core, /key: 'waterStyle'/);
+assert.match(core, /medium:\s*\{[^}]*waterStyle: 2/, 'mobile Medium default uses bright ocean style');
 assert.match(core, /key: 'renderDistance', type: 'range', min: 100, max: 260/);
 
 // Camera updates before clouds follow it, and mobile scene costs stay bounded.

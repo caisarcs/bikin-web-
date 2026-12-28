@@ -32,7 +32,7 @@ assert.equal(core.resolveProfile('invalid', 'medium', 'low'), 'medium');
 // Version 2 saved settings remain untouched but enter Manual.
 const oldCustom = { resolution: 2, adaptiveResolution: 0, shadowQuality: 1, exposure: 1.2, colorGrade: 1, reflection: 0, bloom: 2, motionBlur: 1, lensFlare: 0, surfaceRelief: 1 };
 const oldV2 = { v: 2, preset: 'custom', fps: 45, custom: oldCustom };
-const normalizedOldCustom = { ...oldCustom, waterStyle: 1, renderDistance: 180 };
+const normalizedOldCustom = { ...oldCustom, waterStyle: 2, renderDistance: 180 };
 const normalized = core.normalizeConfig(oldV2, false);
 assert.deepEqual(normalized, { v: 3, profile: 'manual', preset: 'custom', fps: 45, custom: normalizedOldCustom });
 const migratedV2 = core.migrate(k => k === 'rakit_gfx2' ? JSON.stringify(oldV2) : null, true);

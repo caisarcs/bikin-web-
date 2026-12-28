@@ -13,7 +13,7 @@ const world = read('game/raft/js/f10.2-world.js');
 
 assert.match(html, /\.\/assets\/vendor\/babylon\.js/);
 assert.doesNotMatch(html, /(?:cdn\.babylonjs\.com|cdnjs\.cloudflare\.com\/ajax\/libs\/babylonjs)/i);
-assert.match(html, /babylon-lookat-compat\.js\?v=f1131-lookat-compat[\s\S]*babylon-native-runtime\.js\?v=f1154-shadow-throttle[\s\S]*raft\.js\?v=f1155-hook-reel-ocean-honey-planks-instant-build[\s\S]*f10\.2-world\.js/);
+assert.match(html, /babylon-lookat-compat\.js\?v=f1131-lookat-compat[\s\S]*babylon-native-runtime\.js\?v=f1156-local-to-world-output-fix[\s\S]*raft\.js\?v=f1156-world-space-hook-rope-ocean-glint-honey-deck[\s\S]*f10\.2-world\.js/);
 assert.doesNotMatch(html, /three\.r128|three-fallback|babylon-renderer-bridge|RAFT_FORCE_THREE/);
 assert.match(raft, /nativeRuntime\.createRenderer\(/);
 assert.match(raft, /window\.RAFT_BABYLON_NATIVE/);
@@ -30,6 +30,16 @@ assert.match(runtime, /thinInstanceSetBuffer/);
 assert.match(runtime, /updateVerticesData/);
 assert.match(runtime, /createPickingRay/);
 assert.match(runtime, /receiveShadows/);
+assert.match(runtime, /node\.localToWorld = function\(v,out\)[\s\S]{0,260}TransformCoordinatesToRef\(v,matrix,out\)/, 'localToWorld accepts a reusable output vector and writes transformed world coordinates into it');
+assert.match(raft, /arm\.localToWorld\(hookLineGuide,_hookLineStart\)/, 'hook rope start consumes localToWorld output instead of ignoring it');
+assert.match(raft, /hk\.localToWorld\(hookEyelet,_top\)/, 'hook rope endpoint consumes localToWorld output instead of leaving local coordinates in scene space');
+const babylon = require(path.join(root, 'game/raft/assets/vendor/babylon.js'));
+assert.equal(typeof babylon.Vector3.TransformCoordinatesToRef, 'function', 'Babylon 9.40 supports allocation-free coordinate transforms');
+const testWorldMatrix = babylon.Matrix.Translation(5, 6, 7);
+const localPoint = new babylon.Vector3(0, .29, 0), worldPoint = new babylon.Vector3();
+babylon.Vector3.TransformCoordinatesToRef(localPoint, testWorldMatrix, worldPoint);
+assert.deepEqual(worldPoint.asArray().map(v => Number(v.toFixed(4))), [5, 6.29, 7], 'TransformCoordinatesToRef writes the true world-space endpoint');
+
 assert.match(world, /RAFT_NATIVE_API/);
 assert.doesNotMatch(world, /\bTHREE\s*\./);
 assert.match(graphics, /ctx\.native/);

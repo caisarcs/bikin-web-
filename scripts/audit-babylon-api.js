@@ -62,11 +62,11 @@ if (!/define\(vp, 'distanceToSquared'[\s\S]*?dx \* dx \+ dy \* dy \+ dz \* dz/.t
 if (!/define\(vp, 'distanceTo'[\s\S]*?Math\.sqrt\(this\.distanceToSquared\(v\)\)/.test(runtime)) {
   throw new Error('Babylon Vector3 distanceTo adapter must use the self-contained distanceToSquared implementation');
 }
-if (!/babylon-native-runtime\.js\?v=f1154-shadow-throttle/.test(html)) {
-  throw new Error('Babylon native runtime cache key is stale for F11.54 shadow/performance optimization');
+if (!/babylon-native-runtime\.js\?v=f1156-local-to-world-output-fix/.test(html)) {
+  throw new Error('Babylon native runtime cache key is stale for F11.56 world-space transform fix');
 }
-if (!/raft\.js\?v=f1155-hook-reel-ocean-honey-planks-instant-build/.test(html)) {
-  throw new Error('Raft gameplay cache key is stale for F11.54 gameplay/visual fixes');
+if (!/raft\.js\?v=f1156-world-space-hook-rope-ocean-glint-honey-deck/.test(html)) {
+  throw new Error('Raft gameplay cache key is stale for F11.56 hook and water rendering fixes');
 }
 for (const [name, re] of [
   ['BABYLON Engine', /new B\.Engine\(/], ['BABYLON Scene', /new B\.Scene\(/],

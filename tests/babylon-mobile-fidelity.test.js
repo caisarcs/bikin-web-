@@ -20,7 +20,7 @@ assert.match(raft, /waterVertexSource=`precision mediump float;[\s\S]*?waterFrag
 assert.match(raft, /subdivisions:\s*(?:COARSE\s*\?\s*)?(?:48|56|64)/, 'water plane has enough tessellation for subtle vertex waves');
 
 // The fishing line must remain legible against both sea and raft, including while idle.
-assert.match(raft, /hookRope=renderFx\.createRope\(\{radius:COARSE\?\.009:\.0075,rings:COARSE\?20:28,radialSegments:6\}\)/, 'hook rope is a single procedural mesh');
+assert.match(raft, /hookRope=renderFx\.createRope\(\{radius:COARSE\?\.012:\.01,rings:COARSE\?20:28,radialSegments:6\}\)/, 'hook rope is a single procedural mesh');
 assert.match(renderfx, /new B\.PBRMaterial\('raft braided hook line PBR'/, 'hook rope uses a textured PBR material');
 assert.match(renderfx, /mesh\.updateVerticesData\(B\.VertexBuffer\.PositionKind/, 'rope geometry deforms without rebuilding its mesh');
 assert.match(raft, /drawRope\(hand\)/, 'rope is drawn while hook is held and idle');

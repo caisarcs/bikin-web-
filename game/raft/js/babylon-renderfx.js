@@ -63,10 +63,10 @@
         const ny = clamp(128 + braidB * 22 - grain * 7, 0, 255);
         data[p] = nx; data[p + 1] = ny; data[p + 2] = 246; data[p + 3] = 255;
       } else {
-        const tone = clamp(160 + braidA * 22 + braidB * 13 + grain * 13, 104, 218);
+        const tone = clamp(190 + braidA * 18 + braidB * 11 + grain * 9, 154, 236);
         data[p] = clamp(tone * 1.00, 0, 255);
-        data[p + 1] = clamp(tone * 0.83, 0, 255);
-        data[p + 2] = clamp(tone * 0.58, 0, 255);
+        data[p + 1] = clamp(tone * 0.90, 0, 255);
+        data[p + 2] = clamp(tone * 0.70, 0, 255);
         data[p + 3] = 255;
       }
     }
@@ -89,7 +89,7 @@
     material.metallic = 0.02;
     material.roughness = 0.86;
     material.bumpTexture.level = coarse ? 0.36 : 0.52;
-    material.emissiveColor = new B.Color3(0.045, 0.032, 0.016);
+    material.emissiveColor = new B.Color3(0.075, 0.052, 0.024);
     material.backFaceCulling = false;
     return { material, textures: [albedo, normal] };
   }

@@ -199,7 +199,7 @@
       node.traverse = function(fn){const walk=n=>{fn(n);const kids=n.getChildren?n.getChildren(undefined,true):[];for(const ch of kids)walk(ch);};walk(node);};
       node.updateMatrixWorld = function(force){node.computeWorldMatrix(!!force);return node;};
       node.updateMatrix = function(){node.computeWorldMatrix(true);node.__raftLocalMatrix=node.getWorldMatrix().clone();return node;};
-      node.localToWorld = function(v){node.computeWorldMatrix(true);return B.Vector3.TransformCoordinates(v,node.getWorldMatrix());};
+      node.localToWorld = function(v,out){node.computeWorldMatrix(true);const matrix=node.getWorldMatrix();if(out){B.Vector3.TransformCoordinatesToRef(v,matrix,out);return out;}return B.Vector3.TransformCoordinates(v,matrix);};
       node.getWorldPosition = function(out){out.copyFrom(node.getAbsolutePosition());return out;};
       if(root.RAFT_BABYLON_LOOKAT_COMPAT&&typeof root.RAFT_BABYLON_LOOKAT_COMPAT.install==='function')root.RAFT_BABYLON_LOOKAT_COMPAT.install(node,B);else node.lookAt=function(x,y,z){const target=x&&typeof x==='object'?new B.Vector3(Number(x.x)||0,Number(x.y)||0,Number(x.z)||0):new B.Vector3(Number(x)||0,Number(y)||0,Number(z)||0);const p=node.getAbsolutePosition(),dir=new B.Vector3(target.x-p.x,target.y-p.y,target.z-p.z);if(dir.lengthSquared()<1e-12)return node;dir.normalize();node.rotationQuaternion=B.Quaternion.FromLookDirectionRH?B.Quaternion.FromLookDirectionRH(dir,B.Vector3.Up()):B.Quaternion.FromLookDirectionLH(dir,B.Vector3.Up());return node;};
       node.__raftOriginalDispose = node.dispose.bind(node);

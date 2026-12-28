@@ -27,17 +27,17 @@
     { key: 'motionBlur', type: 'bool', def: 0 },
     { key: 'lensFlare', type: 'bool', def: 1 },
     { key: 'surfaceRelief', type: 'bool', def: 1 },
-    { key: 'waterStyle', type: 'enum', options: [0, 1, 2], def: 1 },
+    { key: 'waterStyle', type: 'enum', options: [0, 1, 2], def: 2 },
     { key: 'renderDistance', type: 'range', min: 100, max: 260, step: 20, def: 180 }
   ];
   const BY_KEY = {}; SCHEMA.forEach(s => { BY_KEY[s.key] = s; });
   // Belum diimplementasikan (tidak ada di UI, tidak disimpan): peta jalan F3-F5.
   const PLANNED = ['shadowDistance', 'textureQuality', 'antiAliasing', 'ambientOcclusion', 'volumetricLighting', 'particleQuality', 'foliageQuality', 'postProcessing'];
   const PRESETS = {
-    verylow: { resolution: .5,   adaptiveResolution: 1, shadowQuality: 0, exposure: 1,    colorGrade: 0, reflection: 0, bloom: 0, motionBlur: 0, lensFlare: 0, surfaceRelief: 0, waterStyle: 1, renderDistance: 100 },
-    low:     { resolution: .75,  adaptiveResolution: 1, shadowQuality: 1, exposure: 1,    colorGrade: 0, reflection: 0, bloom: 0, motionBlur: 0, lensFlare: 0, surfaceRelief: 0, waterStyle: 1, renderDistance: 120 },
-    medium:  { resolution: 1,    adaptiveResolution: 1, shadowQuality: 1, exposure: 1,    colorGrade: 0, reflection: 0, bloom: 0, motionBlur: 0, lensFlare: 0, surfaceRelief: 0, waterStyle: 1, renderDistance: 160 },
-    high:    { resolution: 1.5,  adaptiveResolution: 1, shadowQuality: 2, exposure: 1.04, colorGrade: 1, reflection: 1, bloom: 1, motionBlur: 0, lensFlare: 1, surfaceRelief: 1, waterStyle: 0, renderDistance: 200 },
+    verylow: { resolution: .5,   adaptiveResolution: 1, shadowQuality: 0, exposure: 1,    colorGrade: 0, reflection: 0, bloom: 0, motionBlur: 0, lensFlare: 0, surfaceRelief: 0, waterStyle: 2, renderDistance: 100 },
+    low:     { resolution: .75,  adaptiveResolution: 1, shadowQuality: 1, exposure: 1,    colorGrade: 0, reflection: 0, bloom: 0, motionBlur: 0, lensFlare: 0, surfaceRelief: 0, waterStyle: 2, renderDistance: 120 },
+    medium:  { resolution: 1,    adaptiveResolution: 1, shadowQuality: 1, exposure: 1,    colorGrade: 0, reflection: 0, bloom: 0, motionBlur: 0, lensFlare: 0, surfaceRelief: 0, waterStyle: 2, renderDistance: 160 },
+    high:    { resolution: 1.5,  adaptiveResolution: 1, shadowQuality: 2, exposure: 1.04, colorGrade: 1, reflection: 1, bloom: 1, motionBlur: 0, lensFlare: 1, surfaceRelief: 1, waterStyle: 2, renderDistance: 200 },
     extreme: { resolution: 2.25, adaptiveResolution: 1, shadowQuality: 3, exposure: 1.1,  colorGrade: 2, reflection: 2, bloom: 2, motionBlur: 1, lensFlare: 1, surfaceRelief: 1, waterStyle: 2, renderDistance: 260 }
   };
   const SUPERSAMPLE = { extreme: 1.25 };                           // hanya Extreme boleh melebihi DPR perangkat

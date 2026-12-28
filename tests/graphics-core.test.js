@@ -14,7 +14,7 @@ t('High = tabel lama (1.5, exp 1.04, grade 1, refl 1, bloom 1, mb 0, lf 1, relie
 t('Extreme = tabel lama (2.25, exp 1.1, grade 2, refl 2, bloom 2, mb 1, shadow 4096)', P.extreme.resolution === 2.25 && P.extreme.exposure === 1.1 && P.extreme.colorGrade === 2 && P.extreme.reflection === 2 && P.extreme.bloom === 2 && P.extreme.motionBlur === 1 && core.SHADOW[P.extreme.shadowQuality].size === 2048);
 t('Medium = 1024 PCF, refleksi ringan dan lens flare', core.SHADOW[P.medium.shadowQuality].size === 512 && !core.SHADOW[P.medium.shadowQuality].soft && P.medium.lensFlare === 0 && P.medium.bloom === 0 && P.medium.reflection === 0);
 t('Very Low tanpa shadow & efek; Low shadow sederhana 512', P.verylow.shadowQuality === 0 && P.low.shadowQuality === 1 && core.SHADOW[1].size === 512 && P.verylow.lensFlare === 0 && P.low.lensFlare === 0);
-t('gaya air dan jarak render tersedia di Kustom', core.SCHEMA.some(s => s.key === 'waterStyle' && s.type === 'enum') && core.SCHEMA.some(s => s.key === 'renderDistance' && s.min === 100 && s.max === 260) && P.medium.renderDistance === 160 && P.high.waterStyle === 0);
+t('gaya air dan jarak render tersedia di Kustom', core.SCHEMA.some(s => s.key === 'waterStyle' && s.type === 'enum') && core.SCHEMA.some(s => s.key === 'renderDistance' && s.min === 100 && s.max === 260) && P.medium.renderDistance === 160 && P.high.waterStyle === 2);
 t('High/Extreme shadow PCFSoft, Medium/Low PCF', core.SHADOW[3].soft && core.SHADOW[4].soft && !core.SHADOW[2].soft && !core.SHADOW[1].soft);
 t('tidak ada pengaturan VSync di skema/preset/peta jalan', ![].concat(core.SCHEMA.map(s => s.key), core.PLANNED, Object.keys(P.high)).some(k => /vsync/i.test(k)));
 t('FPS limit terpisah dari preset (bukan kunci skema)', !core.SCHEMA.some(s => /fps/i.test(s.key)) && J(core.FPS_OPTIONS) === '[0,30,45,60,90,120]');
@@ -34,7 +34,7 @@ for (const bad1 of [null, undefined, 5, 'x', [], true]) t('normalize sampah ' + 
 t('normalize preset tak valid -> default perangkat', core.normalizeConfig({ preset: 'ultra' }, true).preset === 'medium');
 t('F11.6 default Auto/Medium 45 FPS naik ke 60 tanpa mengubah custom yang diedit', core.normalizeConfig({ v: 3, profile: 'auto', preset: 'medium', fps: 45, custom: core.defaultCustom() }, true).fps === 60 && core.normalizeConfig({ v: 3, profile: 'auto', preset: 'medium', fps: 45, custom: Object.assign({}, core.defaultCustom(), { resolution: 2 }) }, true).fps === 45);
 t('normalize fps tak valid -> 0; valid dipertahankan', core.normalizeConfig({ fps: 77 }, false).fps === 0 && core.normalizeConfig({ fps: 45 }, false).fps === 45 && core.normalizeConfig({ fps: '60' }, false).fps === 60);
-t('normalize custom sebagian rusak', eq(core.normalizeConfig({ preset: 'custom', custom: { resolution: 99, shadowQuality: 'x', bloom: 2, junk: 1 } }, false).custom, Object.assign({}, core.PRESETS.high, { resolution: 2.5, shadowQuality: 3, bloom: 2, waterStyle: 1, renderDistance: 180 })));
+t('normalize custom sebagian rusak', eq(core.normalizeConfig({ preset: 'custom', custom: { resolution: 99, shadowQuality: 'x', bloom: 2, junk: 1 } }, false).custom, Object.assign({}, core.PRESETS.high, { resolution: 2.5, shadowQuality: 3, bloom: 2, waterStyle: 2, renderDistance: 180 })));
 
 // 4. migrasi
 let m = core.migrate(mk({}), false); t('migrasi kosong desktop -> high, source default', m.cfg.preset === 'high' && m.source === 'default');
@@ -43,7 +43,7 @@ core.PRESET_IDS.forEach((id, i) => { const r = core.migrate(mk({ rakit_gfx: Stri
 for (const v of ['9', '-1', 'abc', '', '2.5', ' ']) t('rakit_gfx tak valid ' + J(v) + ' -> default', core.migrate(mk({ rakit_gfx: v }), false).cfg.preset === 'high' && core.migrate(mk({ rakit_gfx: v }), false).source === 'default');
 const K = { pr: 2, sh: 3072, ex: 1.2, rf: 1, bl: 1, mb: 1, lf: 0, px: 0 };
 m = core.migrate(mk({ rakit_gfx: '5', rakit_k2: J(K) }), false);
-t('Kustom lama penuh dipetakan', m.cfg.preset === 'custom' && eq(m.cfg.custom, { resolution: 2, adaptiveResolution: 1, shadowQuality: 3, exposure: 1.2, colorGrade: 1, reflection: 1, bloom: 1, motionBlur: 1, lensFlare: 0, surfaceRelief: 0, waterStyle: 0, renderDistance: 200 }), J(m.cfg.custom));
+t('Kustom lama penuh dipetakan', m.cfg.preset === 'custom' && eq(m.cfg.custom, { resolution: 2, adaptiveResolution: 1, shadowQuality: 3, exposure: 1.2, colorGrade: 1, reflection: 1, bloom: 1, motionBlur: 1, lensFlare: 0, surfaceRelief: 0, waterStyle: 2, renderDistance: 200 }), J(m.cfg.custom));
 t('grade Kustom lama: pr 1.0 -> 0, pr 1.5 -> 1', core.migrate(mk({ rakit_k2: J({ pr: 1 }) }), false).cfg.custom.colorGrade === 0 && core.migrate(mk({ rakit_k2: J({ pr: 1.5 }) }), false).cfg.custom.colorGrade === 1);
 [[0, 0], [1024, 2], [2048, 3], [4096, 4], [500, 1], [5000, 4], [3072, 3], [1536, 2]].forEach(([sh, q]) => t('sh lama ' + sh + ' -> tingkat ' + q, core.migrate(mk({ rakit_k2: J({ sh }) }), false).cfg.custom.shadowQuality === q));
 t('sh lama tak valid -> default 3', core.migrate(mk({ rakit_k2: J({ sh: 'abc' }) }), false).cfg.custom.shadowQuality === 2);
