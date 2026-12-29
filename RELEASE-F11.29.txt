@@ -1,8 +1,0 @@
-Raft Survival F11.29 — Island Catalogue and Startup Hang Fix
-
-Fixes the missing SN island catalogue declaration that could abort raft.js
-before multiplayer world-entry handlers register, leaving the early loading
-screen stuck at “Menyiapkan dunia”. Adds bounded island-stream waiting,
-records mesh build failures, fixes extra-island map indexing, and bumps the
-raft.js cache version. Save schema, world/player data and multiplayer protocol
-are unchanged. See F11.29-ISLAND-CATALOGUE-STARTUP-FIX.md.

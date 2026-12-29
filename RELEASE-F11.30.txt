@@ -1,8 +1,0 @@
-Raft Survival F11.30 — Recipe bootstrap order fix
-
-Fixes the confirmed browser startup exception caused by loading item-recipes-core.js before torch-core.js.
-The torch helper now loads before recipe registration, exactly once, with cache-busting URLs.
-Regression coverage now evaluates the full browser-global initialisation order and verifies the Obor recipe is registered.
-
-Full project archive includes the original F11.29 project, node_modules, data, saves and backup files.
-No save/world/player schema or multiplayer message format changed.

@@ -1,7 +1,6 @@
 /* F10.2 world/survival layer. Loaded after raft.js; intentionally extends rather than replaces legacy saves. */
 (()=>{
 'use strict';
-const N=window.RAFT_NATIVE_API || window.RAFT_BABYLON_NATIVE?.getApi?.();
 const Core=window.RAFT_DEATH_CORE,Hazard=window.RAFT_HAZARD_CORE;
 if(!Core)throw new Error('RAFT_DEATH_CORE belum dimuat');
 if(!Hazard)throw new Error('RAFT_HAZARD_CORE belum dimuat');
@@ -25,13 +24,13 @@ function dropPosition(drop){
   if(drop.island>=0){const q=window.ISX?.[drop.island];if(!q?.g)return null;return {parent:q.g,x:drop.x,y:Math.max(1.68,drop.y||1.68),z:drop.z,wx:q.g.position.x+drop.x,wz:q.g.position.z+drop.z}}
   return {parent:S,x:drop.x,y:Math.max(1.1,drop.y||1.1),z:drop.z,wx:drop.x,wz:drop.z};
 }
-function destroyVisual(id){const g=visuals.get(id);if(!g)return;g.parent?.remove(g);g.traverse(o=>{o.geometry?.dispose?.();o.__raftGeometry?.dispose?.();if(Array.isArray(o.material))o.material.forEach(m=>m.dispose?.());else o.material?.dispose?.()});g.dispose?.(false,false);visuals.delete(id)}
+function destroyVisual(id){const g=visuals.get(id);if(!g)return;g.parent?.remove(g);g.traverse(o=>{o.geometry?.dispose?.();if(Array.isArray(o.material))o.material.forEach(m=>m.dispose?.());else o.material?.dispose?.()});visuals.delete(id)}
 function drawDrop(drop){
   if(!Core.validDrop(drop))return;const pos=dropPosition(drop);if(!pos)return;
   destroyVisual(drop.id);
-  const g=new N.Group(),wood=new N.MeshStandardMaterial({color:0x80522e,roughness:.9}),dark=new N.MeshStandardMaterial({color:0x3b281c,roughness:.9}),metal=new N.MeshStandardMaterial({color:0xb5a36c,metalness:.55,roughness:.45});
-  const add=(geo,mat,x,y,z)=>{const m=new N.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;g.add(m)};
-  add(new N.BoxGeometry(.88,.5,.7),wood,0,.28,0);add(new N.BoxGeometry(.94,.12,.76),dark,0,.58,0);add(new N.BoxGeometry(.08,.32,.08),metal,-.32,.28,.37);add(new N.BoxGeometry(.08,.32,.08),metal,.32,.28,.37);add(new N.BoxGeometry(.12,.12,.04),metal,0,.48,.39);
+  const g=new T.Group(),wood=new T.MeshStandardMaterial({color:0x80522e,roughness:.9}),dark=new T.MeshStandardMaterial({color:0x3b281c,roughness:.9}),metal=new T.MeshStandardMaterial({color:0xb5a36c,metalness:.55,roughness:.45});
+  const add=(geo,mat,x,y,z)=>{const m=new T.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;g.add(m)};
+  add(new T.BoxGeometry(.88,.5,.7),wood,0,.28,0);add(new T.BoxGeometry(.94,.12,.76),dark,0,.58,0);add(new T.BoxGeometry(.08,.32,.08),metal,-.32,.28,.37);add(new T.BoxGeometry(.08,.32,.08),metal,.32,.28,.37);add(new T.BoxGeometry(.12,.12,.04),metal,0,.48,.39);
   g.position.set(pos.x,pos.y,pos.z);g.userData.deathDropId=drop.id;pos.parent.add(g);visuals.set(drop.id,g);
 }
 function allDrops(){return [...localDrops]}
@@ -87,7 +86,7 @@ function handleClaim(message){
   else toast(message?.m||'Peti tidak dapat diambil.');
 }
 function checkPoisonPlant(now){
-  if(!started||paused||window.RAFT_ITEM_TX?.online()||now<lastPoisonAt)return;
+  if(!started||paused||now<lastPoisonAt)return;
   const islandIndex=currentIsland(),island=window.ISX?.[islandIndex];
   if(!island?.g||!Array.isArray(window.RAFT_FLORA?.plants))return;
   const player={x:P.p.x-island.g.position.x,z:P.p.z-island.g.position.z};
@@ -110,6 +109,6 @@ function tick(){
   else{nearId=null;panel.style.display='none';panel.disabled=false;panel.textContent='📦 Ambil isi peti kematian'}
 }
 readLocal();localDrops.forEach(drawDrop);
-const oldStep=step;step=function(dt){oldStep(dt);try{if(started&&!paused&&st.hp<=0)playerDeath();tick()}catch(e){if(!step.f102err){step.f102err=1;window.RAFT_STARTUP_DIAGNOSTICS?.recordError(e,'f10.2-world.js:death-world-step');console.error('[F10.2] death/world layer:',e)}}};
+const oldStep=step;step=function(dt){oldStep(dt);try{if(started&&!paused&&st.hp<=0)playerDeath();tick()}catch(e){if(!step.f102err){step.f102err=1;console.error('[F10.2] death/world layer:',e)}}};
 window.RAFT_DEATH_UI=Object.freeze({syncServerDrops,addServerDrop:addLocal,removeDrop,handleCreated,handleClaim,getDrops:allDrops,expire:()=>{localDrops=Core.expireDrops(localDrops);persist()}});
 })();

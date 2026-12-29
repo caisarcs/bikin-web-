@@ -236,49 +236,11 @@ async function nextJson(reader, predicate, timeout = 1000) {
     try { await nextJson(b, m => m.t === 'W', 180); invalidBroadcast = true; } catch (_) {}
     assert.equal(invalidBroadcast, false, 'snapshot dengan tipe bangunan asing tidak disebarkan');
 
-    // Toxic flora is generated deterministically and applies venom on the server; herbal bandage clears it authoritatively.
-    const poisonClient = await connect(port); readers.push(poisonClient);
-    poisonClient.sendJson({ t: 'j', n: 'F1132PoisonProbe' });
-    await nextJson(poisonClient, m => m.t === 'w');
-    await nextJson(poisonClient, m => m.t === 'hi');
-    poisonClient.sendJson({ t: 'P', me: { inventory: { perbanherbal: 1 }, gear: {}, researched: {},
-      status: { hp: 75, f: 100, w: 100, s: 90 }, hotbar: [], selected: 0, difficulty: 'Normal' } });
-    const poisonInventory = await nextJson(poisonClient, m => m.t === 'IS' && m.inventory?.perbanherbal === 1);
-    const poisonPlant = IslandWorld.floraLayout(0).find(plant => plant.type === 'poison');
-    assert.ok(poisonPlant, 'pulau awal memiliki tanaman beracun deterministik');
-    poisonClient.sendJson({ t: 'm', i: 0, x: +(Math.cos(poisonPlant.angle) * poisonPlant.radius).toFixed(3),
-      z: +(Math.sin(poisonPlant.angle) * poisonPlant.radius).toFixed(3) });
-    const poisoned = await nextJson(poisonClient, m => m.t === 'SV' && m.status?.venom >= 4.5);
-    assert.ok(poisoned.status.venom >= 4.5, 'server menerapkan venom saat pemain menyentuh flora beracun');
-    await delay(190);
-    poisonClient.sendJson({ t: 'IT', requestId: 'f1132_herbal_cleanse_01', baseRevision: poisonInventory.revision,
-      action: 'consume', itemId: 'perbanherbal', quantity: 1 });
-    const cleansed = await nextJson(poisonClient, m => m.t === 'ITR' && m.requestId === 'f1132_herbal_cleanse_01');
-    assert.equal(cleansed.ok, true, 'perban herbal dipotong dari ledger server');
-    assert.equal(cleansed.status.venom, 0, 'server mematikan timer racun dan membersihkan status venom');
-    assert.equal(cleansed.status.hp, 100, 'perban herbal memulihkan HP melalui katalog server');
-    assert.equal(cleansed.status.s, 98, 'perban herbal memulihkan stamina sesuai katalog lama');
-    assert.equal((cleansed.inventoryState?.slots || []).filter(slot => slot.id === 'perbanherbal').length, 0, 'perban herbal hanya dapat dipakai satu kali dari ledger server');
-
     const profile = { inventory: { kayu: 4 }, gear: { kapak: 1 }, researched: { kayu: true },
       status: { hp: 100, f: 90, w: 85 }, hotbar: ['hook', 'kapak', null, null, null], selected: 1, difficulty: 'Normal' };
     a.sendJson({ t: 'P', me: profile });
     await delay(1050);
     a.sendJson({ t: 'P', me: { ...profile, admin: true } });
-    // Existing player status is server-owned: a forged periodic profile cannot refill needs or HP.
-    a.sendJson({ t: 'P', me: { ...profile, status: { hp: 1, f: 1, w: 1, s: 1 }, difficulty: 'Mudah' } });
-    const lockedStatus = await nextJson(a, m => m.t === 'SV' && m.status);
-    assert.deepEqual(lockedStatus.status, { hp: 100, f: 90, w: 85, s: 100, venom: 0 }, 'snapshot P tidak dapat mengubah status survival yang sudah dimiliki server');
-
-    // Server infers sprinting from accepted position samples and drains authoritative stamina.
-    a.sendJson({ t: 's', x: 0, y: 1.6, z: 0, r: 0, safe: true });
-    await delay(110);
-    for (let step = 1; step <= 7; step++) {
-      a.sendJson({ t: 's', x: +(step * .63).toFixed(2), y: 1.6, z: 0, r: 0, safe: true });
-      await delay(105);
-    }
-    const sprintStatus = await nextJson(a, m => m.t === 'SV' && m.status && m.status.s < 100);
-    assert.ok(sprintStatus.status.s < 100, 'server mengurangi stamina berdasarkan perpindahan sprint, bukan nilai kiriman status klien');
 
     // Klien baru tidak boleh memulai eksplorasi di pulau yang jauh sebelum jarak pelayaran diketahui.
     b.sendJson({ t: 'm', i: 15, x: 0, z: 0 });
@@ -306,31 +268,16 @@ async function nextJson(reader, predicate, timeout = 1000) {
 
     // Shark combat is server-owned too: client cannot choose damage/range or skip weapon wear.
     await delay(950);
-    await nextJson(b, m => m.t === 'SH' && m.shark && m.shark.hp === 100, 1500).catch(error => { throw new Error('sharkBefore: ' + error.message); });
+    const sharkBefore = await nextJson(b, m => m.t === 'SH' && m.shark && m.shark.hp === 100, 1500).catch(error => { throw new Error('sharkBefore: ' + error.message); });
     b.sendJson({ t: 'm', i: -1 });
-    // Take a fresh shark snapshot immediately before placing the test player; the shark is continuously moving.
-    const sharkNow = await nextJson(b, m => m.t === 'SH' && m.shark && m.shark.hp === 100, 800);
-    b.sendJson({ t: 's', x: sharkNow.shark.x + 1.4, y: 2.5, z: sharkNow.shark.z, r: -Math.PI / 2 });
-    await delay(55);
+    // Place the test player close enough to the server-simulated shark; face its current direction.
+    b.sendJson({ t: 's', x: sharkBefore.shark.x - 2, y: 2.5, z: sharkBefore.shark.z, r: Math.PI / 2 });
+    await delay(90);
     b.sendJson({ t: 'h', target: 'shark', weapon: 'parang', d: 999, rg: 999 });
     const sharkWear = await nextJson(b, m => m.t === 'IS' && m.durability?.parang === 118, 2500).catch(error => { throw new Error('sharkWear: ' + error.message); });
     assert.equal(sharkWear.revision, combatWear.revision + 1, 'serangan hiu mengurangi durability di ledger server');
     const sharkDamaged = await nextJson(b, m => m.t === 'SH' && m.shark && m.shark.hp === 86, 1500).catch(error => { throw new Error('sharkDamaged: ' + error.message); });
     assert.equal(sharkDamaged.shark.hp, 86, 'damage hiu ditentukan server sebesar damage parang, bukan angka kiriman klien');
-
-    // Food effects are derived from the server catalogue; a fabricated effect array is ignored.
-    b.sendJson({ t: 'IT', requestId: 'f1132_consume_0001', baseRevision: sharkWear.revision, action: 'consume', itemId: 'kaleng', quantity: 1,
-      foodEffect: [999, 999, 'CHEAT', 999, 999] });
-    const meal = await nextJson(b, m => m.t === 'ITR' && m.requestId === 'f1132_consume_0001');
-    assert.equal(meal.ok, true, 'makanan valid dipotong melalui ledger server');
-    assert.equal(meal.status.f, 100, 'rasa lapar dipulihkan sesuai nilai katalog server');
-    assert.ok(meal.status.w <= 90 && meal.status.w > 89.8, 'hidrasi dipulihkan sesuai nilai katalog server dan drain dunia tetap berjalan');
-    assert.ok(meal.status.hp <= 100 && meal.status.hp >= 90, 'efek makanan server tetap dibatasi nilai maksimum HP');
-    assert.equal(meal.status.venom, 0, 'konsumsi tidak menerima venom palsu dari klien');
-    await delay(190);
-    b.sendJson({ t: 'IT', requestId: 'f1132_consume_bad_001', baseRevision: meal.revision, action: 'consume', itemId: 'kayu', quantity: 1 });
-    const invalidMeal = await nextJson(b, m => m.t === 'ITR' && m.requestId === 'f1132_consume_bad_001');
-    assert.equal(invalidMeal.ok, false, 'material konstruksi tidak dapat dipakai sebagai makanan');
 
     // F8: lokasi peti dan hadiahnya ditentukan server; statusnya dibagikan dan persisten.
     const chest = IslandWorld.cacheOffsets(0)[0];
@@ -493,33 +440,22 @@ async function nextJson(reader, predicate, timeout = 1000) {
     const duplicateChest = await nextJson(b, m => m.t === 'ED' && m.i === 0 && m.c === 0);
     assert.match(duplicateChest.m, /sudah dibuka/, 'peti yang sama tidak bisa diklaim dua kali');
 
-    // F10.2/F11.32: clients cannot invent a death snapshot; the server profile must already have zero HP.
-    const spoofDeathProfile = { inventory: { kayu: 7, plastik: 2 }, gear: { kapak: 1 }, researched: { kayu: true },
+    // F10.2: death creates a 15-minute server-owned drop, clears the profile inventory, and allows one-time recovery.
+    const doomedProfile = { inventory: { kayu: 7, plastik: 2 }, gear: { kapak: 1 }, researched: { kayu: true },
       status: { hp: 0, f: 42, w: 35, s: 21 }, hotbar: ['hook', 'kapak', null, null, null], selected: 1, difficulty: 'Normal' };
-    a.sendJson({ t: 'P', me: profile });
-    const serverStatusBeforeDeath = await nextJson(a, m => m.t === 'SV' && m.status);
-    a.sendJson({ t: 'X', me: spoofDeathProfile, y: 1.7 });
-    const rejectedDeath = await nextJson(a, m => m.t === 'KD' && m.ok === false);
-    assert.deepEqual(rejectedDeath.status, serverStatusBeforeDeath.status, 'snapshot kematian buatan klien ditolak dan status server dipertahankan');
-
-    // A new profile may import its existing offline save once, after which the server owns its status.
-    const deathClient = await connect(port); readers.push(deathClient);
-    deathClient.sendJson({ t: 'j', n: 'F1132DeathProbe' });
-    await nextJson(deathClient, m => m.t === 'w');
-    await nextJson(deathClient, m => m.t === 'hi');
-    deathClient.sendJson({ t: 'P', me: spoofDeathProfile });
-    await nextJson(deathClient, m => m.t === 'IS');
-    deathClient.sendJson({ t: 'X' });
-    const deathCreated = await nextJson(deathClient, m => m.t === 'KD' && m.ok === true);
-    assert.ok(deathCreated.drop, 'server membuat peti kematian dari ledger yang tersimpan');
+    // F10.3: death request carries the validated zero-HP profile atomically;
+    // no preceding rate-limited P snapshot is required.
+    a.sendJson({ t: 'X', me: doomedProfile, y: 1.7 });
+    const deathCreated = await nextJson(a, m => m.t === 'KD' && m.ok === true);
+    assert.ok(deathCreated.drop, 'server membuat peti kematian berisi item');
     assert.equal(deathCreated.drop.expiresAt - deathCreated.drop.createdAt, 15 * 60 * 1000, 'peti kedaluwarsa tepat 15 menit');
-    assert.deepEqual(deathCreated.drop.items, { kayu: 7, plastik: 2 }, 'peti mengambil isi ledger server, bukan snapshot X dari klien');
+    assert.deepEqual(deathCreated.drop.items, { kayu: 4 }, 'peti kematian mengambil ledger server, bukan item tambahan dari snapshot klien');
     assert.ok(Object.values(deathCreated.inventory).every(value => value === 0), 'inventaris profil dikosongkan sesudah item dipindahkan');
-    await nextJson(a, m => m.t === 'GD' && m.drop?.id === deathCreated.drop.id);
-    deathClient.sendJson({ t: 'Y', id: deathCreated.drop.id });
-    const deathClaimed = await nextJson(deathClient, m => m.t === 'YD' && m.ok === true);
-    assert.deepEqual(deathClaimed.items, { kayu: 7, plastik: 2 }, 'isi peti kembali ke pemilik yang mengambil');
-    await nextJson(a, m => m.t === 'GX' && m.id === deathCreated.drop.id);
+    await nextJson(b, m => m.t === 'GD' && m.drop?.id === deathCreated.drop.id);
+    a.sendJson({ t: 'Y', id: deathCreated.drop.id });
+    const deathClaimed = await nextJson(a, m => m.t === 'YD' && m.ok === true);
+    assert.deepEqual(deathClaimed.items, { kayu: 4 }, 'item peti kembali ke pemilik yang mengambil');
+    await nextJson(b, m => m.t === 'GX' && m.id === deathCreated.drop.id);
 
     // A non-host can report discovery only for the island they are currently on.
     await delay(120);
@@ -566,10 +502,7 @@ async function nextJson(reader, predicate, timeout = 1000) {
     assert.equal(probe.me.inventory.plastik || 0, 0, 'snapshot kematian tidak dapat mencetak item tambahan');
     assert.equal(probe.me.gear.kapak, false, 'gear tanpa instance milik server tidak dapat dipertahankan');
     assert.ok(Object.values(probe.me.gear).every(value => value === false), 'flag gear hanya menyimpan status yang telah disanitasi');
-    assert.deepEqual(probe.me.status, serverStatusBeforeDeath.status, 'snapshot kematian klien tidak mengubah status profil pemain lama');
-    const deathProbe = Object.values(savedPlayers).find(p => p.n === 'F1132DeathProbe');
-    assert.ok(deathProbe && deathProbe.me, 'profil yang mati dan respawn tersimpan');
-    assert.deepEqual(deathProbe.me.status, { hp: 70, f: 60, w: 60, s: 100, venom: 0 }, 'status respawn berasal dari server dan tersimpan');
+    assert.deepEqual(probe.me.status, { hp: 70, f: 60, w: 60, s: 100 }, 'status respawn tersimpan');
     assert.deepEqual(probe.me.durability, {}, 'durability tanpa instance tidak tersimpan');
     assert.equal(savedWorld.w.cells[0], '0,0', 'fondasi rakit tetap tersimpan');
     assert.equal(savedWorld.w.props.length, raft.props.length, 'semua stasiun dan peti tetap tersimpan');

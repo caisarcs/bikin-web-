@@ -1,5 +1,0 @@
-Raft Survival F11.32
-Integrasi 16 pulau + pemulihan progres cerita + otoritas status survival
-
-Built from F11.31 without removing prior project files, assets, backups, data, dependencies or configs.
-See F11.32-CHANGELOG.md and F11.32-VERIFICATION.txt.

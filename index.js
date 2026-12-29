@@ -7,7 +7,6 @@ const ALLOWED_ORIGINS = String(process.env.RAFT_ALLOWED_ORIGINS || '').split(','
 
 // ===== penyimpanan (folder data/, tidak bisa diunduh dari browser) =====
 const { isRaft, isPlayerState } = require('./game/raft/js/server-validation-core.js');
-const SurvivalAuthority = require('./game/raft/js/survival-authority-core.js');
 const MPSEC = require('./game/raft/js/multiplayer-security-core.js');
 const { readJsonFile, writeJsonAtomic } = require('./game/raft/js/persistence-core.js');
 const WebSocketFrames = require('./game/raft/js/websocket-frame-core.js');
@@ -24,7 +23,6 @@ const ItemTransactions = require('./game/raft/js/item-transaction-core.js');
 const ItemDrops = require('./game/raft/js/item-drop-core.js');
 const ItemDropVisibility = require('./game/raft/js/item-drop-visibility-core.js');
 const WorldAuthority = require('./game/raft/js/raft-world-authority-core.js');
-const BuildApproval = require('./game/raft/js/building-approval-core.js');
 const SharkTargets = require('./game/raft/js/shark-target-core.js');
 const SharkMotion = require('./game/raft/js/shark-motion-core.js');
 const BlockBlast = require('./game/block-blast/engine.js');
@@ -317,10 +315,9 @@ if (!world.fauna) { world.fauna = FaunaPopulation.snapshot(mons, faunaClock); sa
 
 // ===== WebSocket manual =====
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
-let nid = 1, nextWorldProposal = 1, nextBuildProposal = 1;
+let nid = 1, nextWorldProposal = 1;
 const cl = new Map();
 const pendingWorldProposals = new Map();
-const pendingBuildProposals = new Map();
 let shuttingDown = false;
 function shutdown() {
   if (shuttingDown) return;
@@ -366,10 +363,10 @@ server.on('upgrade', (req, s) => {
     || !connectionTokens.includes('upgrade') || !okId(uid)) return s.destroy();
   s.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' +
     crypto.createHash('sha1').update(k + GUID).digest('base64') + '\r\n\r\n');
-  const c = { id: nid++, uid, s, buf: Buffer.alloc(0), frameState: { chunks: null, bytes: 0, fragments: 0 }, alive: 1, j: 0, n: '', x: 0, y: 0, z: 0, r: 0, safeSurface: false, il: null, lastIsland: -1, lastIslandAt: 0, lp: 0, lh: 0, rl: Object.create(null), msgWindowAt: 0, msgCount: 0, survivalAt: Date.now(), survivalSyncAt: 0, survivalSaveAt: 0, survivalLastPosition: null, venomUntil: 0, venomTickAt: 0 };
+  const c = { id: nid++, uid, s, buf: Buffer.alloc(0), frameState: { chunks: null, bytes: 0, fragments: 0 }, alive: 1, j: 0, n: '', x: 0, y: 0, z: 0, r: 0, safeSurface: false, il: null, lastIsland: -1, lastIslandAt: 0, lp: 0, lh: 0, rl: Object.create(null), msgWindowAt: 0, msgCount: 0 };
   cl.set(c.id, c); s.setNoDelay(true);
   s.on('data', d => onData(c, d)); s.on('error', () => {});
-  s.on('close', () => { cl.delete(c.id); cancelBuildApprovalsForDisconnect(c.id); if (c.j) {
+  s.on('close', () => { cl.delete(c.id); if (c.j) {
     for (const [token, proposal] of pendingWorldProposals) if (proposal.hostId === c.id) { pendingWorldProposals.delete(token); const sender = cl.get(proposal.from); if (sender && sender.j) sendWorldCorrection(sender, 'Host terputus; permintaan rakit dibatalkan.'); }
     bc({ t: 'q', id: c.id }); bc({ t: 'c', n: 'Server', m: c.n + ' keluar.' }); const host = getHost(); bc({ t: 'H', id: host ? host.id : 0 });
   } });
@@ -425,34 +422,6 @@ function expireWorldProposals(now = Date.now()) {
     }
   }
 }
-function notifyBuildProposal(proposal, status, message) {
-  const payload = { t: 'BS', proposal: proposal.token, requester: proposal.requesterId, status, itemName: proposal.itemName, message };
-  const requester = cl.get(proposal.requesterId);
-  if (requester && requester.j) tx(requester, payload);
-  for (const voterId of proposal.voters) {
-    const voter = cl.get(voterId);
-    if (voter && voter.j) tx(voter, payload);
-  }
-}
-function cancelBuildApprovalsForDisconnect(clientId) {
-  for (const [token, proposal] of pendingBuildProposals) {
-    if (!BuildApproval.cancelForDisconnect(proposal, clientId)) continue;
-    pendingBuildProposals.delete(token);
-    notifyBuildProposal(proposal, 'cancelled', 'Persetujuan dibatalkan karena salah satu pemain keluar.');
-  }
-}
-function expireBuildApprovals(now = Date.now()) {
-  for (const [token, proposal] of pendingBuildProposals) {
-    if (BuildApproval.isExpired(proposal, now) || proposal.base !== world.rev || !cl.has(proposal.requesterId) || proposal.voters.some(id => !cl.has(id))) {
-      pendingBuildProposals.delete(token);
-      notifyBuildProposal(proposal, 'cancelled', 'Waktu persetujuan habis, dunia berubah, atau pemain terputus.');
-    }
-  }
-}
-function buildProposalForRequester(clientId) {
-  for (const proposal of pendingBuildProposals.values()) if (proposal.requesterId === clientId) return proposal;
-  return null;
-}
 function acceptWorld(c, snapshot, payerUid = c.uid) {
   if (!world.w) {
     // First world import preserves existing/offline raft saves; every subsequent delta is charged by the server.
@@ -504,10 +473,6 @@ function handleItemTransaction(c, request, now = Date.now()) {
     return;
   }
   const ledger = inventoryLedger(c.uid, profile);
-  if (request.action === 'consume' && (request.quantity !== 1 || !SurvivalAuthority.foodEffect(request.itemId))) {
-    tx(c, { t: 'ITR', ok: false, requestId: request.requestId, revision: ledger.state.revision, reason: 'Makanan atau jumlah konsumsi tidak valid.' });
-    return;
-  }
   const worldActions = new Set(['plantCrop', 'fertilizeCrop', 'harvestCrop', 'collectSaltWater', 'startStation', 'collectProcess', 'storageTransfer', 'chopTree', 'gatherFlora']);
   const isWorldAction = worldActions.has(request.action);
   const transaction = { requestId: request.requestId, baseRevision: request.baseRevision, action: isWorldAction ? 'world' : request.action,
@@ -581,7 +546,7 @@ function handleItemTransaction(c, request, now = Date.now()) {
     }
   });
   if (result.replayed) {
-    tx(c, { t: 'ITR', ...result, status: profile.me.status });
+    tx(c, { t: 'ITR', ...result });
     return;
   }
   if (result.ok && result.propUpdate) bc({ t: 'WU', id: result.propUpdate.id, prop: result.propUpdate.prop });
@@ -601,130 +566,9 @@ function handleItemTransaction(c, request, now = Date.now()) {
   }
   if (result.ok && result.gear) profile.me.gear = result.gear;
   if (result.ok && result.damage && result.damage.broken) { profile.me.gear = { ...(profile.me.gear || {}), [result.damage.itemId]: false }; }
-  if (result.ok && request.action === 'consume') {
-    profile.me.status = SurvivalAuthority.applyFood(profile.me.status, request.itemId);
-    if (request.itemId === 'perbanherbal') { c.venomUntil = 0; c.venomTickAt = now; }
-    result.status = profile.me.status;
-  }
   syncInventoryProfile(profile, ledger);
   save();
-  tx(c, { t: 'ITR', ...result, status: profile.me.status });
-}
-function rejectDeath(c, player, message) {
-  const profile = player && player.me;
-  const ledger = profile ? inventoryLedger(c.uid, player) : null;
-  return tx(c, {
-    t: 'KD', ok: false, status: profile?.status || null,
-    ...(profile?.inventory ? { inventory: profile.inventory } : {}),
-    ...(ledger?.state ? { inventoryState: ledger.state, revision: ledger.state.revision } : {}),
-    ...(profile?.durability ? { durability: profile.durability } : {}),
-    ...(profile?.gear ? { gear: profile.gear } : {}),
-    m: message
-  });
-}
-function publishSurvivalState(c, profile, extra = {}) {
-  if (!c || !profile || !profile.me) return;
-  tx(c, { t: 'SV', status: SurvivalAuthority.normalizeStatus(profile.me.status), ...extra });
-}
-function tickAuthoritativeSurvival(c, now, previousPosition, currentPosition) {
-  const profile = players[c.uid];
-  if (!profile || !profile.me || !isPlayerState(profile.me)) return;
-  const elapsedMs = Math.max(0, Math.min(1500, now - (c.survivalAt || now - 100)));
-  const dt = Math.min(.35, elapsedMs / 1000);
-  c.survivalAt = now;
-  c.survivalLastPosition = currentPosition;
-  if (dt <= 0) return;
-  const motion = SurvivalAuthority.measureMovement(previousPosition, currentPosition, elapsedMs, c.safeSurface);
-  let status = SurvivalAuthority.normalizeStatus(profile.me.status);
-  if (!c.venomUntil && status.venom > 0) c.venomUntil = now + status.venom * 1000;
-  const config = SurvivalAuthority.difficulty(profile.me.difficulty);
-  const result = SurvivalAuthority.advance(status, dt, {
-    active: true,
-    difficultyMultiplier: config.drain,
-    hungerDrain: .12,
-    hydrationDrain: profile.me.gear && profile.me.gear.topi ? .1 : .18,
-    starvationDamage: 2,
-    healthRegen: .8,
-    moving: motion.moving,
-    sprintRequested: motion.sprintRequested,
-    inWater: motion.inWater,
-    sprintDrain: 18,
-    regenMoving: 9,
-    regenIdle: 18
-  });
-  status = result.status;
-  if (c.venomUntil > now) {
-    const venomDt = c.venomTickAt ? Math.min(dt, Math.max(0, now - c.venomTickAt) / 1000) : dt;
-    status.hp = Math.max(0, status.hp - 1.5 * venomDt);
-    status.venom = Math.max(0, (c.venomUntil - now) / 1000);
-  } else {
-    c.venomUntil = 0;
-    status.venom = 0;
-  }
-  c.venomTickAt = now;
-  profile.me.status = status;
-  if (now - (c.survivalSyncAt || 0) >= 450) {
-    c.survivalSyncAt = now;
-    publishSurvivalState(c, profile);
-  }
-  if (now - (c.survivalSaveAt || 0) >= 3000) {
-    c.survivalSaveAt = now;
-    save();
-  }
-}
-function tickAuthoritativeIslandHazard(c, now = Date.now()) {
-  const island = c && c.il;
-  const player = c && players[c.uid];
-  const profile = player && player.me;
-  if (!island || now - island.t > 1200 || !profile || !isPlayerState(profile)
-    || now < (c.poisonPlantAt || 0)) return false;
-  const flora = IslandWorld.floraLayout(island.i);
-  for (let slot = 0; slot < flora.length; slot++) {
-    const plant = flora[slot];
-    if (plant.type !== 'poison' || world.harvestedFlora?.[island.i + ':' + slot]) continue;
-    const x = Math.cos(plant.angle) * plant.radius;
-    const z = Math.sin(plant.angle) * plant.radius;
-    if (Math.hypot(island.x - x, island.z - z) > 1.2) continue;
-    c.poisonPlantAt = now + 9000;
-    c.venomUntil = Math.max(c.venomUntil || 0, now + 4500);
-    c.venomTickAt = now;
-    profile.status = SurvivalAuthority.normalizeStatus(profile.status);
-    profile.status.venom = Math.max(profile.status.venom, 4.5);
-    publishSurvivalState(c, player, { source: 'Tanaman beracun', fx: 'venom', damage: 0 });
-    save();
-    return true;
-  }
-  return false;
-}
-function applyAuthoritativeDamage(c, baseDamage, source, fx, now = Date.now()) {
-  const player = c && players[c.uid], profile = player && player.me;
-  if (!profile || !isPlayerState(profile) || profile.status.hp <= 0) return false;
-  const result = SurvivalAuthority.applyDamage(profile.status, baseDamage, profile.difficulty, profile.gear || {});
-  profile.status = result.status;
-  if (fx === 'venom') {
-    c.venomUntil = Math.max(c.venomUntil || 0, now + 5000);
-    c.venomTickAt = now;
-    profile.status.venom = Math.max(profile.status.venom || 0, 5);
-  }
-  let equipment = null;
-  if (result.armorId) {
-    const ledger = inventoryLedger(c.uid, player);
-    const instance = ledger && ledger.state.slots.find(slot => slot.id === result.armorId);
-    if (instance) {
-      const worn = ItemInventory.damage(ledger.state, instance.uid, 1);
-      if (worn.ok) {
-        ledger.state = worn.state;
-        if (worn.broken) profile.gear = { ...(profile.gear || {}), [result.armorId]: false };
-        syncInventoryProfile(player, ledger);
-        equipment = { inventoryState: ledger.state, inventory: profile.inventory, durability: profile.durability, gear: profile.gear, revision: ledger.state.revision };
-      }
-    }
-  }
-  c.survivalSyncAt = now;
-  c.survivalSaveAt = now;
-  save();
-  publishSurvivalState(c, player, { source, fx: fx || '', damage: result.damage, ...(equipment || {}) });
-  return true;
+  tx(c, { t: 'ITR', ...result });
 }
 function msg(c, t) {
   let m; try { m = JSON.parse(t); } catch (_) { return; }
@@ -737,9 +581,7 @@ function msg(c, t) {
   if (m.t === 's') {                                   // posisi di rakit (maks ~20x/detik)
     if (![m.x, m.y, m.z, m.r].every(Number.isFinite)) return;
     if (now - c.lp < 45) return; c.lp = now;
-    const previousPosition = c.survivalLastPosition || { x: c.x, y: c.y, z: c.z };
     c.x = num(m.x); c.y = num(m.y); c.z = num(m.z); c.r = num(m.r); c.safeSurface = m.safe === true; c.lastPosAt = now;
-    tickAuthoritativeSurvival(c, now, previousPosition, { x: c.x, y: c.y, z: c.z });
     bc({ t: 'p', id: c.id, n: c.n, x: c.x, y: c.y, z: c.z, r: c.r }, c);
   } else if (m.t === 'c' && typeof m.m === 'string') {
     const x = clean(m.m, 120); if (x) bc({ t: 'c', n: c.n, m: x });
@@ -759,7 +601,6 @@ function msg(c, t) {
     } else if (c.lastIsland === -1) { c.lastIsland = i; c.lastIslandAt = now; }
     if (c.il && c.il.i === i && !MPSEC.validMovement(c.il, { x, z }, now - c.il.t)) return;
     c.il = { i, x, z, t: now };
-    tickAuthoritativeIslandHazard(c, now);
   } else if (m.t === 'E') {                            // klaim peti pulau: jarak, hadiah, dan duplikasi ditentukan server
     const i = m.i, cache = m.c, island = c.il;
     if (!Number.isInteger(i) || !Number.isInteger(cache) || cache < 0 || cache > 2
@@ -780,35 +621,33 @@ function msg(c, t) {
       revision: granted.ledger.state.revision, m: '🎒 Perbekalan ' + (IslandWorld.allIslands()[i].name || 'pulau') + ':' });
   } else if (m.t === 'IT') {                            // item ledger: revision checks, idempotency, and server-owned inventory
     handleItemTransaction(c, m, now);
-  } else if (m.t === 'X') {                            // death is accepted only from server-owned zero HP
-    const player = players[c.uid], profile = player && player.me;
-    if (!player) return;
-    if (now - (c.deathAt || 0) < 2500) return rejectDeath(c, player, 'Permintaan kematian terlalu cepat; status dan inventaris dipulihkan dari server.');
-    if (!profile || !isPlayerState(profile) || profile.status.hp > 0) {
-      // Restore the authoritative player state whenever an optimistic client-side
-      // respawn is rejected; otherwise the UI could keep an empty inventory.
-      return rejectDeath(c, player, 'Status kematian belum disahkan server.');
+  } else if (m.t === 'X') {                            // death snapshot + crate creation are atomic to avoid a stale/rate-limited P message
+    const player = players[c.uid];
+    if (!player || now - (c.deathAt || 0) < 2500) return;
+    if (m.me !== undefined) {
+      if (!isPlayerState(m.me) || m.me.status.hp > 0) return tx(c, { t: 'KD', ok: false, m: 'Status kematian tidak valid; HP harus nol.' });
+      let ledger = inventoryLedger(c.uid, player);
+      if (!player.me && ledger.state.slots.length === 0) {
+        const imported = ItemInventory.fromLegacy(m.me.inventory, m.me.durability || {});
+        if (!imported) return tx(c, { t: 'KD', ok: false, m: 'Inventaris awal tidak dapat dimigrasikan.' });
+        ledger = ItemTransactions.createLedger(imported); itemLedgers.set(c.uid, ledger); player.inventoryState = imported;
+      }
+      player.me = { ...m.me, gear: sanitiseItemGear(m.me.gear, ledger.state), inventory: ItemInventory.toLegacy(ledger.state, m.me.inventory), durability: ItemInventory.durabilityMap(ledger.state) };
     }
+    const profile = player.me;
+    if (!profile || !isPlayerState(profile) || profile.status.hp > 0) return tx(c, { t: 'KD', ok: false, m: 'Profil pemain belum tersinkron dengan status mati.' });
     const ledger = inventoryLedger(c.uid, player);
     const contents = DeathCore.cleanItems(ItemInventory.toLegacy(ledger.state, profile.inventory));
-    if (!Object.keys(contents).length) {
-      c.deathAt = now; profile.status = { hp: 70, f: 60, w: 60, s: 100, venom: 0 };
-      c.venomUntil = 0; save(); tx(c, { t: 'KD', ok: true, drop: null, inventory: profile.inventory,
-        inventoryState: ledger.state, status: profile.status, m: 'Kamu tumbang, tetapi tidak membawa item.' }); return;
-    }
+    if (!Object.keys(contents).length) { c.deathAt = now; profile.status = { ...profile.status, hp: 70, f: 60, w: 60, s: 100 }; save(); tx(c, { t: 'KD', ok: true, drop: null, inventory: profile.inventory, m: 'Kamu tumbang, tetapi tidak membawa item.' }); return; }
     const island = c.il && now - c.il.t <= 1500 ? c.il.i : -1;
     const x = island >= 0 ? c.il.x : c.x, z = island >= 0 ? c.il.z : c.z;
-    const drop = DeathCore.createDrop({ id: crypto.randomBytes(12).toString('hex'), owner: c.n, items: contents,
-      x, y: Number.isFinite(c.y) ? c.y : 1.7, z, island, now });
-    if (!drop) return rejectDeath(c, player, 'Peti kematian gagal dibuat; inventaris dan status dipulihkan dari server.');
+    const drop = DeathCore.createDrop({ id: crypto.randomBytes(12).toString('hex'), owner: c.n, items: contents, x, y: num(m.y), z, island, now });
+    if (!drop) return tx(c, { t: 'KD', ok: false, m: 'Peti kematian gagal dibuat; inventaris belum diubah.' });
     c.deathAt = now; world.deaths = DeathCore.expireDrops([...world.deaths, drop], now);
     ledger.state = ItemInventory.createEmpty(ledger.state.revision + 1);
     syncInventoryProfile(player, ledger);
-    profile.status = { hp: 70, f: 60, w: 60, s: 100, venom: 0 };
-    c.venomUntil = 0; c.venomTickAt = now;
-    save(); tx(c, { t: 'KD', ok: true, drop, inventory: profile.inventory, inventoryState: ledger.state,
-      status: profile.status, durability: profile.durability, gear: profile.gear, revision: ledger.state.revision,
-      m: 'Peti kematian dibuat. Akan hilang dalam 15 menit.' });
+    profile.status = { ...profile.status, hp: 70, f: 60, w: 60, s: 100 };
+    save(); tx(c, { t: 'KD', ok: true, drop, inventory: profile.inventory, inventoryState: ledger.state, m: 'Peti kematian dibuat. Akan hilang dalam 15 menit.' });
     bc({ t: 'GD', drop }, c);
   } else if (m.t === 'Y') {                            // claim death chest: server checks island, distance, TTL and inventory merge
     if (typeof m.id !== 'string') return tx(c, { t: 'YD', ok: false, m: 'ID peti tidak valid.' });
@@ -944,48 +783,6 @@ function msg(c, t) {
   } else if (m.t === 'V') {                            // voice chat: relay sinyal WebRTC antar pemain
     const o = cl.get(m.to | 0);
     if (o && o.j && o.vc && m.d && JSON.stringify(m.d).length < 8000) tx(o, { t: 'V', from: c.id, d: m.d });
-  } else if (m.t === 'BP') {                           // palu: server validasi lalu langsung pasang
-    if (!world.w || !okRaft(m.w) || m.base !== world.rev || JSON.stringify(m.w).length > 420000) {
-      tx(c, { t: 'BS', requester: c.id, status: 'rejected', message: 'Dunia belum sinkron atau data bangunan tidak valid.' });
-      return;
-    }
-    const accepted = acceptWorld(c, m.w, c.uid);
-    tx(c, { t: 'BS', requester: c.id, status: accepted ? 'accepted' : 'rejected',
-      message: accepted ? 'Bangunan berhasil dipasang dan bahan divalidasi server.' : 'Server menolak pembangunan atau bahan tidak cukup.' });
-  } else if (m.t === 'BV') {                          // suara pemain untuk proposal pembangunan
-    expireBuildApprovals(now);
-    const proposal = pendingBuildProposals.get(m.proposal);
-    if (!proposal || proposal.base !== world.rev || !Number.isSafeInteger(m.proposal) || typeof m.approve !== 'boolean') {
-      tx(c, { t: 'BS', proposal: Number.isSafeInteger(m.proposal) ? m.proposal : 0, requester: proposal?.requesterId || 0, status: 'cancelled', message: 'Proposal tidak ditemukan atau sudah kedaluwarsa.' });
-      return;
-    }
-    const result = BuildApproval.recordVote(proposal, c.id, m.approve, now);
-    if (!result.ok) {
-      tx(c, { t: 'BS', requester: proposal.requesterId, status: 'pending', message: 'Suara tidak valid atau sudah dikirim.' });
-      return;
-    }
-    if (result.status === 'pending') {
-      pendingBuildProposals.set(m.proposal, result.proposal);
-      const requester = cl.get(proposal.requesterId);
-      if (requester && requester.j) tx(requester, { t: 'BS', requester: proposal.requesterId, status: 'pending',
-        total: result.total, voted: result.approvedCount, message: `Persetujuan diterima (${result.approvedCount}/${result.total}).` });
-      return;
-    }
-    pendingBuildProposals.delete(m.proposal);
-    if (result.status === 'rejected') {
-      notifyBuildProposal(result.proposal, 'rejected', 'Satu atau lebih pemain menolak pembangunan.');
-      return;
-    }
-    if (result.status === 'approved') {
-      const requester = cl.get(proposal.requesterId);
-      if (!requester || !requester.j || proposal.base !== world.rev) {
-        notifyBuildProposal(proposal, 'cancelled', 'Pemohon terputus atau dunia sudah berubah.');
-        return;
-      }
-      const accepted = acceptWorld(requester, proposal.snapshot, requester.uid);
-      notifyBuildProposal(proposal, accepted ? 'accepted' : 'rejected',
-        accepted ? 'Semua pemain setuju. Bangunan disahkan server.' : 'Server menolak pembangunan atau bahan tidak cukup.');
-    }
   } else if (m.t === 'W') {                            // hanya host yang mengesahkan snapshot rakit
     expireWorldProposals(now);
     if (!okRaft(m.w)) return;
@@ -1040,17 +837,15 @@ function msg(c, t) {
         if (!imported) return tx(c, { t: 'ITR', ok: false, reason: 'Inventaris awal terlalu besar untuk dimigrasikan.' });
         profile.inventoryState = imported;
         itemLedgers.set(c.uid, ItemTransactions.createLedger(imported));
-        profile.me = { ...SurvivalAuthority.mergeSnapshot(null, m.me), gear: sanitiseItemGear(m.me.gear, imported), inventory: ItemInventory.toLegacy(imported, m.me.inventory), durability: ItemInventory.durabilityMap(imported) };
+        profile.me = { ...m.me, gear: sanitiseItemGear(m.me.gear, imported), inventory: ItemInventory.toLegacy(imported, m.me.inventory), durability: ItemInventory.durabilityMap(imported) };
       } else {
         const ledger = inventoryLedger(c.uid, profile);
-        const trusted = SurvivalAuthority.mergeSnapshot(profile.me, m.me);
-        profile.me = { ...trusted, researched: profile.me.researched || {}, gear: sanitiseItemGear({ ...(profile.me.gear || {}), ...(m.me.gear || {}) }, ledger.state), inventory: ItemInventory.toLegacy(ledger.state, profile.me.inventory || {}), durability: ItemInventory.durabilityMap(ledger.state) };
+        profile.me = { ...m.me, researched: profile.me.researched || {}, gear: sanitiseItemGear({ ...(profile.me.gear || {}), ...(m.me.gear || {}) }, ledger.state), inventory: ItemInventory.toLegacy(ledger.state, profile.me.inventory || {}), durability: ItemInventory.durabilityMap(ledger.state) };
         syncInventoryProfile(profile, ledger);
       }
       save();
       const ledger = inventoryLedger(c.uid, profile);
       tx(c, { t: 'IS', inventoryState: ledger.state, inventory: profile.me.inventory, durability: profile.me.durability, gear: profile.me.gear, revision: ledger.state.revision });
-      publishSurvivalState(c, profile);
     }
   }
 }
@@ -1085,7 +880,7 @@ setInterval(() => {
         if (T.style === 'charge' && bd < 7) sp *= 1.7;
         if (T.style === 'heavy' && bd < 10) sp *= 1.35;
         if (fleeing) { dx = m.x - tg.il.x; dz = m.z - tg.il.z; sp *= 1.25; }
-        if (!fleeing && T.d > 0 && bd < T.reach + T.sc * .25) { sp = 0; if (m.cd <= 0) { m.cd = T.cd; const damage = Math.round(T.d * (.85 + Math.random() * .3)); applyAuthoritativeDamage(tg, damage, T.n, T.style === 'venom' ? 'venom' : T.style === 'heavy' ? 'stagger' : T.style === 'charge' ? 'charge' : '', now); } }
+        if (!fleeing && T.d > 0 && bd < T.reach + T.sc * .25) { sp = 0; if (m.cd <= 0) { m.cd = T.cd; const damage = Math.round(T.d * (.85 + Math.random() * .3)); tx(tg, { t: 'D', d: damage, s: T.n, fx: T.style === 'venom' ? 'venom' : T.style === 'heavy' ? 'stagger' : T.style === 'charge' ? 'charge' : '' }); } }
       } else {
         if (bd > Math.max(T.aggro + 7, (T.flee || 0) + 2) || !tg || !activeBySchedule) m.tg = 0;
         if (now > m.wt) { m.wt = now + 2500 + Math.random() * 3000; const a = Math.random() * 6.28, r = Math.random() * 9; m.tx = m.hx + Math.cos(a) * r; m.tz = m.hz + Math.sin(a) * r; }
@@ -1147,7 +942,7 @@ setInterval(() => {
     SharkMotion.stepTowards(shark, sharkVelocity, { x: tx, z: tz }, dt, chasing ? 5.4 : 2.6, 3.2, 3.4);
     if (chasing && best < 3.2 && now >= shark.biteUntil) {
       shark.biteUntil = now + 1850;
-      applyAuthoritativeDamage(target, 12, 'Hiu', 'shark', now);
+      txSafe(target, { t: 'D', d: 12, s: 'Hiu', fx: 'shark' });
     }
   } else if (!shark.deadUntil) {
     sharkTargetUid = null; sharkVelocity.x *= .92; sharkVelocity.z *= .92;
@@ -1173,7 +968,7 @@ setInterval(() => {
     let added = 0;
     for (const [itemId, quantity] of Object.entries(loot)) {
       if (!ItemInventory.isId(itemId) || !Number.isSafeInteger(quantity) || quantity <= 0 || floatingCount + added >= MAX_OCEAN_DROPS) continue;
-      const angle = Math.random() * Math.PI * 2, radius = 7 + Math.random() * 9;
+      const angle = Math.random() * Math.PI * 2, radius = 10 + Math.random() * 16;
       const driftAngle = Math.random() * Math.PI * 2, speed = .28 + Math.random() * .48;
       const drops = ItemDrops.createDrops(itemId, quantity, {
         x: player.x + Math.cos(angle) * radius, y: 0, z: player.z + Math.sin(angle) * radius,

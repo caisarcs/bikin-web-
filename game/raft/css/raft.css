@@ -211,34 +211,28 @@ button:disabled{opacity:.4}
 #mc{left:12px;bottom:150px;width:44px;height:44px;font-size:18px}
 
 
-/* ===== F11.16: touch joystick and separated underwater controls ===== */
-#tz{touch-action:none;overscroll-behavior:contain}
-#joyBase{display:none;position:fixed;left:18px;bottom:24px;top:auto;width:112px;height:112px;z-index:9;align-items:center;justify-content:center;border:2px solid rgba(231,241,250,.48);border-radius:50%;background:radial-gradient(circle,rgba(24,45,60,.24) 0 48%,rgba(5,14,22,.42) 50% 100%);box-shadow:inset 0 0 18px #0008,0 2px 12px #0006;pointer-events:none;opacity:.52;transition:opacity .12s}
-#joyBase::before{content:'';position:absolute;inset:15px;border:1px solid rgba(255,255,255,.14);border-radius:50%}
-#joyKnob{position:relative;width:48px;height:48px;border:2px solid rgba(255,255,255,.8);border-radius:50%;background:radial-gradient(circle at 35% 28%,rgba(240,247,251,.65),rgba(73,91,106,.82) 48%,rgba(14,24,34,.95));box-shadow:0 3px 10px #0009,inset 0 0 7px #fff3;transform:translate(0,0);will-change:transform}
-#joyBase.active{opacity:.92;border-color:rgba(255,255,255,.82)}
-#tc button{width:58px;height:58px;min-width:58px;min-height:58px;touch-action:none;user-select:none;-webkit-user-select:none;filter:drop-shadow(0 3px 6px #000c);background-color:rgba(8,18,28,.32)!important}
-#bAct{right:16px;bottom:118px;width:72px;height:72px;min-width:72px;min-height:72px}
-#bJ{right:98px;bottom:72px}
-#bDive{right:98px;bottom:142px}
-#ma{right:16px;bottom:210px}
-#bChop{right:84px;bottom:224px}
-#mg2{right:152px;bottom:214px}
-#mc{left:18px;bottom:150px}
-.touch-controls #joyBase{display:flex}
-@media (max-width:700px){
- #tc button{width:54px;height:54px;min-width:54px;min-height:54px}
- #bAct{width:68px;height:68px;min-width:68px;min-height:68px;right:12px;bottom:112px}
- #bJ{right:88px;bottom:68px}
- #bDive{right:88px;bottom:132px}
- #ma{right:12px;bottom:190px}
- #bChop{right:76px;bottom:204px}
- #mg2{right:138px;bottom:196px}
- #mc{left:16px;bottom:142px}
- #joyBase{left:16px;bottom:20px;width:108px;height:108px}
-}
-
-/* Babylon canvas sits at z-index 0. Keep the full-screen touch capture layer
-   above the canvas while placing HUD controls above the capture layer. */
-#tz{z-index:1}
-#hud{z-index:2}
+/* ===== Diagnostik dan riwayat error Raft ===== */
+#tp #raftLogToggle{grid-column:3;grid-row:5;width:46px;height:46px;min-width:46px;padding:0;position:static;align-self:start;justify-self:end;font:800 9px/1 system-ui,sans-serif;letter-spacing:.2px;color:#e8f2ff;background:linear-gradient(145deg,#293a49,#111923);border:1px solid #c1d2df88;cursor:pointer;pointer-events:auto}
+#tp #raftLogToggle[data-has-errors="true"]{color:#fff;background:linear-gradient(145deg,#a83c35,#5a1818);border-color:#ff9a84}
+.raft-log-panel{position:fixed;top:max(calc(env(safe-area-inset-top,0px) + 10px),10px);right:10px;z-index:100030;width:min(520px,calc(100vw - 20px));max-height:min(72vh,680px);display:flex;flex-direction:column;overflow:hidden;background:rgba(8,17,26,.97);border:1px solid #c6ab74;border-radius:12px;box-shadow:0 12px 40px #000b;color:#e9f2f8;font:12px/1.45 system-ui,sans-serif}
+.raft-log-panel[hidden]{display:none}
+.raft-log-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;background:#182a38;border-bottom:1px solid #c6ab7455}
+.raft-log-header strong{font-size:12px;letter-spacing:.8px}
+.raft-log-close,.raft-log-action{min-height:32px;padding:6px 10px;border:1px solid #9bb1c477;border-radius:7px;background:#253b4d;color:#f2f6fa;font:700 11px system-ui,sans-serif;cursor:pointer}
+.raft-log-summary{padding:7px 12px;color:#b9cbd8;border-bottom:1px solid #ffffff18}
+.raft-log-actions{display:flex;gap:7px;padding:8px 12px;border-bottom:1px solid #ffffff18}
+.raft-log-clear{background:#572b2b;border-color:#b96a6a}
+.raft-log-entries{overflow:auto;overscroll-behavior:contain;padding:8px;min-height:90px}
+.raft-log-item{margin:0 0 8px;padding:9px 10px;border:1px solid #ffffff20;border-left:3px solid #cc9d54;border-radius:8px;background:#101e2a}
+.raft-log-error{border-left-color:#ee6c63}
+.raft-log-warn{border-left-color:#e4b65a}
+.raft-log-info{border-left-color:#6ca9d9}
+.raft-log-level{display:block;font-weight:800;font-size:10px;letter-spacing:.5px;color:#f1c982}
+.raft-log-error .raft-log-level{color:#ff9188}
+.raft-log-meta,.raft-log-source{margin-top:3px;color:#9fb2c1;font-size:10px;overflow-wrap:anywhere}
+.raft-log-message,.raft-log-stack{margin:6px 0 0;color:#edf3f7;font:11px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.raft-log-details{margin-top:7px;color:#b7c8d4}
+.raft-log-details summary{cursor:pointer;font-size:10px}
+.raft-log-stack{max-height:180px;overflow:auto;color:#c3d0da}
+.raft-log-empty{padding:14px;color:#b5c6d3;text-align:center}
+@media(max-width:600px){.raft-log-panel{right:6px;top:max(calc(env(safe-area-inset-top,0px) + 6px),6px);width:calc(100vw - 12px);max-height:76vh}.raft-log-actions button{flex:1}}

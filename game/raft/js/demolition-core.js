@@ -27,7 +27,7 @@
     const disposedGeometry = new Set();
     const disposedMaterials = new Set();
     rootObject.traverse((object) => {
-      const geometry = object && (object.geometry || object.__raftGeometry);
+      const geometry = object && object.geometry;
       if (geometry && !disposedGeometry.has(geometry) && typeof geometry.dispose === 'function') {
         disposedGeometry.add(geometry);
         geometry.dispose();
