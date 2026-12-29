@@ -1,0 +1,280 @@
+/* Raft startup gate. Authenticate first, then load all modules and warm the world under one visible loading screen. */
+(function () {
+  'use strict';
+  const byId = id => document.getElementById(id);
+  const gate = byId('raftAuthGate');
+  if (!gate) return;
+  const form = byId('raftAuthForm');
+  const status = byId('raftAuthStatus');
+  const title = byId('raftAuthTitle');
+  const user = byId('raftAuthUser');
+  const password = byId('raftAuthPass');
+  const oldPassword = byId('raftAuthOld');
+  const confirmPassword = byId('raftAuthConfirm');
+  const userWrap = byId('raftAuthUserWrap');
+  const oldWrap = byId('raftAuthOldWrap');
+  const passwordWrap = byId('raftAuthPassWrap');
+  const confirmWrap = byId('raftAuthConfirmWrap');
+  const passLabel = byId('raftAuthPassLabel');
+  const hint = byId('raftAuthHint');
+  const submit = byId('raftAuthSubmit');
+  const toggle = byId('raftAuthToggle');
+  const retry = byId('raftAuthRetry');
+  const loading = byId('raftShaderLoading');
+  const loadingTitle = byId('raftShaderLoadTitle');
+  const loadingStatus = byId('raftShaderLoadStatus');
+  const loadingBar = byId('raftShaderLoadBar');
+  const loadingPercent = byId('raftShaderLoadPercent');
+  const loadingRetry = byId('raftShaderRetry');
+  let mode = 'login';
+  let busy = false;
+  let scriptsStarted = false;
+  let fatalBootError = false;
+  let retryAction = null;
+  let activeScript = null;
+  let activeScriptRuntimeError = null;
+
+  // Fail the boot for synchronous runtime exceptions raised while a dynamic module executes.
+  window.addEventListener('error', event => {
+    if (!activeScript) return;
+    const requestedName = activeScript.split('?')[0].split('/').pop();
+    const source = String(event && event.filename || '');
+    if (source && !source.endsWith('/' + requestedName)) return;
+    activeScriptRuntimeError = new Error('Kesalahan saat menjalankan modul ' + activeScript + ': ' + String(event && event.message || 'runtime error'));
+  }, true);
+
+  // Preserve the original script order from index.html (including the r128 vendor build).
+  const gameScripts = [
+    './js/error-log-core.js',
+    './js/error-logger.js',
+    './assets/vendor/three.r128.min.js',
+    './js/three-fallback.js',
+    './js/island-model-loader.js?v=f1143-dense-instanced-hills-ground-fix',
+    './js/core.js',
+    './js/items.js',
+    './js/item-system-core.js',
+    './js/item-inventory-core.js',
+    './js/torch-core.js',
+    './js/item-recipes-core.js',
+    './js/building.js',
+    './js/worldtime.js',
+    './js/survival-core.js',
+    './js/survival.js',
+    './js/underwater.js',
+    './js/npc.js',
+    './js/island-model-heightmaps.js?v=f1143-dense-instanced-hills-ground-fix',
+    './js/island-world-core.js?v=f1143-dense-instanced-hills-ground-fix',
+    './js/island-collision-core.js',
+    './js/islands.js',
+    './js/multiplayer.js',
+    './js/graphics-core.js',
+    './js/pbr-core.js',
+    './js/graphics.js',
+    './js/demolition-core.js',
+    './js/navigation-core.js',
+    './js/raft-admin-core.js',
+    './js/hazard-core.js',
+    './js/world-state-core.js',
+    './js/player-state-core.js',
+    './js/shark-motion-core.js',
+    './js/tree-shake-core.js',
+    './js/foliage-core.js?v=f1143-dense-instanced-hills-ground-fix',
+    './shaders/sky.js',
+    './js/shader-preloader.js',
+    './js/raft-optimization-core.js',
+    './js/render-lod-core.js',
+    './js/raft.js?v=f1143-dense-instanced-hills-ground-fix',
+    './js/death-core.js',
+    './js/f10.2-world.js'
+  ];
+
+  function say(message) { if (status) status.textContent = String(message || ''); }
+  function setLoadingProgress(value, message, titleText) {
+    const amount = Math.max(0, Math.min(100, Math.round(value)));
+    if (loading) { loading.hidden = false; loading.classList.remove('is-failed', 'is-ready'); }
+    if (loadingTitle && titleText) loadingTitle.textContent = titleText;
+    if (loadingStatus) loadingStatus.textContent = String(message || '');
+    if (loadingBar) loadingBar.style.width = amount + '%';
+    if (loadingPercent) loadingPercent.textContent = amount + '%';
+    if (loadingRetry) loadingRetry.hidden = true;
+  }
+  function showModuleFailure(error) {
+    const message = (error && error.message ? error.message : 'Modul game gagal dimuat.') + ' Muat ulang halaman untuk mencoba lagi.';
+    fatalBootError = true;
+    if (loading) { loading.hidden = false; loading.classList.add('is-failed'); loading.classList.remove('is-ready'); }
+    if (loadingTitle) loadingTitle.textContent = 'Pemuatan Modul Gagal';
+    if (loadingStatus) loadingStatus.textContent = message;
+    if (loadingBar) loadingBar.style.width = '100%';
+    if (loadingPercent) loadingPercent.textContent = 'GAGAL';
+    if (loadingRetry) { loadingRetry.hidden = false; loadingRetry.textContent = 'Muat Ulang'; }
+  }
+  if (loadingRetry) loadingRetry.addEventListener('click', event => {
+    if (!fatalBootError) return;
+    event.preventDefault(); event.stopImmediatePropagation(); window.location.reload();
+  }, true);
+  function setBusy(value, label) {
+    busy = !!value;
+    submit.disabled = busy;
+    submit.textContent = label || (mode === 'register' ? 'Buat Akun' : mode === 'change' ? 'Simpan Password Baru' : 'Masuk');
+    toggle.disabled = busy;
+    retry.disabled = busy;
+  }
+  function setMode(next, options) {
+    mode = next;
+    const changing = mode === 'change';
+    const registering = mode === 'register';
+    title.textContent = changing ? 'Amankan Akun' : registering ? 'Buat Akun Raft' : 'Masuk ke Dunia Raft';
+    userWrap.hidden = changing;
+    oldWrap.hidden = !changing;
+    confirmWrap.hidden = !changing;
+    passwordWrap.hidden = false;
+    passLabel.textContent = changing ? 'Password baru' : 'Password';
+    password.autocomplete = changing ? 'new-password' : 'current-password';
+    password.placeholder = changing ? 'Password baru' : 'Password';
+    password.value = '';
+    oldPassword.value = options && options.oldPassword ? options.oldPassword : '';
+    confirmPassword.value = '';
+    toggle.hidden = changing;
+    retry.hidden = true;
+    retryAction = null;
+    hint.textContent = changing
+      ? 'Akun ini harus mengganti password sebelum dunia game dimuat.'
+      : registering ? 'Nama akun 3–16 karakter. Password minimal 8 karakter.'
+      : 'Login diperlukan sebelum aset game dan shader dimuat.';
+    submit.textContent = changing ? 'Simpan Password Baru' : registering ? 'Buat Akun' : 'Masuk';
+    say(changing ? 'Ganti password untuk melanjutkan.' : registering ? 'Isi data akun baru.' : 'Masukkan akun untuk melanjutkan.');
+    setBusy(false);
+  }
+
+  async function api(path, body) {
+    const response = await fetch(path, {
+      method: body ? 'POST' : 'GET',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      body: body ? JSON.stringify(body) : undefined
+    });
+    const result = await response.json().catch(() => ({ error: 'Respons server tidak valid.' }));
+    if (!response.ok) {
+      const error = new Error(result.error || 'Permintaan autentikasi gagal.');
+      error.status = response.status;
+      throw error;
+    }
+    return result;
+  }
+
+  function loadOne(src, index) {
+    return new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = src;
+      script.async = false;
+      activeScript = src;
+      activeScriptRuntimeError = null;
+      script.onload = () => {
+        const runtimeError = activeScriptRuntimeError;
+        activeScript = null;
+        activeScriptRuntimeError = null;
+        if (runtimeError) reject(runtimeError); else resolve();
+      };
+      script.onerror = () => { activeScript = null; reject(new Error('Modul gagal dimuat: ' + src)); };
+      document.head.appendChild(script);
+      const percent = 4 + Math.round(((index + 1) / gameScripts.length) * 30);
+      setLoadingProgress(percent, 'Memuat modul ' + (index + 1) + '/' + gameScripts.length + ': ' + src.split('/').pop().split('?')[0] + '…', 'Menyiapkan Modul Game');
+    });
+  }
+
+  async function bootGame() {
+    if (scriptsStarted) return;
+    scriptsStarted = true;
+    setBusy(true, 'Memuat game…');
+    toggle.hidden = true;
+    retry.hidden = true;
+    // Switch from the auth form to the shared loading screen only after auth succeeds.
+    if (loading) { loading.hidden = false; loading.classList.remove('is-failed', 'is-ready'); }
+    if (loadingTitle) loadingTitle.textContent = 'Menyiapkan Modul Game';
+    setLoadingProgress(2, 'Login terverifikasi. Menyiapkan modul inti dan dependensi…', 'Menyiapkan Modul Game');
+    gate.hidden = true;
+    try {
+      for (let i = 0; i < gameScripts.length; i++) await loadOne(gameScripts[i], i);
+      if (typeof window.RAFT_START_SHADER_PRELOAD !== 'function') throw new Error('Modul utama Raft tidak mendaftarkan tahap pemanasan dunia.');
+      window.RAFT_AUTHENTICATED = true;
+      window.RAFT_BOOT_MODULES_READY = true;
+      setLoadingProgress(35, 'Semua modul game siap. Menyiapkan geometri, tekstur GPU, dan shader…', 'Menyiapkan Dunia 3D dan Shader');
+      const preload = window.RAFT_START_SHADER_PRELOAD();
+      if (preload && typeof preload.catch === 'function') preload.catch(error => {
+        showModuleFailure(new Error('Persiapan dunia gagal: ' + (error && error.message ? error.message : String(error))));
+      });
+    } catch (error) {
+      scriptsStarted = false;
+      showModuleFailure(error);
+      submit.textContent = 'Muat Ulang';
+      submit.disabled = false;
+      toggle.hidden = true;
+      retry.hidden = false;
+      retry.textContent = 'Muat Ulang';
+      retryAction = () => window.location.reload();
+    }
+  }
+
+  async function inspectSession() {
+    setBusy(true, 'Memeriksa…');
+    say('Memeriksa sesi akun…');
+    try {
+      const result = await api('/api/raft/auth/me');
+      if (result.account && result.account.mustChangePassword) {
+        setMode('change');
+        say('Password akun perlu diperbarui sebelum game dimuat.');
+        return;
+      }
+      await bootGame();
+    } catch (error) {
+      if (error && error.status === 401) setMode('login');
+      else {
+        setMode('login');
+        say('Server autentikasi belum dapat dijangkau. Periksa koneksi lalu coba lagi.');
+        retry.hidden = false;
+        retryAction = inspectSession;
+      }
+    }
+  }
+
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (busy || scriptsStarted) return;
+    if (fatalBootError) { window.location.reload(); return; }
+    setBusy(true, 'Memeriksa…');
+    try {
+      if (mode === 'change') {
+        const newPassword = password.value;
+        if (newPassword !== confirmPassword.value) throw new Error('Konfirmasi password belum sama.');
+        if (newPassword.length < 10) throw new Error('Password baru minimal 10 karakter.');
+        await api('/api/raft/auth/change-password', { oldPassword: oldPassword.value, newPassword });
+        say('Password berhasil diperbarui. Sekarang menyiapkan dunia…');
+        oldPassword.value = ''; password.value = ''; confirmPassword.value = '';
+        await bootGame();
+        return;
+      }
+      const username = user.value.trim();
+      const currentPassword = password.value;
+      if (!username || !currentPassword) throw new Error('Nama akun dan password wajib diisi.');
+      if (mode === 'register' && (username.length < 3 || username.length > 16)) throw new Error('Nama akun harus 3–16 karakter.');
+      if (mode === 'register' && currentPassword.length < 8) throw new Error('Password minimal 8 karakter.');
+      const result = await api('/api/raft/auth/' + (mode === 'register' ? 'register' : 'login'), { username, password: currentPassword });
+      if (result.account && result.account.mustChangePassword) {
+        setMode('change', { oldPassword: currentPassword });
+        say('Akun ini memerlukan password baru sebelum game dimuat.');
+        return;
+      }
+      say('Login berhasil. Memuat modul game…');
+      await bootGame();
+    } catch (error) {
+      say(error && error.message ? error.message : 'Autentikasi gagal. Coba lagi.');
+      setBusy(false);
+    }
+  });
+
+  toggle.addEventListener('click', () => setMode(mode === 'register' ? 'login' : 'register'));
+  retry.addEventListener('click', () => { if (typeof retryAction === 'function') retryAction(); });
+  setMode('login');
+  inspectSession();
+})();

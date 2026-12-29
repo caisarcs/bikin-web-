@@ -22,7 +22,16 @@ game/raft/
 - Tanpa server Node.js (hosting statis): mode lokal, multiplayer nonaktif.
 
 ## Urutan script (index.html)
-`three.r128.min.js` → `three-fallback.js` → `core.js` → modul kerangka → `graphics-core.js` → `graphics.js` → modul gameplay → `tree-shake-core.js` → `shaders/sky.js` → `shader-preloader.js` → `raft.js`
+`three.r128.min.js` → `three-fallback.js` → `core.js` → modul item/world → `graphics-core.js` → `pbr-core.js` → `graphics.js` → `navigation-core.js` → `raft-admin-core.js` → `hazard-core.js` → state/shark/tree/foliage core → `shaders/sky.js` → `shader-preloader.js` → `raft-optimization-core.js` → `render-lod-core.js` → `raft.js`
+
+## Login, akun pemain, dan admin (F11.38)
+
+- Multiplayer Raft mewajibkan akun dengan username dan password. Password disimpan sebagai hash scrypt; cookie sesi `raft_session` bersifat HttpOnly dan SameSite=Strict.
+- Akun admin awal: `admin` / `admin`. Saat login pertama, ganti password dengan password baru minimal 10 karakter. Selama belum diganti, akun belum boleh bergabung ke WebSocket.
+- Untuk deployment publik, set `RAFT_ADMIN_PASSWORD` pada environment server sebelum startup (10–128 karakter) supaya admin dibuat menggunakan password yang dikonfigurasi.
+- Pemain dapat membuat akun sendiri melalui tombol Daftar. Nama `admin` dicadangkan.
+- Admin memiliki panel terbang: tekan `U` untuk hidup/matikan, WASD/joystick bergerak, `Space` naik, `Shift` turun. Kecepatan terbang 3× kecepatan jalan normal. NPC/fauna dan hiu tidak memilih admin sebagai target serangan.
+- Sesi aktif disimpan di memori proses; login ulang diperlukan setelah server restart.
 
 ## Awan cuaca dan loading shader (F11.19)
 - Shader langit membaca nilai cuaca yang sudah dihaluskan: cloud coverage, rain, fog, dan wind. Langit desktop memakai FBM; shader kualitas rendah/touch memakai value-noise satu octave agar awan tetap terlihat dengan biaya lebih kecil.

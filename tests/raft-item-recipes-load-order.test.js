@@ -6,7 +6,9 @@ const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'game/raft/index.html'), 'utf8');
-const scriptPaths = Array.from(html.matchAll(/<script\s+src=["']([^"']+)["']/gi), match => match[1]);
+const startup = fs.readFileSync(path.join(root, 'game/raft/js/startup-auth.js'), 'utf8');
+const scriptPaths = Array.from(startup.matchAll(/["'](\.\/js\/[^"']+|\.\/assets\/vendor\/[^"']+|\.\/shaders\/[^"']+)["']/g), match => match[1]);
+assert.match(html, /startup-auth\.js/, 'bootstrap auth menjadi pemuat modul browser');
 const relevant = new Set(['./js/items.js', './js/item-system-core.js', './js/torch-core.js', './js/item-recipes-core.js']);
 const orderedPaths = scriptPaths.filter(src => relevant.has(src));
 

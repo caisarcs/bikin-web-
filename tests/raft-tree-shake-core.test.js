@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const TreeShake = require('../game/raft/js/tree-shake-core.js');
+const THREE = require('../game/raft/assets/vendor/three.r128.min.js');
 
 function makeTree(sh = .35) {
   return { sh, g: { rotation: { z: 0 } } };
@@ -52,15 +53,29 @@ function makeTree(sh = .35) {
 
 {
   const root = path.resolve(__dirname, '..');
-  const html = fs.readFileSync(path.join(root, 'game/raft/index.html'), 'utf8');
+  const startup = fs.readFileSync(path.join(root, 'game/raft/js/startup-auth.js'), 'utf8');
   const raft = fs.readFileSync(path.join(root, 'game/raft/js/raft.js'), 'utf8');
-  const coreScript = html.indexOf('./js/tree-shake-core.js');
-  const raftScript = html.indexOf('./js/raft.js');
+  const coreScript = startup.indexOf("'./js/tree-shake-core.js'");
+  const raftScript = startup.indexOf("'./js/raft.js?v=f1143-dense-instanced-hills-ground-fix'");
   assert.ok(coreScript >= 0 && raftScript > coreScript, 'tree-shake core loads before the main game script');
   assert.match(raft, /RAFT_TREE_SHAKE_UPDATE\(dt\)/, 'main simulation loop updates tree shake with elapsed time');
   assert.match(raft, /ACTIVE_TREE_SHAKES\.size\)return 0/, 'idle frames skip the full tree collection');
   assert.match(raft, /ACTIVE_TREE_SHAKES\.add\(best\)/, 'local tree hits register only their active animation');
   assert.doesNotMatch(raft, /requestAnimationFrame\(shk\)/, 'no second perpetual tree-shake animation loop remains');
+}
+
+
+{
+  const g = new THREE.Group();
+  const up = new THREE.Vector3(0, 1, 0), slope = new THREE.Vector3(.25, .96, .08).normalize();
+  g.quaternion.setFromUnitVectors(up, slope);
+  const base = g.quaternion.clone();
+  const tree = { sh: .35, g, baseQuaternion: base, shakeQuaternion: new THREE.Quaternion(), shakeAxis: new THREE.Vector3(0,0,1) };
+  TreeShake.updateOne(tree, .05);
+  assert.ok(Math.abs(g.quaternion.length() - 1) < 1e-9, 'terrain-aligned tree quaternion remains normalized while shaking');
+  assert.notDeepEqual(g.quaternion.toArray(), base.toArray(), 'tree hit adds a local shake to its terrain alignment');
+  TreeShake.updateOne(tree, .5);
+  assert.ok(g.quaternion.angleTo(base) < 1e-8, 'tree returns to its original ground-aligned orientation');
 }
 
 console.log('raft-tree-shake-core: elapsed-time animation, 30/60/120 FPS consistency, expiry, and invalid delta PASS');

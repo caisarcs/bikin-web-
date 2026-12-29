@@ -39,10 +39,10 @@
   }
 
   // ---------- efek visual dan refleksi planar air ----------
-  const GRADE = ['', 'contrast(1.045) saturate(1.12) sepia(.035)', 'contrast(1.075) saturate(1.18) sepia(.06)'];
+  const GRADE = ['', 'contrast(1.035) saturate(1.10) sepia(.025)', 'contrast(1.06) saturate(1.16) sepia(.04)'];
   const FX = { rf: 0, bl: 0, mb: 0, lf: 0, px: 0 };
   const FLARES = [[.4, .07, '120,200,255', .5], [.7, .05, '255,180,120', .45], [1.2, .1, '160,255,200', .35], [1.7, .06, '255,140,200', .3]];
-  let vg = null, cb = null, cm = null, pc = null, reflectionTarget = null, reflectionCamera = null, reflectionSize = '', reflectionUniforms = null, reflectionTextureMatrix = null, inReflection = 0, bump = null, v3 = null, wrapped = false, tickTimer = 0, pbrTextureCache = Object.create(null), pbrAppliedCount = 0;
+  let vg = null, cb = null, cm = null, pc = null, reflectionTarget = null, reflectionCamera = null, reflectionSize = '', reflectionUniforms = null, reflectionTextureMatrix = null, waterUniforms = null, waterShaderInstalled = false, inReflection = 0, bump = null, v3 = null, wrapped = false, tickTimer = 0, pbrTextureCache = Object.create(null), pbrAppliedCount = 0;
 
   const mkCanvas = blend => { const c = document.createElement('canvas'); c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:4;display:none;mix-blend-mode:' + blend; document.body.appendChild(c); return c; };
   function orb(g, x, y, r, c, a, fd) {
@@ -147,6 +147,30 @@
     else if (u.rb) { m.bumpMap = null; u.rb = 0; m.needsUpdate = true; }
   }
   function visit(o) { const m = o.material; if (!m) return; if (Array.isArray(m)) { for (let i = 0; i < m.length; i++) fixMat(m[i]); } else fixMat(m); }
+  function installWaterSurfaceShader() {
+    if (!ctx || !ctx.water || !ctx.water.material) return false;
+    const material = ctx.water.material;
+    if (!material.isMeshStandardMaterial) return false;
+    if (waterShaderInstalled) return !!waterUniforms;
+    const T = ctx.T;
+    waterUniforms = {
+      raftWaterTime: { value: 0 },
+      raftWaterFoamStrength: { value: coarse() ? .38 : .72 }
+    };
+    const previousCompile = material.onBeforeCompile;
+    const previousKey = typeof material.customProgramCacheKey === 'function' ? material.customProgramCacheKey.bind(material) : null;
+    material.onBeforeCompile = function (shader, renderer) {
+      if (typeof previousCompile === 'function') previousCompile.call(this, shader, renderer);
+      if (!Core.patchWaterSurfaceShader(shader, waterUniforms) && window.console && console.warn) console.warn('[RAFT] Shader permukaan air tidak kompatibel; memakai material dasar.');
+    };
+    material.customProgramCacheKey = () => 'raft-water-surface-v1' + (previousKey ? previousKey() : '');
+    material.userData.raftWaterSurfaceUniforms = waterUniforms;
+    material.userData.raftWaterSurfaceInstalled = true;
+    material.needsUpdate = true;
+    waterShaderInstalled = true;
+    return true;
+  }
+
   function installPlanarReflection() {
     if (!ctx || !ctx.water || !ctx.water.material) return false;
     const material = ctx.water.material;
@@ -327,11 +351,11 @@
         if (ctx.water.material.envMap) { ctx.water.material.envMap = null; ctx.water.material.needsUpdate = true; }
       }
     }
-    if (FX.rf || FX.px || pending) { S.traverse(visit); pending = false; }
+    if (FX.px || pending) { S.traverse(visit); pending = false; }
   }
   function fxApply() {
     const R = ctx.R;
-    FX.rf = 0; FX.bl = cur.bloom | 0; FX.mb = cur.motionBlur | 0; FX.lf = cur.lensFlare | 0; FX.px = cur.surfaceRelief | 0;
+    FX.rf = cur.reflection | 0; FX.bl = cur.bloom | 0; FX.mb = cur.motionBlur | 0; FX.lf = cur.lensFlare | 0; FX.px = cur.surfaceRelief | 0;
     if (FX.bl || FX.lf || FX.mb) wrapRender();
     if (!v3) v3 = new ctx.T.Vector3();
     if (FX.bl || FX.lf) { cb = cb || mkCanvas('screen'); cb.style.display = 'block'; cb.style.filter = FX.bl ? 'blur(5px) brightness(.75) contrast(2.6)' : 'blur(1px)'; cb.style.opacity = FX.bl === 2 ? .6 : FX.bl ? .45 : 1; }
@@ -355,7 +379,7 @@
   function apply() {
     if (!ctx) return;
     const T = ctx.T, R = ctx.R, sun = ctx.sun;
-    cur = Core.resolve(resolvedConfig()); cur.reflection = 0; ver++;
+    cur = Core.resolve(resolvedConfig()); ver++;
     if (ctx.C) { ctx.C.far = cfg.renderDistance; ctx.C.updateProjectionMatrix(); }
     if (ctx.S && ctx.S.fog && 'density' in ctx.S.fog) ctx.S.fog.density = Math.max(.002, 1.9 / cfg.renderDistance);
     try { window.RAFT_OPTIMIZATION?.setRenderDistance(cfg.renderDistance); } catch (_) {}
@@ -377,23 +401,24 @@
     fxApply();
   }
   function prewarm() {
-    // Refleksi air sengaja dimatikan sementara. Tidak ada render pass/capture,
-    // render target, atau shader refleksi yang dipanaskan saat loading.
-    return { ok: true, reflection: false, disabled: true, reason: 'temporarily-disabled-for-performance' };
+    // Shader air dikompilasi oleh preloader; capture pertama menunggu gameplay aktif.
+    return { ok: true, reflection: !!FX.rf, captureDeferred: true, reason: 'capture-when-gameplay-active' };
   }
 
   function attach(c) {
     if (ctx) return; ctx = c; detectRecommendation();
+    installWaterSurfaceShader();
     const pbrSummary = applyPbrMaterials();
     if (window.console && console.info) console.info('[RAFT] PBR material textures applied:', pbrSummary);
-    vg = document.createElement('div'); vg.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:5;display:none;mix-blend-mode:soft-light;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 54%,rgba(0,0,0,.3) 100%),linear-gradient(180deg,rgba(255,190,112,.11) 0%,rgba(35,67,105,.13) 100%)';
+    vg = document.createElement('div'); vg.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:5;display:none;mix-blend-mode:soft-light;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 58%,rgba(2,18,27,.24) 100%),linear-gradient(180deg,rgba(255,190,122,.075) 0%,rgba(20,82,100,.10) 56%,rgba(8,35,60,.13) 100%)';
     document.body.appendChild(vg);
-    // Refleksi tidak dijadwalkan. Pemindaian material hanya berjalan saat relief memang aktif.
-    setInterval(() => { if (FX.px || pending) fxTick(); }, coarse() ? 420 : 260);
+    // Capture refleksi jarang dan hanya ketika gameplay aktif; profil HP memakai interval lebih longgar.
+    setInterval(() => { if (FX.rf || FX.px || pending) fxTick(); }, coarse() ? 2600 : 1500);
     apply();
   }
   const gate = now => limiter.pass(now);
   function frame(now) {
+    if (waterUniforms) waterUniforms.raftWaterTime.value = now * .001;
     if (!ctx || !cur.adaptiveResolution) { adaptive.idle(); return; }
     const r = adaptive.sample(now, { pr: PR, cap, floor: Core.adaptiveFloor(cap, coarse(), window.devicePixelRatio || 1), target: Core.adaptiveTarget(cfg.fps) });
     if (r) { PR = r.pr; ctx.R.setPixelRatio(PR); ctx.R.setSize(innerWidth, innerHeight); }
@@ -456,7 +481,7 @@
         ROW('Resolusi render', RNG('resolution', { min: 50, max: 250, step: 25 }, Core.resolutionPercent(c.resolution))) + ROW('Resolusi adaptif', CHK('adaptiveResolution', c.adaptiveResolution)) +
         ROW('Shadow', OPT('shadowQuality', ['Mati', 'Rendah (512)', 'Sedang (1024)', 'Tinggi (2048)', 'Ultra (4096)'], c.shadowQuality)) +
         ROW('Eksposur', RNG('exposure', sc.exposure, c.exposure)) + ROW('Warna sinematik', OPT('colorGrade', ['Mati', 'Ringan', 'Kuat'], c.colorGrade)) +
-        '<div style="font-size:12px;opacity:.7;margin:6px 2px">Refleksi air dinonaktifkan sementara untuk mengurangi beban GPU.</div>' + ROW('Bloom', OPT('bloom', ['Mati', 'Normal', 'Kuat'], c.bloom)) +
+        ROW('Refleksi air', OPT('reflection', ['Mati', 'Rendah', 'Tinggi'], c.reflection)) + ROW('Bloom', OPT('bloom', ['Mati', 'Normal', 'Kuat'], c.bloom)) +
         ROW('Motion blur', CHK('motionBlur', c.motionBlur)) + ROW('Lens flare', CHK('lensFlare', c.lensFlare)) + ROW('Relief permukaan', CHK('surfaceRelief', c.surfaceRelief)) + '</div>';
     }
     h += '<div><button data-reset="1" style="' + BS + OFF + '">↺ Reset grafik</button></div>';

@@ -1,6 +1,6 @@
 # F7 — Multiplayer & Security
 
-Status: implementasi F7 selesai dan tes otomatis lokal lulus. Browser visual, server publik, serta perangkat fisik belum diuji.
+Status: baseline F7 dipertahankan; autentikasi akun/password ditambahkan pada F11.38. Browser visual, server publik, serta perangkat fisik belum diuji.
 
 ## Perubahan
 
@@ -11,10 +11,12 @@ Status: implementasi F7 selesai dan tes otomatis lokal lulus. Browser visual, se
 5. **Otoritas dunia**: host adalah pemain aktif yang bergabung lebih dahulu. Pemain lain boleh mengajukan snapshot, tetapi host mendapat panel Setujui/Tolak. Hanya pesan host yang sah yang dapat mengubah snapshot server. Token proposal, revisi dunia monoton, koreksi snapshot usang, masa kedaluwarsa proposal, dan perpindahan host saat disconnect ditangani server. Revisi dunia disimpan di `data/world.json` tanpa menghapus field F5 yang lama.
 6. **Pelayaran/story** tetap host-only dan kini memeriksa bentuk payload serta menolak field asing.
 7. Menambah `multiplayer-security-core.js` dan tes khusus untuk rate limit, posisi, kecepatan, senjata, story, serta Origin. Checkpoint F6 dan skrip rollback F7 disertakan.
+8. **Tambahan F11.38 — akun/password:** akun Raft memakai username dan password dengan hash scrypt, sesi cookie `raft_session` HttpOnly/SameSite=Strict, pembatasan percobaan login, dan validasi Origin pada perubahan akun. Cookie `rid` tetap terpisah untuk identitas Block Blast.
+9. **Admin:** akun bootstrap `admin` / `admin` wajib mengganti password minimal 10 karakter sebelum WebSocket menerima join. Atur `RAFT_ADMIN_PASSWORD` (10–128 karakter) sebelum startup untuk deployment publik. Admin memiliki terbang 3× kecepatan jalan (12,6 unit/detik dibanding 4,2), dan tidak dipilih mob/hiu sebagai target.
 
 ## Pengujian
 
-- `npm test` — semua tes F0–F7 dalam rangkaian saat ini PASS, termasuk integrasi HTTP/WebSocket dua pemain.
+- Rangkaian `package.json` memuat 72 tes. 71 tes lulus dalam satu putaran penuh; `server-integration` lulus saat diulang terpisah setelah memperbarui test login/session. Satu putaran berikutnya terkena batas waktu lingkungan sebelum selesai, jadi tes tidak diklaim lulus dalam satu eksekusi `npm test`.
 - `server-integration` menguji Origin lintas situs dan endpoint salah ditolak; ping/pong; chat yang terlalu cepat; persetujuan dan penolakan proposal; revisi usang; damage parang dihitung server walau klien mengirim damage/range palsu; senjata yang tidak dimiliki ditolak; frame tidak masked ditolak; host berpindah setelah disconnect; dan flush data saat SIGTERM.
 - Sintaks JavaScript dan JSON proyek diperiksa terpisah; `npm ls --depth=0` diperiksa.
 - Perbandingan dengan ZIP F6 memastikan `public/`, `game/catur/`, `package-lock.json`, dan Three.js vendor tidak berubah.
@@ -22,8 +24,8 @@ Status: implementasi F7 selesai dan tes otomatis lokal lulus. Browser visual, se
 ## Batasan yang belum selesai
 
 - **Inventori/gear masih disinkronkan melalui snapshot klien (`P`).** Validator membatasi bentuk dan rentang data, dan combat membatasi damage maksimum berdasarkan senjata, tetapi server belum menjalankan seluruh pickup, crafting, transaksi peti, dan konsumsi item sebagai operasi authoritative. Karena itu F7 belum boleh disebut anti-cheat/anti-duplikasi penuh.
-- **Identitas akun belum memakai password atau login terverifikasi.** Cookie `rid` bertindak sebagai identitas bearer; jangan membagikan cookie tersebut. Keamanan `Origin` membantu mencegah browser lintas situs, tetapi bukan pengganti autentikasi.
-- Klien native tanpa header `Origin` tetap diterima. Jangan mengekspos server ke publik tanpa autentikasi akun dan kebijakan origin yang sesuai.
+- Sesi Raft disimpan di memori proses; setelah server restart, pemain perlu login ulang. Akun awal `admin/admin` harus mengganti password sebelum bisa masuk. Jangan bagikan cookie sesi `raft_session`.
+- Klien native tanpa header `Origin` tetap diterima oleh kebijakan WebSocket lama; endpoint tetap memerlukan sesi akun yang valid.
 - Server membatasi posisi dan serangan, tetapi belum mensimulasikan seluruh fisika/kollision pemain di server.
 - Pengujian visual browser, jaringan publik, Android/GPU, FPS, serta uji penetrasi eksternal belum dilakukan.
 

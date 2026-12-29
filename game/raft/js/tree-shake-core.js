@@ -17,9 +17,15 @@
     const current = Number.isFinite(tree.sh) && tree.sh > 0 ? tree.sh : 0;
     const remaining = Math.max(0, current - delta);
     tree.sh = remaining;
-    tree.g.rotation.z = remaining > 0
-      ? Math.sin(remaining * 60) * 0.06 * (remaining / 0.35)
-      : 0;
+    const angle = remaining > 0 ? Math.sin(remaining * 60) * 0.06 * (remaining / 0.35) : 0;
+    // Terrain-aligned trees retain their slope quaternion while the local trunk
+    // pivots during a hit. Legacy tree groups keep the original Euler behavior.
+    const base = tree.baseQuaternion || tree.g.userData?.raftBaseQuaternion;
+    if (base && tree.g.quaternion && typeof tree.g.quaternion.setFromAxisAngle === 'function') {
+      const shake = tree.shakeQuaternion || (tree.shakeQuaternion = tree.g.quaternion.clone());
+      shake.setFromAxisAngle(tree.shakeAxis || (tree.shakeAxis = { x: 0, y: 0, z: 1 }), angle);
+      tree.g.quaternion.copy(base).multiply(shake);
+    } else tree.g.rotation.z = angle;
     return remaining > 0;
   }
 

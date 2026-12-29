@@ -65,11 +65,11 @@ assert.equal(Optimization.baseTierForGraphics({ profile: 'auto', preset: 'medium
 
 {
   const root = process.cwd();
-  const html = fs.readFileSync(root + '/game/raft/index.html', 'utf8');
+  const startup = fs.readFileSync(root + '/game/raft/js/startup-auth.js', 'utf8');
   const game = fs.readFileSync(root + '/game/raft/js/raft.js', 'utf8');
   const shake = fs.readFileSync(root + '/game/raft/js/tree-shake-core.js', 'utf8');
   const scripts = ['./js/raft-optimization-core.js', './js/raft.js'];
-  assert.ok(html.indexOf(scripts[0]) >= 0 && html.indexOf(scripts[1]) > html.indexOf(scripts[0]), 'ROE dimuat sebelum runtime utama');
+  assert.ok(startup.indexOf("'./js/raft-optimization-core.js'") >= 0 && startup.indexOf("'./js/raft.js?v=f1143-dense-instanced-hills-ground-fix'") > startup.indexOf("'./js/raft-optimization-core.js'"), 'ROE dimuat sebelum runtime utama');
   assert.match(game, /ROE\?\.sample\(now,dt\*1000,GFX\.state\?\.\(\)\)/, 'Auto memantau frame time dan profil grafis');
   assert.match(game, /ROE\?\.distance\('island'\)/, 'pulau memakai jarak render sebelum frustum culling');
   assert.match(game, /ROE\?\.distance\('loot'\)/, 'loot memakai radius jarak dan frustum');
@@ -77,11 +77,13 @@ assert.equal(Optimization.baseTierForGraphics({ profile: 'auto', preset: 'medium
   assert.match(game, /ROE\.shouldUpdate\('remote-position:'/,'interpolasi pemain jauh dijadwalkan');
   assert.match(game, /ROE\.shouldUpdate\('vendor:'/,'animasi pedagang dijadwalkan');
   assert.match(game, /ROE\.shouldUpdate\('remote-animation:'/,'animasi avatar jauh dijadwalkan');
-  assert.match(game, /bake\(g\);\s*\n\s*const branchLodMesh=g\.children\.find/, 'pohon menggabungkan mesh statis sebelum masuk scene sambil mempertahankan referensi LOD');
+  assert.match(game, /function createBatch\(geometry,material,count,castShadow,label\)[\s\S]*?new T\.InstancedMesh\(/, 'pohon menggunakan InstancedMesh untuk mengurangi draw call per chunk/spesies');
+  assert.match(game, /const batch=\{trunk:createBatch\([\s\S]*?lowCanopy:createBatch\(/, 'batch pohon memisahkan geometri high/low LOD');
+  assert.match(game, /function syncTreeVisual\(tree\)[\s\S]*?writeInstance\(b\.lowCanopy/, 'setiap pohon tetap punya indeks instans untuk tebang dan LOD independen');
   assert.match(game, /bake\(g\);g\.traverse/, 'tanaman menggabungkan mesh per material');
   assert.match(game, /if\(m&&m\.vertexColors\)g\.setAttribute\('color'/, 'vertex color daun tetap ada setelah batching');
   assert.match(game, /ACTIVE_TREE_SHAKES\.size\)return 0/, 'animasi pohon idle tidak memindai semua pohon');
   assert.match(shake, /function updateOne\(tree, dt\)/, 'tree shake menyediakan update per pohon');
 }
 
-console.log('raft-optimization-core: adaptive tiers, adjustable world visibility, distance-aware scheduling, batching integration, and idle tree culling PASS');
+console.log('raft-optimization-core: adaptive tiers, adjustable world visibility, distance-aware scheduling, instanced tree batching, LOD integration, and idle tree culling PASS');

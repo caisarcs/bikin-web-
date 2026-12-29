@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const raftSource = fs.readFileSync(path.join(__dirname, '../game/raft/js/raft.js'), 'utf8');
 const raftHtml = fs.readFileSync(path.join(__dirname, '../game/raft/index.html'), 'utf8');
+const startup = fs.readFileSync(path.join(__dirname, '../game/raft/js/startup-auth.js'), 'utf8');
 
 const base = {
   cells: ['0,0'], floors: ['0,0'], decks: [], fences: [],
@@ -38,7 +39,9 @@ assert.deepEqual(WORLD.mergeMissingProps([], existing), []);
 assert.match(raftSource, /const hs=\(\)=>\{const w=wsn\(\);w\.props=\(w\.props\|\|\[\]\)\.map\(p=>\{const q=\{\.\.\.p\};for\(const key of \['storage','crop','job','dryJob','cook','tank'\]\)delete q\[key\];return q\}\);return RAFT_WORLD_STATE\.signature\(w\)\}/, 'hash snapshot mengecualikan timer dan state item yang dikuasai server agar tidak memicu broadcast rakit berulang');
 assert.match(raftSource, /w\.props=RAFT_WORLD_STATE\.mergeMissingProps\(w\.props\|\|\[\],props\)/, 'snapshot remote diperlakukan sebagai sumber utama');
 assert.doesNotMatch(raftSource, /if\(o\[k\]!==undefined\)p\[k\]=o\[k\]/, 'state lokal lama tidak menimpa state server');
-assert.match(raftHtml, /world-state-core\.js[\s\S]*raft\.js/, 'helper dimuat sebelum gameplay');
+assert.match(raftHtml, /startup-auth\.js/, 'bootstrap auth mengendalikan urutan modul');
+const moduleOrder = Array.from(startup.matchAll(/[\"'](\.\/js\/[^\"']+|\.\/assets\/vendor\/[^\"']+|\.\/shaders\/[^\"']+)[\"']/g), m => m[1]);
+assert.ok(moduleOrder.indexOf('./js/world-state-core.js') < moduleOrder.indexOf('./js/raft.js?v=f1143-dense-instanced-hills-ground-fix'), 'helper dimuat sebelum gameplay');
 
 assert.match(raftSource, /decks:\[\.\.\.decks\]/, 'save dunia menyimpan dek lantai dua');
 assert.match(raftSource, /level:p\.level\|\|0/, 'save dunia menyimpan level bangunan');

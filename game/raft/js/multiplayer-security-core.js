@@ -17,7 +17,7 @@ const WEAPONS = Object.freeze({
   pedangbesi: Object.freeze({ damage: 36, range: 4, cooldown: 500 })
 });
 const MESSAGE_INTERVALS = Object.freeze({
-  s: 45, m: 90, h: 200, c: 400, vc: 300, V: 50, W: 250, S: 2500, P: 200, E: 350, T: 1200, IT: 180
+  s: 45, m: 90, h: 200, c: 400, A: 1000, vc: 300, V: 50, W: 250, S: 2500, P: 200, E: 350, T: 1200, IT: 180
 });
 
 function plainObject(value) {
@@ -68,15 +68,16 @@ function getWeaponRule(weapon, gear) {
 }
 function validStory(value) {
   return plainObject(value)
-    && Object.keys(value).every(key => key === 'D' || key === 'i' || key === 'r' || key === 'cut' || key === 'X')
+    && Object.keys(value).every(key => key === 'D' || key === 'i' || key === 'r' || key === 'cut' || key === 'X' || key === 'rv')
     && Number.isFinite(value.D) && value.D >= 0 && value.D <= 1e7
     && Number.isInteger(value.i) && value.i >= 0 && value.i <= 8
     && (value.X === undefined || (Number.isFinite(value.X) && value.X >= -48 && value.X <= 48))
+    && (value.rv === undefined || value.rv === 1 || value.rv === 2)
     && Array.isArray(value.r) && value.r.length <= 16
     && value.r.every(flag => flag === 0 || flag === 1 || flag === true || flag === false)
-    && (value.cut === undefined || (Array.isArray(value.cut) && value.cut.length <= 256 && new Set(value.cut).size === value.cut.length
+    && (value.cut === undefined || (Array.isArray(value.cut) && value.cut.length <= 740 && new Set(value.cut).size === value.cut.length
       && value.cut.every(key => {
-        if (typeof key !== 'string' || !/^(?:[0-9]|1[0-5]):(?:[0-9]|[1-9][0-9])$/.test(key)) return false;
+        if (typeof key !== 'string' || !/^(?:[0-9]|1[0-5]):[0-9]{1,3}$/.test(key)) return false;
         const [island, tree] = key.split(':').map(Number);
         return island < ISLAND_RADII.length && tree < ISLAND_TREE_COUNTS[island];
       })));

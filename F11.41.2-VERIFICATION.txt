@@ -1,0 +1,23 @@
+F11.41.2 VERIFICATION
+Date: 2026-12-29
+Baseline: raft-survival-F11.41.1-nav-hud-null-fix-full.zip
+
+SOURCE CHECKS
+- JavaScript syntax checks: game/raft/js/raft.js, game/raft/js/startup-auth.js, game/raft/js/shader-preloader.js, tests/raft-startup-auth-gate.test.js — PASS.
+- All 39 dynamically loaded module paths referenced by startup-auth.js exist — PASS.
+- Active game/raft/index.html has 110 IDs, no duplicate IDs — PASS.
+- All 87 IDs in the preserved F11.36-era world index baseline exist in the active game/raft/index.html — PASS.
+- Fallback exists for missing #ci chat input — PASS.
+- Auth gate remains before the game modules; module loading appears on the full-screen loading overlay after authentication — PASS.
+- Shader preload and main render-loop release happen only after the complete module list has loaded — PASS.
+- Cache-busting key is f11412-loading-screen-module-fix — PASS.
+
+AUTOMATED TESTS
+- All 76 commands listed in package.json's test script passed when run individually.
+- tests/server-integration.test.js passed when run separately with a longer process timeout; the initial 20-second batch timeout was not a test assertion failure.
+- Additional focused tests: raft-startup-auth-gate, raft-shader-preloader, raft-shader-registry, raft-interaction-ui, raft-multiplayer-connection, raft-global-scope, raft-online-only-render-fix, raft-error-logger, raft-error-log-copy, raft-diagnostics-settings, raft-error-screen, raft-item-recipes-load-order, island-world-core, raft-visual-upgrade-preload, world-state-core, raft-tree-shake-core, and raft-water-step-regression — PASS.
+
+ENVIRONMENT LIMITATION
+- Available Node runtime was v22.16.0. package.json declares engines: ^22.23.4 || ^24.22.1 || ^26.12.1.
+- Tests passed under the available runtime, but the environment does not match the declared Node engine range.
+- No live deployment, browser session, or Mali-G615 / other physical-device GPU test was performed.

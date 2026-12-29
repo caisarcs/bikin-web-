@@ -4,11 +4,12 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 const foliage = require('../game/raft/js/foliage-core.js');
+const islandWorld = require('../game/raft/js/island-world-core.js');
 const torch = require('../game/raft/js/torch-core.js');
 const graphicsCore = require('../game/raft/js/graphics-core.js');
 const raft = fs.readFileSync('game/raft/js/raft.js', 'utf8');
 const graphics = fs.readFileSync('game/raft/js/graphics.js', 'utf8');
-const html = fs.readFileSync('game/raft/index.html', 'utf8');
+const startup = fs.readFileSync('game/raft/js/startup-auth.js', 'utf8');
 const preloader = fs.readFileSync('game/raft/js/shader-preloader.js', 'utf8');
 const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
 
@@ -23,14 +24,16 @@ assert.equal(graphicsCore.PRESETS.low.colorGrade, 0, 'preset Low tetap tanpa gra
 assert.match(raft, /createPalmCanopy/, 'pohon pulau memakai canopy bercabang');
 assert.match(raft, /InstancedMesh/, 'ground foliage memakai instancing untuk menahan draw calls');
 assert.match(raft, /groundScatter/, 'sebaran tumbuhan dekoratif deterministik per pulau');
-assert.match(raft, /g\.scale\.setScalar\(treeScale\)/, 'ukuran pohon bervariasi pada semua sumbu');
+assert.match(raft, /g\.scale\.set\(treeScale\*shapeWidth,treeScale\*h\/9,treeScale\*\(1\.78-shapeWidth\)\)/, 'ukuran pohon bervariasi pada semua sumbu tanpa meregangkan proporsi');
 assert.match(raft, /createBranchingCanopy/, 'pohon berdaun lebar, pinus, dan bakau memakai geometri ranting procedural');
 assert.match(raft, /rockLayout/, 'setiap pulau mendapat sebaran batu procedural');
 assert.match(raft, /function makeIslandTerrain\(index,R\)/, 'pulau dibuat dari mesh terrain procedural');
 assert.match(raft, /IWC\.terrainHeight\(index,x,z\)/, 'mesh memakai heightfield deterministik yang sama dengan gameplay');
 assert.match(raft, /edgeR=R\*\.985/, 'tepi pulau memakai lereng tebing pesisir procedural');
 assert.match(raft, /shrubGeo=\[/, 'semak memiliki beberapa siluet instanced');
-assert.ok(html.indexOf('./js/foliage-core.js') < html.indexOf('./js/raft.js'), 'foliage core dimuat sebelum scene utama');
+assert.ok(startup.indexOf("'./js/foliage-core.js?v=f1143-dense-instanced-hills-ground-fix'") < startup.indexOf("'./js/raft.js?v=f1143-dense-instanced-hills-ground-fix'"), 'foliage core dimuat sebelum scene utama dan cache-nya diperbarui');
+assert.match(startup, /island-world-core\.js\?v=f1143-dense-instanced-hills-ground-fix/, 'height sampler terdeformasi tidak memakai cache versi lama');
+assert.match(startup, /island-model-loader\.js\?v=f1143-dense-instanced-hills-ground-fix/, 'loader GLB dan cekungan danau memakai cache versi baru');
 assert.match(preloader, /compileIncludingHidden/, 'shader preloader mengompilasi material objek tersembunyi');
 assert.match(preloader, /prepareSceneGeometry/, 'loading screen menyiapkan bounding geometry semua aset');
 assert.match(preloader, /prewarmAssets/, 'loading screen menjalankan hook pemanasan aset');
@@ -57,6 +60,14 @@ assert.ok(scatterA.shrubs.length >= 20, 'setiap pulau menerima semak dekoratif y
 assert.ok(scatterA.shrubs.every(p => p.variant >= 0 && p.variant <= 2 && p.scale >= .55 && Number.isFinite(p.y)), 'semak bervariasi bentuk dan ukurannya');
 assert.deepEqual(scatterA, scatterB, 'scatter vegetasi deterministik dan stabil antara klien');
 assert.ok(scatterA.grass.every(p => Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z) && p.scale > 0), 'posisi dan skala rumput valid');
+
+for (let island = 0; island < islandWorld.ACTIVE_ISLAND_COUNT; island++) {
+  const scatter = foliage.groundScatter(island, islandWorld.radii()[island]);
+  const points = [...scatter.grass, ...scatter.shrubs, ...scatter.beachGrass];
+  assert.ok(points.length > 100, `pulau ${island + 1} memiliki penutup tanah`);
+  assert.ok(points.every(point => islandWorld.isLand(island, point.x, point.z)), `rumput/semak pulau ${island + 1} tidak tumbuh di danau atau laut`);
+  assert.ok(points.every(point => Math.abs(point.y - islandWorld.terrainHeight(island, point.x, point.z) - .12) < .0011), `rumput/semak pulau ${island + 1} mengikuti elevasi terrain GLB`);
+}
 
 function el() {
   const classes = new Set();

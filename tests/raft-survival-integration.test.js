@@ -5,13 +5,14 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const html = read('game/raft/index.html');
+const startup = read('game/raft/js/startup-auth.js');
 const css = read('game/raft/css/raft.css');
 const game = read('game/raft/js/raft.js');
 const survival = read('game/raft/js/survival.js');
 const validation = read('game/raft/js/server-validation-core.js');
 
-assert.ok(html.indexOf('survival-core.js') < html.indexOf('survival.js'), 'core survival dimuat sebelum registrasi modul');
-assert.ok(html.indexOf('survival.js') < html.indexOf('raft.js'), 'integrasi survival dimuat sebelum game utama');
+assert.ok(startup.indexOf("'./js/survival-core.js'") < startup.indexOf("'./js/survival.js'"), 'core survival dimuat sebelum registrasi modul');
+assert.ok(startup.indexOf("'./js/survival.js'") < startup.indexOf("'./js/raft.js?v=f1143-dense-instanced-hills-ground-fix'"), 'integrasi survival dimuat sebelum game utama');
 assert.doesNotMatch(html, /id="bs"|id="bst"|id="bSprint"/, 'meter stamina dan tombol petir tidak ditampilkan di HUD');
 assert.doesNotMatch(css, /#bSprint\{|\.fs\{/, 'style khusus bar/tombol stamina tidak ada');
 assert.match(game, /SURVIVAL\.advance\(st,dt/);

@@ -147,6 +147,16 @@ for (let hit = 2; hit <= 5; hit++) {
   assert.equal(result.ok, true);
 }
 assert.equal(treeMap['0:0'].cut, true);
+// Every currently playable island uses the same server-authoritative harvest slots,
+// including trees on the imported/external island models.
+for (let island = 0; island < IslandWorld.ACTIVE_ISLAND_COUNT; island++) {
+  const spec = IslandWorld.treeLayout(island)[0];
+  const position = { x: Math.cos(spec.angle) * spec.radius, z: Math.sin(spec.angle) * spec.radius };
+  const result = World.applyTreeChop({}, stateFrom({ kapak: 1 }),
+    { island, slot: 0, weapon: 'kapak' }, { position, random: () => .99, capacity: 5000 });
+  assert.equal(result.ok, true, `pohon dari pulau aktif ${island + 1} bisa ditebang oleh server`);
+  assert.equal(result.treeUpdate.island, island, `hasil panen tersinkron ke pulau ${island + 1}`);
+}
 assert.equal(Inventory.count(treeLedger.state, 'kayu'), 8, 'pohon memberi delapan kayu dalam lima hit');
 assert.equal(treeLedger.state.slots.find(slot => slot.id === 'kapak').durability, Items.items.kapak.durability - 5);
 assert.equal(Transactions.apply(treeLedger, { ...treeReq, requestId: 'tree-hit-request-06', baseRevision: treeLedger.state.revision }, {

@@ -7,13 +7,17 @@
   const bar = documentRef && documentRef.getElementById('raftShaderLoadBar');
   const percent = documentRef && documentRef.getElementById('raftShaderLoadPercent');
   const retryButton = documentRef && documentRef.getElementById('raftShaderRetry');
+  const title = documentRef && documentRef.getElementById('raftShaderLoadTitle');
   const state = { ready: false, promise: null, context: null, error: null, loopStarted: false };
 
   function updateProgress(value, message, failed) {
     const amount = Math.max(0, Math.min(100, Math.round(value)));
+    // Reserve the first 35% for authenticated module loading; shader/world warmup owns 35–100%.
+    const displayAmount = Math.min(100, Math.max(35, Math.round(35 + amount * 0.65)));
     if (status) status.textContent = message;
-    if (bar) bar.style.width = amount + '%';
-    if (percent) percent.textContent = amount + '%';
+    if (bar) bar.style.width = displayAmount + '%';
+    if (percent) percent.textContent = displayAmount + '%';
+    if (title && !failed) title.textContent = 'Menyiapkan Dunia 3D dan Shader';
     if (overlay) {
       overlay.hidden = false;
       overlay.classList.toggle('is-failed', !!failed);

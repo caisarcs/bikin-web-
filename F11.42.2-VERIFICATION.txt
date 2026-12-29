@@ -1,0 +1,34 @@
+Raft Survival F11.42.2 verification record
+Date: 2026-12-29
+Baseline: raft-survival-F11.42.1-five-island-mint-models-full.zip
+
+IMPLEMENTED
+- Radio Tower lake basin: real GLB terrain vertex deformation plus separate water surface; lake area excluded from land placement.
+- GLB source heightmap sampling now inverts the same biome-specific X/Z and height deformation used by the client renderer, aligning tree/resource/structure placement with rendered terrain.
+- Tree layout rejects low shoreline locations and excessively steep local slopes.
+- Ground scatter checks the land mask and terrain height, preventing grass and shrubs from appearing in the lake/sea.
+- Static merged GLB Plants mesh is skipped. All visible tree models on the active islands are the runtime Raft trees with per-island/per-slot identity, server-authoritative chopping and persistence.
+- Tree shadow camera extent expanded to +/-48; caster LOD max range 46; tree trunk/branches/leaves cast and receive shadows.
+- Cache-busting changed for the updated JS modules.
+
+TESTS
+- `npm test`: PASS (complete configured repository test chain).
+- `node tests/island-model-loader.test.js`: PASS.
+- `node tests/island-model-assets.test.js`: PASS.
+- `node tests/island-world-core.test.js`: PASS.
+- `node tests/raft-visual-upgrade-preload.test.js`: PASS.
+- `node tests/raft-tree-controls.test.js`: PASS.
+- `node tests/render-lod-core.test.js`: PASS.
+- `node tests/raft-world-authority-core.test.js`: PASS.
+- `node tests/server-integration.test.js`: PASS (included in npm test).
+
+RUNTIME ENVIRONMENT / LIMITS
+- Node.js v22.16.0; package.json declares ^22.23.4 || ^24.22.1 || ^26.12.1.
+- No interactive browser render, Android device, Mali-G615 MC2 GPU, FPS, or production deployment test performed.
+- Therefore this record proves source-level and automated regression checks, not final visual appearance or real-device shadow performance.
+
+PRESERVATION
+- Built from the complete F11.42.1 archive.
+- All original archive paths retained; no baseline file removed.
+- `node_modules/`, `data/`, backups, notes, documentation, and non-Raft pages are retained.
+- No dependency install/update was performed; package manifests and lock file remain unchanged.

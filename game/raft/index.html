@@ -5,16 +5,42 @@
 <link rel="stylesheet" href="./css/raft.css">
     <link rel="stylesheet" href="/assets/css/fullscreen.css">
 </head><body>
-<div id="raftShaderLoading" class="raft-shader-loading" role="status" aria-live="polite" aria-label="Memuat geometri, tekstur GPU, shader, dan frame pemanasan Raft">
+<div id="raftAuthGate" role="dialog" aria-modal="true" aria-labelledby="raftAuthTitle">
+  <section class="raft-auth-card">
+    <div class="raft-auth-mark" aria-hidden="true">🛶</div>
+    <div class="raft-auth-eyebrow">RAFT SURVIVAL · MULTIPLAYER</div>
+    <h1 id="raftAuthTitle">Masuk ke Dunia Raft</h1>
+    <p id="raftAuthStatus" class="raft-auth-status" role="status" aria-live="polite">Memeriksa sesi akun…</p>
+    <form id="raftAuthForm" novalidate>
+      <label id="raftAuthUserWrap"><span>Nama akun</span><input id="raftAuthUser" name="username" maxlength="16" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Nama akun"></label>
+      <label id="raftAuthOldWrap" hidden><span>Password saat ini</span><input id="raftAuthOld" name="oldPassword" type="password" maxlength="128" autocomplete="current-password" placeholder="Password saat ini"></label>
+      <label id="raftAuthPassWrap"><span id="raftAuthPassLabel">Password</span><input id="raftAuthPass" name="password" type="password" maxlength="128" autocomplete="current-password" placeholder="Password"></label>
+      <label id="raftAuthConfirmWrap" hidden><span>Ulangi password baru</span><input id="raftAuthConfirm" name="confirmPassword" type="password" maxlength="128" autocomplete="new-password" placeholder="Konfirmasi password"></label>
+      <p id="raftAuthHint" class="raft-auth-hint">Gunakan akun yang sudah terdaftar.</p>
+      <button id="raftAuthSubmit" type="submit">Masuk</button>
+      <button id="raftAuthToggle" type="button" class="raft-auth-toggle">Belum punya akun? Daftar</button>
+      <button id="raftAuthRetry" type="button" class="raft-auth-toggle" hidden>Coba periksa lagi</button>
+    </form>
+  </section>
+</div>
+<div id="raftShaderLoading" class="raft-shader-loading" hidden role="status" aria-live="polite" aria-label="Memuat geometri, tekstur GPU, shader, dan frame pemanasan Raft">
   <div class="raft-shader-loading-card">
     <div class="raft-shader-loading-kicker">RAFT SURVIVAL · THREE.JS R128</div>
-    <div class="raft-shader-loading-title">Memuat Seluruh Dunia</div>
+    <div id="raftShaderLoadTitle" class="raft-shader-loading-title">Memuat Seluruh Dunia</div>
     <div id="raftShaderLoadStatus" class="raft-shader-loading-status">Menyiapkan aset dunia, tekstur, dan shader…</div>
     <div class="raft-shader-loading-track"><span id="raftShaderLoadBar"></span></div>
     <div class="raft-shader-loading-meta"><span>GEOMETRI · TEKSTUR GPU · SHADER</span><b id="raftShaderLoadPercent">0%</b></div>
     <button id="raftShaderRetry" type="button" hidden>Coba Lagi</button>
   </div>
 </div>
+<div id="nav" role="status" aria-live="polite"></div>
+<div id="nt" aria-live="polite"></div><div id="en" role="dialog" aria-modal="true"></div>
+<div id="wp" aria-live="polite"></div><div id="cl2" aria-live="polite"></div>
+<input id="ci" maxlength="120" placeholder="Ketik pesan lalu Enter" aria-label="Pesan chat">
+<button class="mb ib" id="ma" aria-label="Serang" title="Serang"></button>
+<button class="mb ib" id="bChop" aria-label="Tebang pohon" title="Tebang pohon"></button>
+<button class="mb ib" id="mg2" aria-label="Ganti senjata" title="Ganti senjata"></button>
+<button class="mb ib" id="mc" aria-label="Buka chat" title="Buka chat"></button>
 <div id="tz"></div><div id="uw"></div><div id="rot">📱↔️<br>Putar HP ke mode lanskap<br>untuk bermain</div>
 <div id="hud"><div id="bars"><div id="pf"><div><img id="pfi" alt=""></div></div><div id="bc"><div class="bar"><em></em><span class="tk"><i id="bh" class="fr"></i><b id="bht"></b></span></div><div class="bar"><em></em><span class="tk"><i id="bw" class="fb"></i><b id="bwt"></b></span></div><div class="bar"><em></em><span class="tk"><i id="bf" class="fg"></i><b id="bft"></b></span></div></div></div>
 <div id="cr"></div><div id="tw"></div><div id="fear"></div><div id="ts"></div>
@@ -35,43 +61,6 @@
 <div id="mpv"><canvas id="mpc" width="340" height="416"></canvas></div>
 <div id="mfb"><div id="mft"></div><div id="mfh"><span id="mcf">KONFIRMASI <b class="gb">A</b> ATAU <b class="kb">⏎</b></span><span>/</span><span id="mbk">KEMBALI <b class="gb b">B</b> ATAU <b class="kb">ESC</b></span></div></div></div></div>
 
-<script src="./js/error-log-core.js"></script>
-<script src="./js/error-logger.js"></script>
-<script src="./assets/vendor/three.r128.min.js"></script>
-<script src="./js/three-fallback.js"></script>
-<script src="./js/core.js"></script>
-<script src="./js/items.js"></script><script src="./js/item-system-core.js"></script><script src="./js/item-inventory-core.js"></script><script src="./js/torch-core.js"></script><script src="./js/item-recipes-core.js"></script><script src="./js/building.js"></script><script src="./js/worldtime.js"></script><script src="./js/survival-core.js"></script><script src="./js/survival.js"></script>
-<script src="./js/underwater.js"></script><script src="./js/npc.js"></script><script src="./js/island-world-core.js"></script><script src="./js/islands.js"></script><script src="./js/multiplayer.js"></script>
-
-<div id="nav"></div><div id="nt"></div><div id="en"></div>
-
-
-<div id="wp"></div><div id="cl2"></div><input id="ci" maxlength="120" placeholder="Ketik pesan lalu Enter"><button class="mb ib" id="ma" aria-label="Serang" title="Serang"></button><button class="mb ib" id="bChop" aria-label="Tebang pohon" title="Tebang pohon"></button><button class="mb ib" id="mg2" aria-label="Ganti senjata" title="Ganti senjata"></button><button class="mb ib" id="mc" aria-label="Buka chat" title="Buka chat"></button>
-
-
-
-
-
-
-
-<script src="./js/graphics-core.js"></script>
-<script src="./js/pbr-core.js"></script>
-<script src="./js/graphics.js"></script>
-<script src="./js/demolition-core.js"></script>
-<script src="./js/navigation-core.js"></script>
-<script src="./js/hazard-core.js"></script>
-<script src="./js/world-state-core.js"></script>
-<script src="./js/player-state-core.js"></script>
-<script src="./js/shark-motion-core.js"></script>
-<script src="./js/tree-shake-core.js"></script>
-<script src="./js/foliage-core.js"></script>
-<script src="./shaders/sky.js"></script>
-<script src="./js/shader-preloader.js"></script>
-<script src="./js/raft-optimization-core.js"></script>
-<script src="./js/render-lod-core.js"></script>
-<script src="./js/raft.js"></script>
-<script src="./js/death-core.js"></script>
-<script src="./js/f10.2-world.js"></script>
-
 <script src="/assets/js/fullscreen.js" defer></script>
+<script src="./js/startup-auth.js?v=f1143-dense-instanced-hills-ground-fix" defer></script>
 </body></html>

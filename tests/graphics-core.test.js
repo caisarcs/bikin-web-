@@ -27,6 +27,13 @@ t('enum: valid / tak valid', c('shadowQuality', 2) === 2 && c('shadowQuality', 7
 t('bool: variasi', c('motionBlur', true) === 1 && c('motionBlur', '1') === 1 && c('lensFlare', false) === 0 && c('lensFlare', 0) === 0 && c('lensFlare', 'x') === 1 && c('motionBlur', 2) === 0 && c('adaptiveResolution', undefined) === 1);
 t('kunci tak dikenal -> undefined', c('vsync', 1) === undefined);
 
+// Anisotropy capability probe must never crash texture creation.
+t('anisotropy renderer penuh dibatasi sesuai ceiling', core.maxAnisotropy({ capabilities: { getMaxAnisotropy: () => 16 } }, 4) === 4);
+t('anisotropy renderer level rendah tetap dipakai', core.maxAnisotropy({ capabilities: { getMaxAnisotropy: () => 2 } }, 4) === 2);
+t('anisotropy renderer null / capability hilang fallback 1', core.maxAnisotropy(null, 4) === 1 && core.maxAnisotropy({}, 4) === 1);
+t('anisotropy probe yang melempar fallback 1', core.maxAnisotropy({ capabilities: { getMaxAnisotropy() { throw new Error('no GL'); } } }, 4) === 1);
+t('anisotropy NaN / nol / ceiling tidak valid fallback aman', core.maxAnisotropy({ capabilities: { getMaxAnisotropy: () => NaN } }, 4) === 1 && core.maxAnisotropy({ capabilities: { getMaxAnisotropy: () => 8 } }, 0) === 1);
+
 // 3. normalizeConfig
 const D = core.defaultConfig(false), DM = core.defaultConfig(true);
 t('default desktop = Auto/High fallback, HP = Auto/Medium fallback, fps 0', D.profile === 'auto' && DM.profile === 'auto' && D.preset === 'high' && DM.preset === 'medium' && D.fps === 0 && DM.fps === 60 && D.v === 5 && eq(D.custom, core.PRESETS.high));
@@ -78,12 +85,12 @@ t('adaptive mobile menjaga resolusi minimum .85x', core.adaptiveFloor(1.5, true)
 t('capture refleksi berhenti saat belum mulai atau gameplay sedang jeda/menu', !core.shouldCaptureReflection(false, () => true) && !core.shouldCaptureReflection(true, () => false));
 t('capture refleksi tetap jalan saat gameplay aktif dan kompatibel tanpa callback active', core.shouldCaptureReflection(true, () => true) && core.shouldCaptureReflection(true));
 { const graphics = fs.readFileSync('game/raft/js/graphics.js', 'utf8'), raft = fs.readFileSync('game/raft/js/raft.js', 'utf8');
-  t('refleksi planar dinonaktifkan sementara untuk mengurangi beban GPU', /FX\.rf = 0/.test(graphics) && /cur\.reflection = 0/.test(graphics));
+  t('level refleksi mengikuti konfigurasi preset dan tidak dipaksa mati', /FX\.rf = cur\.reflection \| 0/.test(graphics) && !/cur = Core\.resolve\(resolvedConfig\(\)\); cur\.reflection = 0/.test(graphics));
   t('Raft menyediakan active callback yang berhenti saat pause/menu', /active:\(\)=>started&&!paused&&!menu/.test(raft));
-  t('jalur refleksi planar lama tetap tersedia untuk pemulihan nanti tetapi tidak dipanggil pada build ini', /new T\.WebGLRenderTarget/.test(graphics) && /capturePlanarReflection/.test(graphics) && /FX\.rf = 0/.test(graphics) && !/new T\.CubeCamera/.test(graphics));
-  t('shader air memproyeksikan refleksi memakai matrix kamera cermin', /Core\.patchWaterReflectionShader\(shader, reflectionUniforms\)/.test(graphics) && typeof core.patchWaterReflectionShader === 'function');
+  t('refleksi planar memakai render target dan tidak membuat cubemap enam sisi', /new T\.WebGLRenderTarget/.test(graphics) && /capturePlanarReflection/.test(graphics) && /FX\.rf = cur\.reflection \| 0/.test(graphics) && !/new T\.CubeCamera/.test(graphics));
+  t('shader air memproyeksikan refleksi dan permukaan prosedural', /Core\.patchWaterReflectionShader\(shader, reflectionUniforms\)/.test(graphics) && /Core\.patchWaterSurfaceShader\(shader, waterUniforms\)/.test(graphics) && typeof core.patchWaterSurfaceShader === 'function');
   t('refleksi tidak memantulkan mesh air sendiri dan memulihkan target/viewport', /water\.visible = false/.test(graphics) && /R\.setRenderTarget\(previousTarget \|\| null\)/.test(graphics) && /R\.setViewport\(previousViewport\)/.test(graphics));
-  t('scheduler refleksi dihapus; scan material hanya saat surface relief aktif', /if \(FX\.px \|\| pending\) fxTick\(\)/.test(graphics) && !/setInterval\(fxTick/.test(graphics));
+  t('scheduler refleksi berjalan berkala dan hanya saat gameplay aktif', /if \(FX\.rf \|\| FX\.px \|\| pending\) fxTick\(\)/.test(graphics) && /coarse\(\) \? 2600 : 1500/.test(graphics) && !/setInterval\(fxTick/.test(graphics));
   t('UI grafis menyediakan resolusi persen dan slider jarak render', /Resolusi render/.test(graphics) && /Core\.resolutionPercent/.test(graphics) && /Core\.resolutionScale\(t\.value\)/.test(graphics) && /Jarak render dunia/.test(graphics) && /setRenderDistance/.test(graphics) && /RNG\('renderDistance'/.test(graphics));
 }
 
@@ -122,5 +129,7 @@ r = runA({ fpsAt: () => 20, cap: .5, start: .5 }); t('adaptif: Very Low (batas .
 r = runA({ fpsAt: () => 30, secs: 3.5 }); t('adaptif: tak ada perubahan dalam 4 dtk pertama', r.ch.length === 0);
 { const a = core.createAdaptive(); a.reset(0, 4000); let hit = null; let now = 0; for (let i = 0; i < 400; i++) { now += 33.3; if (i === 100) a.idle(); const x = a.sample(now, { pr: 1.5, cap: 1.5, floor: .6, target: 60 }); if (x && !hit) hit = now; } t('adaptif: idle() mereset jendela (perubahan baru setelah jendela penuh 1,5 dtk sejak idle)', hit !== null && hit >= 3330 + 1500 - 40, hit); }
 t('adaptiveTarget', core.adaptiveTarget(0) === 60 && core.adaptiveTarget(30) === 30 && core.adaptiveTarget(120) === 60 && core.adaptiveTarget(45) === 45);
+
+{ const raft = fs.readFileSync('game/raft/js/raft.js', 'utf8'); t('raft tidak lagi memanggil capability anisotropy mentah dan material terrain tidak shadow renderer', !/\.capabilities\.getMaxAnisotropy\(/.test(raft) && /function islandTerrainMaterial\(index,islandRadius,biome\)/.test(raft) && /maxTextureAnisotropy\(4\)/.test(raft)); }
 
 console.log('graphics-core: lulus ' + pass + ', gagal ' + fail); bad.forEach(b => console.log('  GAGAL: ' + b)); process.exit(fail ? 1 : 0);

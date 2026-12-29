@@ -29,8 +29,9 @@ assert.doesNotMatch(patch, /code\s*==\s*['"]KeyF['"]\)\s*chop\(\)/,
   'F tidak lagi memicu tebang');
 assert.match(source, /code=='KeyF'\)atk\(\)/,
   'F tetap menjadi tombol serang');
-assert.match(html, /id="bChop"/,
-  'ada tombol tebang mobile yang terpisah');
+assert.match(html, /startup-auth\.js/, 'gameplay dimuat setelah gerbang autentikasi');
+assert.match(source, /bi\('bChop','axe','Tebang pohon'\)/,
+  'modul gameplay membangun tombol tebang mobile terpisah setelah autentikasi');
 assert.match(patch, /\$e\(['"]bChop['"]\).*addEventListener\(['"]click['"],chop\)/,
   'tombol mobile khusus menjalankan tebang');
 assert.doesNotMatch(patch, /ma\.addEventListener\(['"]click['"],chop\)/,
@@ -38,4 +39,14 @@ assert.doesNotMatch(patch, /ma\.addEventListener\(['"]click['"],chop\)/,
 assert.match(css, /#bChop\s*\{/,
   'tombol tebang mobile punya posisi khusus');
 
-console.log('raft-tree-controls: 10 pemeriksaan lulus');
+
+assert.match(source, /function createBatch\(geometry,material,count,castShadow,label\)[\s\S]*?mesh\.castShadow=!!castShadow;mesh\.receiveShadow=!!castShadow/, 'batch InstancedMesh mengaktifkan bayangan pada geometri high LOD');
+assert.match(source, /trunk:createBatch\(geo\.trunk,tm,count,true,'high-trunk'\)/, 'batang high LOD menjadi shadow caster dan receiver');
+assert.match(source, /branches:createBatch\(geo\.branches,branchMat,count,true,'high-branches'\)/, 'cabang high LOD menghasilkan dan menerima bayangan');
+assert.match(source, /leaves:createBatch\(geo\.leaves,lm,count,true,'high-leaves'\)/, 'kanopi daun high LOD menghasilkan dan menerima bayangan');
+assert.match(source, /lowCanopy:createBatch\(geo\.low,lowMat,count,false,'low-canopy'\)/, 'LOD pohon jauh mengurangi biaya shadow map');
+assert.match(source, /left:-48,right:48,top:48,bottom:-48/, 'frustum bayangan mengikuti area gameplay lebih luas');
+assert.match(source, /const half=48/, 'pusat shadow map memakai extent yang sama dengan frustum');
+assert.match(source, /Math\.max\(28,Math\.min\(46,/, 'LOD caster menjaga pohon dekat tetap berada dalam shadow map tanpa membebani seluruh pulau');
+
+console.log('raft-tree-controls: kontrol tebang, pohon InstancedMesh dan shadow LOD PASS');

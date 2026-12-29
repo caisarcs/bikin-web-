@@ -11,6 +11,7 @@ const MPSEC = require('./game/raft/js/multiplayer-security-core.js');
 const { readJsonFile, writeJsonAtomic } = require('./game/raft/js/persistence-core.js');
 const WebSocketFrames = require('./game/raft/js/websocket-frame-core.js');
 const IslandWorld = require('./game/raft/js/island-world-core.js');
+const ACTIVE_ISLAND_COUNT = IslandWorld.ACTIVE_ISLAND_COUNT || 5;
 const MobLoot = require('./game/raft/js/mob-loot-core.js');
 const Fauna = require('./game/raft/js/fauna-database.js');
 const FaunaPopulation = require('./game/raft/js/fauna-population-core.js');
@@ -25,6 +26,8 @@ const ItemDropVisibility = require('./game/raft/js/item-drop-visibility-core.js'
 const WorldAuthority = require('./game/raft/js/raft-world-authority-core.js');
 const SharkTargets = require('./game/raft/js/shark-target-core.js');
 const SharkMotion = require('./game/raft/js/shark-motion-core.js');
+const AuthCore = require('./game/raft/js/raft-auth-core.js');
+const AdminCore = require('./game/raft/js/raft-admin-core.js');
 const BlockBlast = require('./game/block-blast/engine.js');
 fs.mkdirSync(DATA, { recursive: true });
 const rd = (f, d) => readJsonFile(DATA, f, d);
@@ -62,9 +65,9 @@ if (rawWorld.e !== undefined && (!Array.isArray(rawWorld.e) || rawWorld.e.length
 if (rawWorld.deaths !== undefined && !Array.isArray(rawWorld.deaths)) throw new Error('world.json memiliki daftar peti kematian tidak valid; save dipertahankan.');
 if (rawWorld.itemDrops !== undefined && !Array.isArray(rawWorld.itemDrops)) throw new Error('world.json memiliki daftar item drop tidak valid; save dipertahankan.');
 const validHarvestMap = (value, max = 512, tree = false) => value === undefined || (!!value && typeof value === 'object' && !Array.isArray(value)
-  && Object.keys(value).length <= max && Object.entries(value).every(([key, row]) => /^\d{1,2}:\d{1,2}$/.test(key)
+  && Object.keys(value).length <= max && Object.entries(value).every(([key, row]) => /^\d{1,2}:\d{1,3}$/.test(key)
     && (tree ? !!row && Number.isInteger(row.hits) && row.hits >= 1 && row.hits <= 5 && typeof row.cut === 'boolean' && row.cut === (row.hits >= 5) : row === true)));
-if (!validHarvestMap(rawWorld.harvestedTrees, 512, true) || !validHarvestMap(rawWorld.harvestedFlora, 512, false)) throw new Error('world.json memiliki status panen lingkungan tidak valid; save dipertahankan.');
+if (!validHarvestMap(rawWorld.harvestedTrees, 740, true) || !validHarvestMap(rawWorld.harvestedFlora, 512, false)) throw new Error('world.json memiliki status panen lingkungan tidak valid; save dipertahankan.');
 const rawFauna = rawWorld.fauna;
 if (rawFauna !== undefined && !FaunaPopulation.validateSnapshot(rawFauna, IslandWorld.allIslands().length)) throw new Error('world.json memiliki populasi fauna tidak valid; save dipertahankan.');
 const rawShark = rawWorld.shark === undefined ? {} : rawWorld.shark;
@@ -148,6 +151,66 @@ function sanitiseItemGear(gear, state) {
 const ck = h => Object.fromEntries(String(h || '').split(';').map(s => s.trim().split('=')).filter(a => a[0]).map(a => [a[0], a.slice(1).join('=')]));
 const okId = s => /^[a-f0-9]{24}$/.test(s || '');
 
+// ===== Akun Raft dan sesi autentikasi =====
+const accountRaw = rd('accounts.json', { v: 1, accounts: {} });
+if (!accountRaw || typeof accountRaw !== 'object' || Array.isArray(accountRaw)
+  || accountRaw.v !== 1 || !accountRaw.accounts || typeof accountRaw.accounts !== 'object' || Array.isArray(accountRaw.accounts)) {
+  throw new Error('accounts.json memiliki struktur tidak valid; file dipertahankan dan server dihentikan.');
+}
+const accounts = Object.create(null), accountByName = new Map(), authSessions = new Map();
+for (const [uid, account] of Object.entries(accountRaw.accounts)) {
+  if (!AuthCore.validStoredAccount(uid, account)) throw new Error(`Akun Raft ${String(uid).slice(0, 8)} rusak; accounts.json dipertahankan.`);
+  const key = account.username.toLocaleLowerCase('en-US');
+  if (accountByName.has(key)) throw new Error(`Nama akun ganda (${account.username}); accounts.json dipertahankan.`);
+  accounts[uid] = { ...account }; accountByName.set(key, accounts[uid]);
+}
+const persistAccounts = () => writeJsonAtomic(DATA, 'accounts.json', { v: 1, accounts });
+const allowDefaultAdmin = AdminCore.allowDefaultAdmin(process.env);
+const configuredAdminPassword = process.env.RAFT_ADMIN_PASSWORD;
+if (configuredAdminPassword && !AuthCore.passwordValid(configuredAdminPassword, 10)) throw new Error('RAFT_ADMIN_PASSWORD harus 10–128 karakter.');
+let authPolicyChanged = false;
+// Existing default admin accounts follow the same environment policy after an update.
+for (const account of Object.values(accounts)) {
+  if (account.role !== 'admin' || account.username !== 'admin' || !AuthCore.verifyPassword('admin', account.passwordHash)) continue;
+  const required = !allowDefaultAdmin;
+  if (account.mustChangePassword !== required) { account.mustChangePassword = required; authPolicyChanged = true; }
+}
+if (![...accountByName.values()].some(row => row.role === 'admin')) {
+  const uid = crypto.randomBytes(12).toString('hex');
+  const bootstrapPassword = configuredAdminPassword || 'admin';
+  const admin = { uid, username: 'admin', role: 'admin', passwordHash: AuthCore.hashPassword(bootstrapPassword),
+    mustChangePassword: !configuredAdminPassword && !allowDefaultAdmin, createdAt: Date.now() };
+  accounts[uid] = admin; accountByName.set('admin', admin); authPolicyChanged = true;
+}
+if (authPolicyChanged) persistAccounts();
+if (allowDefaultAdmin && !configuredAdminPassword) console.warn('[Raft Auth] MODE PENGUJIAN: login admin/admin aktif. Sebelum rilis publik, jalankan dengan NODE_ENV=production dan set RAFT_ADMIN_PASSWORD.');
+let seededAccountProfiles = false;
+for (const account of Object.values(accounts)) {
+  if (!players[account.uid]) { players[account.uid] = { n: account.username, me: null }; seededAccountProfiles = true; }
+  else if (players[account.uid].n !== account.username) players[account.uid].n = account.username;
+}
+if (seededAccountProfiles) save();
+const authRate = new Map();
+function allowAuthAttempt(req) {
+  const ip = String(req.ip || req.socket?.remoteAddress || 'unknown'), now = Date.now();
+  const row = authRate.get(ip) || { at: now, count: 0 };
+  if (now - row.at > 15 * 60 * 1000) { row.at = now; row.count = 0; }
+  row.count++; authRate.set(ip, row);
+  if (authRate.size > 2000) for (const [key, value] of authRate) if (now - value.at > 30 * 60 * 1000) authRate.delete(key);
+  return row.count <= 12;
+}
+const sessionKey = token => crypto.createHash('sha256').update(String(token)).digest('hex');
+function setRaftSession(req, res, account) {
+  const token = crypto.randomBytes(32).toString('base64url'), expiresAt = Date.now() + 30 * 86400 * 1000;
+  authSessions.set(sessionKey(token), { uid: account.uid, expiresAt });
+  res.cookie('raft_session', token, { maxAge: 30 * 86400 * 1000, httpOnly: true, sameSite: 'strict', secure: !!req.secure, path: '/' });
+}
+function accountPublic(account) { return { username: account.username, role: account.role, isAdmin: account.role === 'admin', mustChangePassword: account.mustChangePassword }; }
+function sameOriginMutation(req, res, next) {
+  if (!MPSEC.sameOrigin(req.headers.origin, req.headers.host, ALLOWED_ORIGINS)) return res.status(403).json({ error: 'Origin tidak diizinkan.' });
+  next();
+}
+
 // ===== Block Blast leaderboard (terpisah dari save Raft) =====
 const BB_FILE = 'block-blast-leaderboard.json';
 const bbRaw = rd(BB_FILE, { v: 1, players: {} });
@@ -205,6 +268,73 @@ app.use((req, res, next) => {
   next();
 });
 app.use(express.json({ limit: '8kb', strict: true }));
+
+app.use((req, _res, next) => {
+  const token = ck(req.headers.cookie).raft_session;
+  if (typeof token === 'string' && /^[A-Za-z0-9_-]{43}$/.test(token)) {
+    const key = sessionKey(token), session = authSessions.get(key);
+    if (session && session.expiresAt > Date.now()) {
+      const account = accounts[session.uid];
+      if (account) { req.raftAccount = account; req.raftUid = account.uid; }
+      else authSessions.delete(key);
+    } else if (session) authSessions.delete(key);
+  }
+  next();
+});
+app.get('/api/raft/auth/me', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (!req.raftAccount) return res.status(401).json({ authenticated: false });
+  res.json({ authenticated: true, account: accountPublic(req.raftAccount) });
+});
+app.post('/api/raft/auth/login', sameOriginMutation, (req, res) => {
+  if (!allowAuthAttempt(req)) return res.status(429).json({ error: 'Terlalu banyak percobaan. Coba lagi 15 menit.' });
+  const username = AuthCore.normalizeUsername(req.body?.username), password = req.body?.password;
+  const account = username && accountByName.get(username.toLocaleLowerCase('en-US'));
+  if (!account || !AuthCore.verifyPassword(password, account.passwordHash)) return res.status(401).json({ error: 'Nama akun atau password salah.' });
+  setRaftSession(req, res, account);
+  res.set('Cache-Control', 'no-store').json({ ok: true, account: accountPublic(account) });
+});
+app.post('/api/raft/auth/register', sameOriginMutation, (req, res) => {
+  if (!allowAuthAttempt(req)) return res.status(429).json({ error: 'Terlalu banyak percobaan. Coba lagi 15 menit.' });
+  const username = AuthCore.normalizeUsername(req.body?.username), password = req.body?.password;
+  if (!username) return res.status(400).json({ error: 'Nama akun 3–16 karakter: huruf, angka, titik, garis bawah, atau strip.' });
+  if (username.toLowerCase() === 'admin') return res.status(409).json({ error: 'Nama admin sudah disediakan.' });
+  if (!AuthCore.passwordValid(password, 8)) return res.status(400).json({ error: 'Password harus 8–128 karakter.' });
+  if (accountByName.has(username.toLocaleLowerCase('en-US'))) return res.status(409).json({ error: 'Nama akun sudah dipakai.' });
+  const uid = crypto.randomBytes(12).toString('hex');
+  const account = { uid, username, role: 'player', passwordHash: AuthCore.hashPassword(password), mustChangePassword: false, createdAt: Date.now() };
+  accounts[uid] = account; accountByName.set(username.toLocaleLowerCase('en-US'), account);
+  const legacy = players[req.blockBlastId];
+  if (legacy && legacy.n.toLocaleLowerCase('en-US') === username.toLocaleLowerCase('en-US')) {
+    players[uid] = { n: username, me: legacy.me, inventoryState: legacy.inventoryState, itemTransactionReceipts: legacy.itemTransactionReceipts || [] };
+  } else players[uid] = { n: username, me: null };
+  try { persistAccounts(); save(); }
+  catch (error) {
+    delete accounts[uid]; accountByName.delete(username.toLocaleLowerCase('en-US')); delete players[uid];
+    return res.status(500).json({ error: 'Akun gagal disimpan. Data lama tidak dihapus.' });
+  }
+  setRaftSession(req, res, account);
+  res.status(201).set('Cache-Control', 'no-store').json({ ok: true, account: accountPublic(account) });
+});
+app.post('/api/raft/auth/change-password', sameOriginMutation, (req, res) => {
+  const account = req.raftAccount;
+  if (!account) return res.status(401).json({ error: 'Login ulang terlebih dahulu.' });
+  const oldPassword = req.body?.oldPassword, newPassword = req.body?.newPassword;
+  if (!AuthCore.verifyPassword(oldPassword, account.passwordHash)) return res.status(401).json({ error: 'Password lama salah.' });
+  const min = account.role === 'admin' ? 10 : 8;
+  if (!AuthCore.passwordValid(newPassword, min)) return res.status(400).json({ error: `Password baru minimal ${min} karakter dan maksimal 128 karakter.` });
+  const previous = account.passwordHash, oldFlag = account.mustChangePassword;
+  account.passwordHash = AuthCore.hashPassword(newPassword); account.mustChangePassword = false;
+  try { persistAccounts(); }
+  catch (error) { account.passwordHash = previous; account.mustChangePassword = oldFlag; return res.status(500).json({ error: 'Password gagal disimpan.' }); }
+  res.set('Cache-Control', 'no-store').json({ ok: true, account: accountPublic(account) });
+});
+app.post('/api/raft/auth/logout', sameOriginMutation, (req, res) => {
+  const token = ck(req.headers.cookie).raft_session;
+  if (token) authSessions.delete(sessionKey(token));
+  res.clearCookie('raft_session', { httpOnly: true, sameSite: 'strict', secure: !!req.secure, path: '/' });
+  res.json({ ok: true });
+});
 
 // Block Blast: server menentukan bentuk, papan, dan skor. Klien hanya mengirim pilihan posisi.
 app.get('/api/block-blast/leaderboard', (req, res) => {
@@ -350,7 +480,10 @@ function clientItemDropSnapshot(client, now = Date.now()) { return ItemDropVisib
 function sendItemDropNearby(drop, now = Date.now()) { for (const client of cl.values()) if (client.j && ItemDropVisibility.isVisibleToClient(drop, client, now, 90)) tx(client, { t: 'ID', drop }); }
 
 server.on('upgrade', (req, s) => {
-  const k = req.headers['sec-websocket-key'], uid = ck(req.headers.cookie).rid;
+  const k = req.headers['sec-websocket-key'], token = ck(req.headers.cookie).raft_session;
+  const session = typeof token === 'string' ? authSessions.get(sessionKey(token)) : null;
+  const account = session && session.expiresAt > Date.now() ? accounts[session.uid] : null;
+  const uid = account && !account.mustChangePassword ? account.uid : null;
   const decodedKey = typeof k === 'string' ? Buffer.from(k, 'base64') : Buffer.alloc(0);
   const connectionTokens = String(req.headers.connection || '').toLowerCase().split(',').map(token => token.trim());
   const requestPath = String(req.url || '').split('?')[0];
@@ -362,7 +495,7 @@ server.on('upgrade', (req, s) => {
     || !connectionTokens.includes('upgrade') || !okId(uid)) return s.destroy();
   s.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' +
     crypto.createHash('sha1').update(k + GUID).digest('base64') + '\r\n\r\n');
-  const c = { id: nid++, uid, s, buf: Buffer.alloc(0), frameState: { chunks: null, bytes: 0, fragments: 0 }, alive: 1, j: 0, n: '', x: 0, y: 0, z: 0, r: 0, safeSurface: false, il: null, lastIsland: -1, lastIslandAt: 0, lp: 0, lh: 0, rl: Object.create(null), msgWindowAt: 0, msgCount: 0 };
+  const c = { id: nid++, uid, username: account.username, role: account.role, s, buf: Buffer.alloc(0), frameState: { chunks: null, bytes: 0, fragments: 0 }, alive: 1, j: 0, n: '', x: 0, y: 0, z: 0, r: 0, safeSurface: false, il: null, lastIsland: -1, lastIslandAt: 0, lp: 0, lh: 0, rl: Object.create(null), msgWindowAt: 0, msgCount: 0 };
   cl.set(c.id, c); s.setNoDelay(true);
   s.on('data', d => onData(c, d)); s.on('error', () => {});
   s.on('close', () => { cl.delete(c.id); if (c.j) {
@@ -387,21 +520,17 @@ function onData(c, d) {
 
 function join(c, m) {
   if (c.j) return;
-  let p = players[c.uid];
-  if (!p || !p.n) {                                   // pemain baru: harus membuat nama
-    const n = clean(m.n || '', 16);
-    if (!n) return tx(c, { t: 'w', need: 1 });
-    if (n.length < 2 || !/^[\p{L}\p{N} _.-]+$/u.test(n)) return tx(c, { t: 'e', m: 'Nama hanya huruf/angka, 2-16 karakter.' });
-    if (Object.values(players).some(q => q.n && q.n.toLowerCase() === n.toLowerCase())) return tx(c, { t: 'e', m: 'Nama itu sudah dipakai pemain lain.' });
-    p = players[c.uid] = { n, me: null }; save();
-  }
-  cl.forEach(o => { if (o.uid === c.uid && o !== c) o.s.destroy(); });   // satu akun = satu sesi
+  const p = players[c.uid];
+  if (!p || !c.username) return tx(c, { t: 'e', m: 'Profil akun belum siap. Muat ulang halaman.' });
+  p.n = c.username;
+  cl.forEach(o => { if (o.uid === c.uid && o !== c) o.s.destroy(); }); // satu akun = satu sesi
   if ([...cl.values()].filter(o => o.j && o.uid !== c.uid).length >= MAXP) return tx(c, { t: 'e', m: 'Server penuh.' });
-  c.n = p.n; c.j = 1;
+  c.n = c.username; c.j = 1;
   const ledger = p.me ? inventoryLedger(c.uid, p) : null;
   if (ledger) syncInventoryProfile(p, ledger);
-  tx(c, { t: 'w', id: c.id, n: c.n, host: getHost() ? getHost().id : c.id, me: p.me,
-    inventoryState: ledger ? ledger.state : null, w: world.w, rev: world.rev, s: world.s, e: world.e, deaths: world.deaths, itemDrops: clientItemDropSnapshot(c), harvestedTrees: world.harvestedTrees, harvestedFlora: world.harvestedFlora, shark: world.shark,
+  tx(c, { t: 'w', id: c.id, n: c.n, role: c.role, isAdmin: c.role === 'admin', host: getHost() ? getHost().id : c.id, me: p.me,
+    inventoryState: ledger ? ledger.state : null, w: world.w, rev: world.rev, s: world.s, e: world.e, itemDrops: clientItemDropSnapshot(c),
+    harvestedTrees: world.harvestedTrees, harvestedFlora: world.harvestedFlora, deaths: world.deaths, shark: world.shark,
     mt: MTC, vc: [...cl.values()].filter(o => o.j && o.vc).map(o => o.id) });
   tx(c, { t: 'hi', id: c.id, n: c.n, o: [...cl.values()].filter(o => o !== c && o.j).map(o => ({ t: 'p', id: o.id, n: o.n, x: o.x, y: o.y, z: o.z, r: o.r })) });
   bc({ t: 'c', n: 'Server', m: c.n + ' bergabung.' }, c);
@@ -566,6 +695,15 @@ function handleItemTransaction(c, request, now = Date.now()) {
   save();
   tx(c, { t: 'ITR', ...result });
 }
+let activeAdminDockTarget = -1;
+let adminRouteOverrideUntil = 0;
+function clearAdminDockIfDiscovered(story) {
+  if (activeAdminDockTarget < 0 || !Array.isArray(story?.r) || story.r[activeAdminDockTarget] !== 1) return false;
+  activeAdminDockTarget = -1;
+  adminRouteOverrideUntil = 0;
+  bc({ t: 'AT', i: -1 });
+  return true;
+}
 function msg(c, t) {
   let m; try { m = JSON.parse(t); } catch (_) { return; }
   if (!MPSEC.plainObject(m) || typeof m.t !== 'string' || m.t.length > 2) return;
@@ -581,11 +719,29 @@ function msg(c, t) {
     bc({ t: 'p', id: c.id, n: c.n, x: c.x, y: c.y, z: c.z, r: c.r }, c);
   } else if (m.t === 'c' && typeof m.m === 'string') {
     const x = clean(m.m, 120); if (x) bc({ t: 'c', n: c.n, m: x });
+  } else if (m.t === 'A') {                            // command chat khusus admin; tujuan dihitung server
+    if (!AdminCore.isAdmin(c)) return tx(c, { t: 'AC', ok: false, m: 'Command / hanya bisa dipakai admin.' });
+    const command = AdminCore.parseChatCommand(m.cmd);
+    if (!command || command.type !== 'island-teleport') return tx(c, { t: 'AC', ok: false, m: 'Command tidak dikenal. Gunakan /pulau1 sampai /pulau5.' });
+    const island = IslandWorld.allIslands()[command.index];
+    const destination = IslandWorld.dockingProgress(command.index, 0, 8);
+    if (!island || !Number.isFinite(destination)) return tx(c, { t: 'AC', ok: false, m: 'Lokasi pulau belum tersedia.' });
+    const previous = world.s || { D: 0, i: 0, r: [], cut: [], X: 0, rv: 2 };
+    const next = { D: Math.max(0, Math.min(1e7, destination)), i: command.index,
+      r: Array.from({ length: 16 }, (_, index) => previous.r?.[index] ? 1 : 0),
+      cut: Array.isArray(previous.cut) ? previous.cut.slice(0, 740) : [], X: Math.max(-48, Math.min(48, island.x)), rv: 2 };
+    activeAdminDockTarget = command.index;
+    adminRouteOverrideUntil = now + 10000;
+    world.s = next; save();
+    // Target dulu agar klien tahu story berikutnya adalah perpindahan admin, bukan progres rute biasa.
+    bc({ t: 'AT', i: command.index });
+    bc({ t: 'S', s: next });
+    tx(c, { t: 'AC', ok: true, m: `Rakit dipindahkan ke Pulau ${command.number} · ${island.name}. Dunia dan pulau tetap di koordinatnya.` });
   } else if (m.t === 'm') {                            // posisi pemain relatif pulau
     if (!Number.isInteger(m.i)) return;
     if (m.i === -1) { c.il = null; c.safeSurface = false; return; }
     const i = m.i, x = m.x, z = m.z;
-    if (!MPSEC.validIslandPosition(i, x, z)) return;
+    if (i < 0 || i >= ACTIVE_ISLAND_COUNT || !MPSEC.validIslandPosition(i, x, z)) return;
     if (Number.isFinite(m.tod) && m.tod >= 0 && m.tod < 1) c.tod = m.tod;
     // Pemain baru hanya dapat mulai dari pulau awal; setelah server punya jarak pelayaran,
     // pulau yang dilaporkan harus berada dekat posisi rakit yang disetujui host.
@@ -600,7 +756,7 @@ function msg(c, t) {
     c.il = { i, x, z, t: now };
   } else if (m.t === 'E') {                            // klaim peti pulau: jarak, hadiah, dan duplikasi ditentukan server
     const i = m.i, cache = m.c, island = c.il;
-    if (!Number.isInteger(i) || !Number.isInteger(cache) || cache < 0 || cache > 2
+    if (!Number.isInteger(i) || i < 0 || i >= ACTIVE_ISLAND_COUNT || !Number.isInteger(cache) || cache < 0 || cache > 2
       || !island || island.i !== i || now - island.t > 1200) return tx(c, { t: 'ED', i, c: cache, m: 'Posisi peti tidak valid.' });
     const offset = IslandWorld.cacheOffsets(i)[cache];
     if (!offset || Math.hypot(island.x - offset.x, island.z - offset.z) > 3.2) return tx(c, { t: 'ED', i, c: cache, m: 'Dekati peti untuk membukanya.' });
@@ -727,7 +883,7 @@ function msg(c, t) {
       bc({ t: 'SH', shark: world.shark });
     } else {
     const i = m.i, il = c.il;
-    if (!Number.isInteger(i) || !Number.isInteger(m.id) || typeof m.weapon !== 'string'
+    if (!Number.isInteger(i) || i < 0 || i >= ACTIVE_ISLAND_COUNT || !Number.isInteger(m.id) || typeof m.weapon !== 'string'
       || !il || il.i !== i || now - il.t > 1200) return;
     const playerProfile = players[c.uid], profile = playerProfile && playerProfile.me;
     const weaponLedger = profile ? inventoryLedger(c.uid, playerProfile) : null;
@@ -790,19 +946,20 @@ function msg(c, t) {
     const host = getHost();
     if (!validStory(m.s)) return;
     if (host === c) {
-      const s = { D: Math.max(0, Math.min(1e7, m.s.D)), i: Math.max(0, Math.min(8, m.s.i)),
-        r: m.s.r.map(v => (v ? 1 : 0)), cut: Array.isArray(m.s.cut) ? [...new Set(m.s.cut)] : [], X: Number.isFinite(m.s.X) ? Math.max(-48, Math.min(48, m.s.X)) : 0 };
-      world.s = s; save(); bc({ t: 'S', s }, c);
+      if (now < adminRouteOverrideUntil && world.s) return tx(c, { t: 'S', s: world.s });
+      const s = { D: Math.max(0, Math.min(1e7, m.s.D)), i: Math.max(0, Math.min(ACTIVE_ISLAND_COUNT, m.s.i)),
+        r: m.s.r.map(v => (v ? 1 : 0)), cut: Array.isArray(m.s.cut) ? [...new Set(m.s.cut)] : [], X: Number.isFinite(m.s.X) ? Math.max(-48, Math.min(48, m.s.X)) : 0, rv: 2 };
+      world.s = s; save(); bc({ t: 'S', s }, c); clearAdminDockIfDiscovered(s);
     } else if (c.il && now - c.il.t <= 1200) {
       const islandIndex = c.il.i, current = world.s || { D: 0, i: 0, r: [], cut: [] };
-      const next = { D: current.D || 0, i: current.i || 0, r: current.r.slice(), cut: Array.isArray(current.cut) ? current.cut.slice() : [], X: Number.isFinite(current.X) ? current.X : 0 };
+      const next = { D: current.D || 0, i: current.i || 0, r: current.r.slice(), cut: Array.isArray(current.cut) ? current.cut.slice() : [], X: Number.isFinite(current.X) ? current.X : 0, rv: current.rv === 2 ? 2 : 1 };
       let changed = false;
       if (m.s.r[islandIndex] && !next.r[islandIndex]) { next.r[islandIndex] = 1; changed = true; }
       const prefix = islandIndex + ':';
       for (const key of (m.s.cut || [])) {
         if (key.startsWith(prefix) && !next.cut.includes(key)) { next.cut.push(key); changed = true; }
       }
-      if (changed) { world.s = next; save(); bc({ t: 'S', s: next }, c); }
+      if (changed) { world.s = next; save(); bc({ t: 'S', s: next }, c); clearAdminDockIfDiscovered(next); }
     }
   } else if (m.t === 'P') {                            // snapshot klien tidak boleh menimpa jumlah item milik server
     const profile = players[c.uid];
@@ -835,7 +992,7 @@ setInterval(() => {
   faunaClock.tod = ((faunaClock.tod + dt / 1200) % 1 + 1) % 1;
   if (faunaClock.tod < previousTod) faunaClock.day++;
   mons.forEach((L, i) => {
-    const near = [...cl.values()].filter(c => c.j && c.il && c.il.i === i && now - c.il.t < 3000);
+    const near = [...cl.values()].filter(c => c.j && AdminCore.canBeAttackedByMob(c) && c.il && c.il.i === i && now - c.il.t < 3000);
     // Fauna on unvisited islands is dormant; resume full AI when a player streams that island.
     // This keeps the larger archipelago from simulating every habitat on every server tick.
     if (!near.length) return;
@@ -906,7 +1063,7 @@ setInterval(() => {
     itemDropSyncAt = now;
     for (const client of connected) tx(client, { t: 'DS', drops: clientItemDropSnapshot(client, now) });
   }
-  const sharkTargets = active.filter(client => SharkTargets.canBeTargeted(client, world.w));
+  const sharkTargets = active.filter(client => AdminCore.canBeAttackedByMob(client) && SharkTargets.canBeTargeted(client, world.w));
   const shark = world.shark;
   if (shark.deadUntil > 0 && now >= shark.deadUntil) {
     shark.deadUntil = 0; shark.hp = 100; shark.fleeUntil = 0; shark.biteUntil = now + 1200;

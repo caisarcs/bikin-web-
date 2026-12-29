@@ -7,9 +7,13 @@ const css = fs.readFileSync('game/raft/css/raft.css', 'utf8');
 const raft = fs.readFileSync('game/raft/js/raft.js', 'utf8');
 const graphics = fs.readFileSync('game/raft/js/graphics.js', 'utf8');
 const source = fs.readFileSync('game/raft/js/shader-preloader.js', 'utf8');
+const startup = fs.readFileSync('game/raft/js/startup-auth.js', 'utf8');
 
 assert.match(html, /id="raftShaderLoading"/, 'loading overlay exists in page markup');
-assert.ok(html.indexOf('src="./js/shader-preloader.js"') < html.indexOf('src="./js/raft.js"'), 'preloader loads before raft.js');
+assert.match(html, /id="raftShaderLoading"[^>]*hidden/, 'shader loading overlay stays hidden until authentication completes');
+assert.match(html, /src="\.\/js\/startup-auth\.js\?v=f1143-dense-instanced-hills-ground-fix" defer/, 'authentication bootstrap is the only game loader in the page');
+assert.doesNotMatch(html, /src="\.\/(?:assets\/vendor\/three\.r128\.min\.js|js\/raft\.js)/, 'Three.js and raft.js are not loaded before authentication');
+assert.ok(startup.indexOf("'./js/shader-preloader.js'") < startup.indexOf("'./js/raft.js?v=f1143-dense-instanced-hills-ground-fix'"), 'preloader remains before raft.js in deferred module sequence');
 assert.match(css, /\.raft-shader-loading[\s\S]*z-index:\s*100050/, 'loading overlay sits above menu but below fatal error overlay');
 assert.match(source, /renderer\.compile\(scene\s*,\s*camera\)/, 'uses r128 compile API through the hidden-object helper');
 assert.match(source, /compileIncludingHidden\(context\.renderer\s*,\s*context\.scene\s*,\s*context\.camera\)/, 'preloader compiles hidden island vegetation too');
@@ -18,10 +22,11 @@ assert.doesNotMatch(source, /event\.key\s*===\s*'F9'/, 'no longer exempts the re
 assert.match(source, /diagnostics[\s\S]{0,180}runnable\s*===?\s*false/, 'checks non-runnable shader diagnostics');
 assert.match(source, /context\.renderer\.render\(context\.scene\s*,\s*context\.camera\)/, 'draws one warmup frame before ready');
 assert.match(source, /onReady/, 'notifies raft loop only after warmup');
-assert.match(raft, /shaderPreloader\.prepare\(/, 'raft starts preloader during boot');
+assert.match(raft, /window\.RAFT_START_SHADER_PRELOAD=\(\)=>[\s\S]{0,180}shaderPreloader\.prepare\(/, 'raft exposes preloader behind the post-module boot gate');
 assert.match(raft, /onReady:\(\)=>requestAnimationFrame\(loop\)/, 'render loop starts only from preloader ready callback');
-assert.match(graphics, /function\s+prewarm\s*\(/, 'graphics exposes a safe no-reflection warmup result');
-assert.match(graphics, /temporarily-disabled-for-performance/, 'reflection is temporarily disabled for performance');
+assert.match(graphics, /function\s+prewarm\s*\(/, 'graphics exposes a safe warmup status');
+assert.match(graphics, /captureDeferred: true/, 'reflection capture is deferred until gameplay is active');
+assert.match(graphics, /Core\.patchWaterSurfaceShader\(shader, waterUniforms\)/, 'water shader is compiled by the normal scene preloader');
 assert.doesNotMatch(source, /prewarmReflection/, 'loading screen no longer calls reflection warmup');
 
 function element() {
@@ -66,7 +71,7 @@ async function pump(pending, rounds = 32) {
   assert.equal(await promise, true, 'successful prewarm resolves true');
   assert.equal(compiled, 1, 'compiles exactly once');
   assert.equal(rendered, 1, 'draws exactly one warmup frame');
-  assert.equal(warmed, 0, 'reflection warmup is intentionally skipped while reflections are disabled');
+  assert.equal(warmed, 0, 'no reflection capture runs during the loading screen');
   assert.equal(textureWarmupCalls, 1, 'texture warmup hook runs once');
   assert.equal(geometryObject.frustumCulled, true, 'geometry preparation enables valid frustum bounds');
   assert.ok(progressWidths.length >= 6 && progressWidths[progressWidths.length - 1] === 100 && progressWidths.every((v, i) => i === 0 || v >= progressWidths[i - 1]), 'loading progress follows completed stages and never moves backwards');

@@ -19,10 +19,10 @@ assert.match(window.RAFT_SHADERS['sky.frag'], /#define|FBN/);
 assert.match(window.RAFT_SHADERS['sky.frag'], /for\s*\(\s*int\s+i\s*=\s*0\s*;\s*i\s*<\s*FBN\s*;/);
 assert.doesNotMatch(window.RAFT_SHADERS['sky.frag'], /\$\{/);
 
-const html = fs.readFileSync('game/raft/index.html', 'utf8');
-const shaderTag = html.indexOf('src="./shaders/sky.js"');
-const raftTag = html.indexOf('src="./js/raft.js"');
-assert.ok(shaderTag >= 0 && raftTag > shaderTag, 'shader dimuat sinkron sebelum js/raft.js');
+const startup = fs.readFileSync('game/raft/js/startup-auth.js', 'utf8');
+const shaderTag = startup.indexOf("'./shaders/sky.js'");
+const raftTag = startup.indexOf("'./js/raft.js?v=f1143-dense-instanced-hills-ground-fix'");
+assert.ok(shaderTag >= 0 && raftTag > shaderTag, 'shader dimuat berurutan setelah autentikasi dan sebelum js/raft.js');
 
 const raft = fs.readFileSync('game/raft/js/raft.js', 'utf8');
 assert.match(raft, /skyShaders\[['"]sky\.vert['"]\]/);

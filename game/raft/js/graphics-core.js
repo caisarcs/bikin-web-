@@ -72,6 +72,16 @@
     return { v: 5, profile, preset, fps, renderDistance, custom };
   }
   const isPositive = v => isNum(v) && v > 0;
+  // Capability probe aman untuk renderer yang belum siap / konteks WebGL terbatas.
+  function maxAnisotropy(renderer, ceiling = 4) {
+    const limit = isPositive(ceiling) ? Math.max(1, Math.floor(ceiling)) : 1;
+    try {
+      const capabilities = renderer && renderer.capabilities;
+      const probe = capabilities && capabilities.getMaxAnisotropy;
+      const value = typeof probe === 'function' ? probe.call(capabilities) : 1;
+      return isPositive(value) ? Math.max(1, Math.min(limit, Math.floor(value))) : 1;
+    } catch (_) { return 1; }
+  }
   function tierFor(n, limits) {
     if (!isPositive(n)) return null;
     for (let i = 0; i < limits.length; i++) if (n <= limits[i]) return i;
@@ -194,6 +204,19 @@
     shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nfloat raftReflectionValid = step(0.0001, vRaftReflectionCoord.w);\nvec2 raftReflectionUv = vRaftReflectionCoord.xy / max(vRaftReflectionCoord.w, 0.0001);\nvec2 raftReflectionWarpedUv = raftReflectionUv + normal.xy * raftReflectionTexelSize * raftReflectionDistortion;\nfloat raftReflectionBorder = min(min(raftReflectionWarpedUv.x, raftReflectionWarpedUv.y), min(1.0 - raftReflectionWarpedUv.x, 1.0 - raftReflectionWarpedUv.y));\nfloat raftReflectionEdge = smoothstep(0.0, 0.045, raftReflectionBorder) * raftReflectionValid;\nvec3 raftReflectionColor = texture2D(raftReflectionMap, clamp(raftReflectionWarpedUv, vec2(0.001), vec2(0.999))).rgb;\nfloat raftViewCosine = clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);\nfloat raftViewFresnel = 0.02 + 0.98 * pow(1.0 - raftViewCosine, 5.0);\nfloat raftReflectionMix = clamp(raftReflectionStrength * raftViewFresnel * raftReflectionEdge, 0.0, 0.92);\ndiffuseColor.rgb = mix(diffuseColor.rgb, raftReflectionColor, raftReflectionMix);');
     return true;
   }
+  // Lightweight procedural surface shading; no extra texture fetches or render pass.
+  function patchWaterSurfaceShader(shader, uniforms) {
+    if (!shader || typeof shader.vertexShader !== 'string' || typeof shader.fragmentShader !== 'string') return false;
+    if (!shader.vertexShader.includes('#include <common>') || !shader.vertexShader.includes('#include <project_vertex>') ||
+        !shader.fragmentShader.includes('#include <common>') || !shader.fragmentShader.includes('#include <normal_fragment_maps>')) return false;
+    shader.uniforms = shader.uniforms || {};
+    Object.assign(shader.uniforms, uniforms || {});
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float raftWaterTime;\nvarying vec3 vRaftWaterWorldPosition;');
+    shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvRaftWaterWorldPosition = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float raftWaterTime;\nuniform float raftWaterFoamStrength;\nvarying vec3 vRaftWaterWorldPosition;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nvec3 raftWaterViewDir = normalize(vViewPosition);\nfloat raftWaterFacing = clamp(dot(normalize(normal), raftWaterViewDir), 0.0, 1.0);\nfloat raftWaterFresnel = pow(1.0 - raftWaterFacing, 5.0);\nfloat raftWaterDistance = smoothstep(18.0, 145.0, length(vViewPosition));\nvec3 raftWaterShallow = vec3(0.012, 0.19, 0.23);\nvec3 raftWaterDeep = vec3(0.003, 0.045, 0.11);\nvec3 raftWaterBase = mix(raftWaterShallow, raftWaterDeep, raftWaterDistance * 0.82);\nfloat raftWaterWaveA = sin(vRaftWaterWorldPosition.x * 0.11 + vRaftWaterWorldPosition.z * 0.07 + raftWaterTime * 0.72);\nfloat raftWaterWaveB = sin(vRaftWaterWorldPosition.z * 0.17 - vRaftWaterWorldPosition.x * 0.09 - raftWaterTime * 0.58);\nfloat raftWaterCrest = vRaftWaterWorldPosition.y + (raftWaterWaveA * 0.55 + raftWaterWaveB * 0.45) * 0.08;\nfloat raftWaterFoam = smoothstep(0.52, 0.96, raftWaterCrest) * raftWaterFoamStrength * (1.0 - raftWaterDistance * 0.65);\ndiffuseColor.rgb = mix(diffuseColor.rgb, raftWaterBase, 0.16 + raftWaterDistance * 0.18);\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.48, 0.82, 0.85), raftWaterFoam * 0.26);\ndiffuseColor.rgb += vec3(0.025, 0.075, 0.09) * raftWaterFresnel * (0.25 + raftWaterDistance * 0.35);\n#if NUM_DIR_LIGHTS > 0\nvec3 raftWaterHalfDir = normalize(directionalLights[0].direction + raftWaterViewDir);\nfloat raftWaterGlint = pow(max(dot(normalize(normal), raftWaterHalfDir), 0.0), 64.0) * 0.12;\ndiffuseColor.rgb += vec3(0.28, 0.52, 0.62) * raftWaterGlint;\n#endif');
+    return true;
+  }
   function shouldCaptureReflection(started, active) { return !!started && (typeof active !== 'function' || !!active()); }
   const adaptiveTarget = fpsLimit => Math.min(fpsLimit > 0 ? fpsLimit : 60, 60);
 
@@ -232,5 +255,5 @@
     };
   }
   return { KEY, KEY_OLD, KEY_OLD_CUSTOM, PRESET_IDS, PRESET_LABEL, PROFILE_IDS, PROFILE_LABEL, AUTO_PRESETS, FPS_OPTIONS, SHADOW, SCHEMA, PLANNED, PRESETS, SUPERSAMPLE,
-    clampSetting, clampRenderDistance, sanitizeValues, defaultConfig, defaultCustom, normalizeConfig, migrate, recommendPreset, resolveProfile, resolve, resolutionPercent, resolutionScale, pixelRatioCap, devicePixelRatioCap, adaptiveFloor, snapShadowCenter, reflectionTargetDimensions, reflectPointY, reflectDirectionY, reflectionMaterialSide, patchWaterReflectionShader, shouldCaptureReflection, adaptiveTarget, createLimiter, createAdaptive };
+    clampSetting, clampRenderDistance, maxAnisotropy, sanitizeValues, defaultConfig, defaultCustom, normalizeConfig, migrate, recommendPreset, resolveProfile, resolve, resolutionPercent, resolutionScale, pixelRatioCap, devicePixelRatioCap, adaptiveFloor, snapShadowCenter, reflectionTargetDimensions, reflectPointY, reflectDirectionY, reflectionMaterialSide, patchWaterReflectionShader, patchWaterSurfaceShader, shouldCaptureReflection, adaptiveTarget, createLimiter, createAdaptive };
 });

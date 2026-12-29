@@ -104,11 +104,23 @@ function createInitial(islands, radii, seed = 0x5a17f8) {
   for (let i = 0; i < islands.length; i++) {
     const radius = Number(radii[i]) || 40, legacy = Fauna.LEGACY_SPAWNS[i] || ['crab','parrot'];
     const group = [];
-    // Keep the original nine mob IDs, order and home positions unchanged.
+    // Keep legacy creature IDs/order; correct home positions only when the old point is water or a model void.
     legacy.forEach((speciesId, slot) => {
-      const angle = slot * 2.4 + i, r = (LEGACY_RADII[i] || radius) * .035, x = Math.cos(angle) * r, z = Math.sin(angle) * r;
+      const angle = slot * 2.4 + i, r = (LEGACY_RADII[i] || radius) * .035;
+      let x = Math.cos(angle) * r, z = Math.sin(angle) * r;
+      const legacySpecies = Fauna.getSpecies(speciesId), needsGround = legacySpecies && (legacySpecies.habitat === 'land' || legacySpecies.habitat === 'shore');
+      if (needsGround && IslandWorld.isLand && !IslandWorld.isLand(i, x, z)) {
+        // Keep legacy creature IDs/order, but move lake/void spawns to a valid nearby shore point.
+        let found = false;
+        const lake = IslandWorld.lakeInfo?.(i), minimum = lake ? lake.maskRadius + 5 : radius * .08;
+        for (let attempt = 0; attempt < 96 && !found; attempt++) {
+          const a = angle + attempt * 2.399963229728653, rr = minimum + (attempt % 8) * 1.1;
+          const tx = Math.cos(a) * rr, tz = Math.sin(a) * rr;
+          if (IslandWorld.isLand(i, tx, tz)) { x = tx; z = tz; found = true; }
+        }
+      }
       const legacyMob = createMob(idRef.value++, speciesId, x, z, random, groupCounter.value++);
-      legacyMob.y = IslandWorld.terrainHeight(i, x, z);
+      legacyMob.y = needsGround ? IslandWorld.terrainHeight(i, x, z) : resolveHeight(legacySpecies);
       group.push(legacyMob);
     });
     // Add one population group per habitat. The biome database decides eligibility.

@@ -1,0 +1,33 @@
+RAFT SURVIVAL F11.40 — VERIFICATION
+Date: 2026-12-29
+Baseline: proyek-F11.39-lush-islands-pbr-collision-full.zip
+
+IMPLEMENTED
+- Fixed renderer capability shadowing in islandTerrainMaterial: the island-radius argument is now named islandRadius.
+- Added guarded anisotropy detection with fallback 1 for missing renderer/capabilities, invalid return values, and throwing capability probes.
+- Applied the guard to water, wood, island PBR, and terrain textures.
+- Added deterministic island-local tree chunk layout and runtime chunk visibility culling; per-tree detail LOD remains active.
+- Preserved existing procedural foliage species generation, InstancedMesh ground scatter, single shared planar reflection target, water shader, and adaptive reflection scheduler.
+- Bumped raft.js cache query to F11.40.
+
+TESTS
+- `node tests/graphics-core.test.js` — PASS, 130 checks, 0 failures.
+- `node tests/raft-tree-chunk.test.js` — PASS for all 16 island layouts, deterministic slot coverage and chunk bounds.
+- `node tests/raft-island-visual-upgrade.test.js` — PASS.
+- `node tests/raft-tree-controls.test.js` — PASS, 10 checks.
+- `node tests/raft-reflection-regression.test.js` — PASS.
+- `node tests/raft-performance-optimization.test.js` — PASS.
+- `node tests/raft-optimization-core.test.js` — PASS.
+- `node tests/raft-pbr-materials.test.js` — PASS.
+- Remaining test scripts after the full-suite timeout were run individually and passed: raft-error-log-copy, raft-diagnostics-settings, raft-error-screen, raft-item-recipes-load-order, raft-shader-registry, raft-weather-clouds, raft-shader-preloader, raft-tree-shake-core, raft-visual-upgrade-preload, and render-lod-core.
+- `npm test` was attempted; it reached `raft-error-logger.test.js` and the overall command hit the execution timeout. The tests reported before the timeout passed, and all later scripts above passed separately.
+
+LIMITATIONS
+- Runtime Node was v22.16.0, below the package engine range `^22.23.4 || ^24.22.1 || ^26.12.1`.
+- No real browser gameplay session, live-server retest, physical Android/Mali-G615 render, FPS, thermal, or battery benchmark was performed.
+- No deployment was performed. Upload this ZIP before retesting `/game/raft/`.
+- Planar water reflection is retained and regression-tested at code level; pixel-perfect appearance and GPU cost still need device testing.
+
+PRESERVATION
+- Release archive was reconstructed from the F11.39 baseline ZIP, retaining every original ZIP entry and adding three files: this changelog, this verification report, and `tests/raft-tree-chunk.test.js`.
+- `node_modules/`, all `data/`/save files, backups, non-Raft pages/assets, and existing project files are retained.

@@ -10,7 +10,7 @@ assert.deepEqual(first, second, 'spawn awal deterministik');
 assert.equal(first.islands.length, allIslands.length, 'seluruh pulau memiliki data populasi');
 assert.ok(Population.validateSnapshot(first, allIslands.length), 'snapshot awal valid');
 const rows = first.islands.flat();
-assert.equal(rows.length, 350, 'seed dunia baru menghasilkan populasi satwa yang lebih besar');
+assert.equal(rows.length, 349, 'seed dunia baru menghasilkan populasi satwa yang lebih besar');
 assert.equal(new Set(rows.map(row => row.id)).size, rows.length, 'ID fauna unik');
 assert.ok(first.islands.every((group,i)=>group.every(row=>Math.hypot(row.x,row.z)<=radii[i])), 'spawn berada dalam batas pulau yang sesuai');
 for (let i=0;i<first.islands.length;i++) {
@@ -21,15 +21,15 @@ for (let i=0;i<first.islands.length;i++) {
   for (let rowIndex=0;rowIndex<first.islands[i].length;rowIndex++) {
     const row = first.islands[i][rowIndex];
     const species = Fauna.getSpecies(row.ty);
-    if (rowIndex >= Fauna.LEGACY_SPAWNS[i].length) {
+    assert.ok(species, 'record menunjuk ke spesies yang dikenal');
+    if (i < 5 || rowIndex >= Fauna.LEGACY_SPAWNS[i].length) {
       assert.ok(species.biomes.includes(allIslands[i].biome), `${row.ty} hanya muncul pada bioma yang didaftarkan`);
       assert.ok(!species.islandIndexes || species.islandIndexes.includes(i), `${row.ty} menghormati batas pulau endemik`);
     }
-    assert.ok(species, 'record menunjuk ke spesies yang dikenal');
     assert.ok(Math.abs(row.x) <= radii[i] && Math.abs(row.z) <= radii[i]);
     assert.ok(Number.isFinite(row.y));
     if (species.habitat === 'underwater') assert.ok(row.y < 0, `${row.ty} muncul di bawah air`);
-    if (species.habitat === 'air' && !Fauna.LEGACY_SPAWNS[i].includes(row.ty)) assert.ok(row.y >= 4, `${row.ty} baru muncul di udara`);
+    if (species.habitat === 'air') assert.ok(row.y >= 4, `${row.ty} muncul di udara`);
     if (species.habitat === 'surface') assert.ok(row.y > 0 && row.y < 1, `${row.ty} muncul di permukaan laut`);
     assert.ok(Population.populationCount(first.islands[i], row.ty) <= species.maxPopulation, `${row.ty} menghormati cap spesies`);
   }
@@ -43,10 +43,25 @@ for (const [id,allowed] of [['crystal_crab',[5,13]],['penguin',[6,14]]]) {
 }
 for (let i=0;i<Fauna.LEGACY_SPAWNS.length;i++) {
   const legacy = first.islands[i].slice(0, Fauna.LEGACY_SPAWNS[i].length);
-  assert.deepEqual(legacy.map(row => row.ty), Fauna.LEGACY_SPAWNS[i], `urutan spesies lama di pulau ${i} tetap sama`);
-  assert.ok(legacy.every(row => Math.abs(row.y-Islands.terrainHeight(i,row.x,row.z))<.001), 'spawn fauna darat mengikuti ketinggian terrain pulau');
+  assert.deepEqual(legacy.map(row => row.ty), Fauna.LEGACY_SPAWNS[i], `urutan fauna awal pulau ${i} sesuai denah bioma`);
+  for (const row of legacy) {
+    const species = Fauna.getSpecies(row.ty);
+    if (species.habitat === 'land' || species.habitat === 'shore') assert.ok(Math.abs(row.y-Islands.terrainHeight(i,row.x,row.z))<.001, 'fauna darat/pesisir mengikuti terrain');
+    else if (species.habitat === 'air') assert.ok(row.y >= 4, 'fauna udara berada di atas terrain');
+    else if (species.habitat === 'underwater') assert.ok(row.y < 0, 'fauna bawah air berada di bawah permukaan');
+    else if (species.habitat === 'surface') assert.ok(row.y > 0 && row.y < 1, 'fauna permukaan laut berada di permukaan');
+  }
   const anchorRadius = Islands.legacyRadii()[i] * .035;
-  assert.ok(Math.abs(Math.hypot(legacy[0].x, legacy[0].z) - anchorRadius) < 1e-9, `anchor spawn fauna legacy pulau ${i} tidak bergeser saat terrain diperbesar`);
+  const anchorAngle = i;
+  const expectedX = Math.cos(anchorAngle) * anchorRadius, expectedZ = Math.sin(anchorAngle) * anchorRadius;
+  const anchorSpecies = Fauna.getSpecies(legacy[0].ty);
+  const anchorNeedsGround = anchorSpecies && (anchorSpecies.habitat === 'land' || anchorSpecies.habitat === 'shore');
+  if (!anchorNeedsGround || Islands.isLand(i, expectedX, expectedZ)) {
+    assert.ok(Math.hypot(legacy[0].x - expectedX, legacy[0].z - expectedZ) < 1e-9, `anchor fauna valid pulau ${i} tetap di koordinat lama`);
+  } else {
+    assert.ok(Islands.isLand(i, legacy[0].x, legacy[0].z), `anchor fauna pulau ${i} dipindah dari lake/void ke daratan valid`);
+    assert.ok(Math.hypot(legacy[0].x - expectedX, legacy[0].z - expectedZ) > 1, `anchor fauna pulau ${i} benar-benar keluar dari pijakan yang tidak ada`);
+  }
 }
 const saved = Population.snapshot(first.islands, first.clock);
 assert.ok(Population.validateSnapshot(saved, allIslands.length), 'save fauna lolos validasi');

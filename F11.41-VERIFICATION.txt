@@ -1,0 +1,47 @@
+RAFT SURVIVAL — F11.41 VERIFICATION
+
+Baseline: proyek-F11.40-tree-chunk-anisotropy-water-reflection-full.zip
+Changes: island route spacing, legacy route-save migration, dynamic map bounds,
+         authentication-first bootstrap and regression tests.
+
+ROUTES / RAFT
+- Route spacing multiplier: 1.6x relative to F11.40.
+- Existing world-distance multiplier: 5x; effective route distances are 8x
+  the pre-world-scale baseline.
+- Existing island radius multiplier: unchanged at 6x.
+- Minimum neighboring shore clearance calculated by the island-world test:
+  approximately 300.44 world units.
+- Existing dock clamp retained; no raft teleport or speed change.
+- Existing save migration tested for preservation of the nearest island anchor
+  and idempotence of revision 2 saves.
+
+AUTHENTICATION
+- Static page loads startup-auth.js as the only game bootstrap script.
+- Three.js, shader warmup and gameplay modules are not static script requests.
+- Tested an existing valid session, unauthenticated login and mandatory
+  password-change session in the bootstrap VM harness.
+- Verified all 39 original game script references remain in original order,
+  with only the raft.js cache-busting version changed for F11.41.
+
+TESTING
+- All 76 package test scripts were exercised successfully in individual or
+  grouped runs. The server-integration suite also passed when run standalone.
+- The aggregate `npm test` command exceeded the container execution limit in
+  repeated long runs around the server-integration stage; no failing assertion
+  was emitted in the final aggregate attempt. Server-integration passed alone.
+- Syntax checks passed for all changed runtime JavaScript files.
+- Node runtime used: v22.16.0. package.json currently declares a minimum
+  compatible Node 22 release of 22.23.4; runtime is therefore below the
+  declared engine minimum even though the targeted test scripts passed.
+
+NOT TESTED
+- Not deployed to the live server.
+- No live browser smoke test after deployment.
+- No physical Mali-G615 MC2 FPS measurement or visual comparison.
+- Existing save migration verified in automated tests, not against the live
+  server's production save files.
+
+ARCHIVE
+- Full archive retains every baseline ZIP entry, including node_modules,
+  data, backups, saves, non-Raft pages and all existing assets.
+- ZIP integrity and entry-by-entry retention are verified at packaging time.

@@ -5,6 +5,7 @@ const PLAYER = require('../game/raft/js/player-state-core.js');
 const VALIDATION = require('../game/raft/js/server-validation-core.js');
 const source = fs.readFileSync('game/raft/js/raft.js', 'utf8');
 const html = fs.readFileSync('game/raft/index.html', 'utf8');
+const startup = fs.readFileSync('game/raft/js/startup-auth.js', 'utf8');
 
 const save = {
   version: 3, savedAt: 123, difficulty: 'Normal',
@@ -30,6 +31,8 @@ assert.match(source, /const\s+pers\s*=\s*\(\)\s*=>\s*RAFT_PLAYER_STATE\.snapshot
   'klien menyediakan fungsi pers yang dipakai timer dan pagehide');
 assert.match(source, /send\(\{t:'P',me:pers\(\)\}\)/,
   'profil dikirim pada jalur penyimpanan periodik');
-assert.match(html, /player-state-core\.js[\s\S]*raft\.js/,
+assert.match(html, /startup-auth\.js/, 'gerbang autentikasi memulai urutan modul game');
+const moduleOrder = Array.from(startup.matchAll(/['"](\.\/js\/[^'"]+|\.\/assets\/vendor\/[^'"]+|\.\/shaders\/[^'"]+)['"]/g), m => m[1]);
+assert.ok(moduleOrder.indexOf('./js/player-state-core.js') < moduleOrder.indexOf('./js/raft.js?v=f1143-dense-instanced-hills-ground-fix'),
   'helper profil dimuat sebelum kode gameplay');
 console.log('player-state-core: 10 pemeriksaan lulus');

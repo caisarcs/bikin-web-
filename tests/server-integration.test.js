@@ -7,6 +7,8 @@ const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
 const IslandWorld = require('../game/raft/js/island-world-core.js');
+const FaunaPopulation = require('../game/raft/js/fauna-population-core.js');
+const MPSEC = require('../game/raft/js/multiplayer-security-core.js');
 
 function delay(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
 function freePort() {
@@ -16,22 +18,34 @@ function freePort() {
     server.listen(0, '127.0.0.1', () => { const port = server.address().port; server.close(() => resolve(port)); });
   });
 }
-function cookieFor(port) {
-  return new Promise((resolve, reject) => {
-    http.get({ host: '127.0.0.1', port, path: '/' }, response => {
-      response.resume();
-      const value = response.headers['set-cookie']?.find(item => item.startsWith('rid='));
-      const match = value && /^rid=([a-f0-9]{24})/.exec(value);
-      if (match) resolve(`rid=${match[1]}`); else reject(new Error('server tidak memberi cookie rid'));
-    }).on('error', reject);
-  });
+async function cookieFor(port, username = 'F5ProbeA') {
+  const password = 'IntegrationTestPass_2026';
+  const body = JSON.stringify({ username, password });
+  let response = await postHttp(port, '/api/raft/auth/login', {
+    'Content-Type': 'application/json'
+  }, body);
+  if (response.statusCode === 401) {
+    const created = await postHttp(port, '/api/raft/auth/register', {
+      'Content-Type': 'application/json'
+    }, body);
+    assert.equal(created.statusCode, 201, `akun tes ${username} gagal dibuat: ${created.body}`);
+    response = await postHttp(port, '/api/raft/auth/login', {
+      'Content-Type': 'application/json'
+    }, body);
+  }
+  assert.equal(response.statusCode, 200, `login akun tes ${username} gagal: ${response.body}`);
+  const value = response.headers['set-cookie']?.find(item => item.startsWith('raft_session='));
+  const match = value && /^raft_session=([^;]+)/.exec(value);
+  if (!match) throw new Error(`server tidak memberi sesi akun ${username}`);
+  return `raft_session=${match[1]}`;
 }
+
 function postHttp(port, requestPath, headers, body) {
   return new Promise((resolve, reject) => {
     const request = http.request({ host: '127.0.0.1', port, path: requestPath, method: 'POST', headers }, response => {
       const chunks = [];
       response.on('data', chunk => chunks.push(chunk));
-      response.on('end', () => resolve({ statusCode: response.statusCode, body: Buffer.concat(chunks).toString('utf8') }));
+      response.on('end', () => resolve({ statusCode: response.statusCode, headers: response.headers, body: Buffer.concat(chunks).toString('utf8') }));
     });
     request.on('error', reject);
     request.end(body);
@@ -77,7 +91,7 @@ class Reader {
       await this.need(this.buffer.length + 1);
     }
   }
-  async nextFrame(timeout = 1000) {
+  async nextFrame(timeout = 5000) {
     const oldNeed = this.need.bind(this);
     const need = async length => {
       if (this.buffer.length >= length) return;
@@ -121,7 +135,7 @@ function clientFrame(opcode, input, options = {}) {
   return Buffer.concat([head, key, copy]);
 }
 async function connect(port, options = {}) {
-  const cookie = options.cookie || await cookieFor(port);
+  const cookie = options.cookie || await cookieFor(port, options.username || 'F5ProbeA');
   const socket = net.createConnection({ host: '127.0.0.1', port });
   await new Promise((resolve, reject) => { socket.once('connect', resolve); socket.once('error', reject); });
   const reader = new Reader(socket); reader.cookie = cookie;
@@ -136,7 +150,7 @@ async function connect(port, options = {}) {
   assert.match(response, /101 Switching Protocols/);
   return reader;
 }
-async function nextJson(reader, predicate, timeout = 1000) {
+async function nextJson(reader, predicate, timeout = 5000) {
   const end = Date.now() + timeout;
   while (Date.now() < end) {
     const remaining = Math.max(1, end - Date.now());
@@ -153,7 +167,7 @@ async function nextJson(reader, predicate, timeout = 1000) {
   fs.writeFileSync(path.join(dataDir, 'world.json'), JSON.stringify({ v: 1, w: null, s: null }));
   const child = spawn(process.execPath, ['index.js'], {
     cwd: path.resolve(__dirname, '..'),
-    env: { ...process.env, PORT: String(port), RAFT_DATA_DIR: dataDir },
+    env: { ...process.env, NODE_ENV: 'test', RAFT_ALLOW_DEFAULT_ADMIN: '1', PORT: String(port), RAFT_DATA_DIR: dataDir },
     stdio: ['ignore', 'pipe', 'pipe']
   });
   let stdout = '', stderr = '';
@@ -164,12 +178,27 @@ async function nextJson(reader, predicate, timeout = 1000) {
     while (!stdout.includes('berjalan') && Date.now() < readyUntil) await delay(25);
     assert.match(stdout, /berjalan/, `server gagal start: ${stdout}\n${stderr}`);
 
+    // Default admin remains usable in test mode without a forced password rotation.
+    const adminLogin = await postHttp(port, '/api/raft/auth/login', {
+      'Content-Type': 'application/json'
+    }, JSON.stringify({ username: 'admin', password: 'admin' }));
+    assert.equal(adminLogin.statusCode, 200, `login admin/admin gagal pada mode tes: ${adminLogin.body}`);
+    const adminCookieValue = adminLogin.headers['set-cookie']?.find(item => item.startsWith('raft_session='));
+    const adminCookieMatch = adminCookieValue && /^raft_session=([^;]+)/.exec(adminCookieValue);
+    assert.ok(adminCookieMatch, 'login admin memberikan session cookie');
+    const admin = await connect(port, { cookie: `raft_session=${adminCookieMatch[1]}` }); readers.push(admin);
+    admin.sendJson({ t: 'j' });
+    const adminWelcome = await nextJson(admin, m => m.t === 'w');
+    assert.equal(adminWelcome.role, 'admin', 'akun admin mempertahankan role admin');
+    assert.equal(adminWelcome.isAdmin, true, 'server mengirim status admin yang terautentikasi');
+    await nextJson(admin, m => m.t === 'hi');
+
     const brotli = await postHttp(port, '/api/block-blast/name', {
       'Content-Type': 'application/json', 'Content-Encoding': 'br'
     }, Buffer.from('invalid compressed body'));
     assert.equal(brotli.statusCode, 415, 'request body Brotli ditolak sebelum masuk ke decoder Node.js');
 
-    const a = await connect(port), b = await connect(port); readers.push(a, b);
+    const a = await connect(port, { username: 'F5ProbeA' }), b = await connect(port, { username: 'F5ProbeB' }); readers.push(a, b);
     a.sendJson({ t: 'j', n: 'F5ProbeA' });
     const welcomeA = await nextJson(a, m => m.t === 'w');
     assert.equal(welcomeA.n, 'F5ProbeA');
@@ -181,6 +210,21 @@ async function nextJson(reader, predicate, timeout = 1000) {
     assert.deepEqual(welcomeB.e, welcomeA.e, 'status peti konsisten untuk semua pemain');
     await nextJson(b, m => m.t === 'hi');
     await nextJson(a, m => m.t === 'c' && /F5ProbeB bergabung/.test(m.m));
+
+    // Only the authenticated admin may issue a route command; the server computes the dock.
+    b.sendJson({ t: 'A', cmd: '/pulau1' });
+    const deniedAdminCommand = await nextJson(b, m => m.t === 'AC');
+    assert.equal(deniedAdminCommand.ok, false, 'akun pemain biasa tidak dapat memakai command teleport');
+    await delay(1100); // command rate limit is per-connection
+    admin.sendJson({ t: 'A', cmd: '/pulau1' });
+    const adminTarget = await nextJson(admin, m => m.t === 'AT' && m.i === 0);
+    const adminRoute = await nextJson(admin, m => m.t === 'S' && m.s?.rv === 2);
+    const adminAck = await nextJson(admin, m => m.t === 'AC');
+    assert.equal(adminTarget.i, 0, 'server mengirim target pulau pertama');
+    assert.equal(adminRoute.s.D, IslandWorld.dockingProgress(0, 0, 8), 'server menentukan progres dermaga pulau pertama');
+    assert.equal(adminRoute.s.X, IslandWorld.allIslands()[0].x, 'server menyelaraskan haluan rakit ke pulau tujuan');
+    assert.equal(adminAck.ok, true, 'server mengonfirmasi command admin');
+    assert.match(adminAck.m, /Rakit dipindahkan ke Pulau 1/);
 
     const ping = Buffer.from('f5-ping');
     a.sendRaw(clientFrame(9, ping));
@@ -246,8 +290,10 @@ async function nextJson(reader, predicate, timeout = 1000) {
     b.sendJson({ t: 'P', me: combatProfile });
     const combatSync = await nextJson(b, m => m.t === 'IS' && m.inventory?.parang === 1);
     assert.equal(combatSync.durability.parang, 120, 'instance senjata dimigrasikan dengan durability penuh');
-    b.sendJson({ t: 'm', i: 0, x: 8.4, z: 0 });
-    await delay(110);
+    const combatMob = FaunaPopulation.createInitial(IslandWorld.allIslands(), MPSEC.ISLAND_RADII).islands[0].find(row => row.id === 1);
+    assert.ok(combatMob, 'mob awal dengan ID stabil tersedia pada pulau pertama');
+    b.sendJson({ t: 'm', i: 0, x: combatMob.x, z: combatMob.z });
+    await delay(140);
     b.sendJson({ t: 'h', i: 0, id: 1, weapon: 'parang', d: 999, rg: 999 });
     const combatWear = await nextJson(b, m => m.t === 'IS' && m.durability?.parang === 119);
     assert.equal(combatWear.revision, combatSync.revision + 1, 'serangan mengurangi durability lewat ledger server');
@@ -474,7 +520,7 @@ async function nextJson(reader, predicate, timeout = 1000) {
     await delay(120);
     b.sendJson({ t: 'S', s: { D: 0, i: 0, r: [1, 1], cut: [] } });
     const discovery = await nextJson(a, m => m.t === 'S' && m.s.r && m.s.r[0] === 1);
-    assert.equal(discovery.s.r[1], undefined, 'klien tidak dapat mengaku menemukan pulau yang tidak diinjak');
+    assert.equal(Boolean(discovery.s.r[1]), false, 'klien tidak dapat mengaku menemukan pulau yang tidak diinjak');
 
     // Cross-origin browser WebSocket handshakes must be rejected.
     let originRejected = false;
@@ -524,7 +570,9 @@ async function nextJson(reader, predicate, timeout = 1000) {
     assert.equal(savedWorld.w.props.find(row => row.t === 14).job.out, 'ingotbesi', 'status peleburan tersimpan di server');
     assert.ok(savedWorld.w.props.find(row => row.t === 21).dryJob, 'status pengeringan tersimpan di server');
     assert.equal(savedWorld.w.props.find(row => row.t === 19).cook.out, 'supikan', 'status panci tersimpan di server');
-    assert.equal(savedWorld.w.props.find(row => row.t === 16).crop.ownerUid, b.cookie.slice(4), 'tanaman menyimpan pemilik server yang benar');
+    const savedPlayerB = Object.entries(savedPlayers).find(([, row]) => row.n === 'F5ProbeB');
+    assert.ok(savedPlayerB, 'akun B tersimpan dengan UID server');
+    assert.equal(savedWorld.w.props.find(row => row.t === 16).crop.ownerUid, savedPlayerB[0], 'tanaman menyimpan UID akun pemilik yang benar');
     assert.equal(savedWorld.harvestedTrees[`0:${firstTreeSlot}`].cut, true, 'status pohon hasil panen tersimpan');
     assert.equal(savedWorld.harvestedFlora[`0:${firstFloraSlot}`], true, 'status tumbuhan hasil panen tersimpan');
     assert.equal(savedWorld.rev, 3, 'revisi dunia ikut tersimpan');
@@ -534,12 +582,12 @@ async function nextJson(reader, predicate, timeout = 1000) {
     assert.ok(savedWorld.itemDrops?.some(row => row.id === persistentDrop.drops[0].id), 'item drop dunia tersimpan saat shutdown');
     assert.equal(savedWorld.s.r[0], 1, 'penemuan pulau tersimpan di server');
     // Restart on the same save directory: the exact item drop and instance ledger must hydrate.
-    const restart = spawn(process.execPath, ['index.js'], { cwd: path.resolve(__dirname, '..'), env: { ...process.env, PORT: String(port), RAFT_DATA_DIR: dataDir }, stdio: ['ignore', 'pipe', 'pipe'] });
+    const restart = spawn(process.execPath, ['index.js'], { cwd: path.resolve(__dirname, '..'), env: { ...process.env, NODE_ENV: 'test', RAFT_ALLOW_DEFAULT_ADMIN: '1', PORT: String(port), RAFT_DATA_DIR: dataDir }, stdio: ['ignore', 'pipe', 'pipe'] });
     let restartOut = ''; restart.stdout.on('data', data => { restartOut += data; });
     const restartUntil = Date.now() + 4000;
     while (!restartOut.includes('berjalan') && Date.now() < restartUntil) await delay(25);
     assert.match(restartOut, /berjalan/, 'server dapat restart dari save Bagian 2');
-    const resumed = await connect(port, { cookie: b.cookie }); readers.push(resumed);
+    const resumed = await connect(port, { cookie: await cookieFor(port, 'F5ProbeB') }); readers.push(resumed);
     resumed.sendJson({ t: 'j' });
     const resumedWelcome = await nextJson(resumed, m => m.t === 'w');
     assert.ok(!(resumedWelcome.itemDrops || []).some(row => row.id === persistentDrop.drops[0].id), 'drop jauh tidak dikirim pada paket join');

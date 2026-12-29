@@ -271,3 +271,25 @@ button:disabled{opacity:.4}
 #raftShaderRetry{width:100%;min-height:44px;margin-top:18px;border:1px solid #d6bb7b;border-radius:10px;background:#74502b;color:#fff;font:800 13px system-ui,sans-serif;cursor:pointer}
 #raftShaderRetry[hidden]{display:none!important}
 @media(max-width:560px){.raft-shader-loading-card{padding:24px 18px}.raft-shader-loading-status{font-size:12px}}
+
+
+/* Authentication gate: account verification runs before any game/Three.js module. */
+#raftAuthGate{position:fixed;inset:0;z-index:100100;display:flex;align-items:center;justify-content:center;overflow:auto;padding:calc(20px + env(safe-area-inset-top,0px)) 18px calc(20px + env(safe-area-inset-bottom,0px));background:radial-gradient(ellipse at 50% 15%,#155166 0%,#082b3b 45%,#041923 100%);color:#eefaff;font:500 14px/1.5 system-ui,sans-serif;overscroll-behavior:contain}
+#raftAuthGate[hidden]{display:none!important}
+.raft-auth-card{width:min(410px,100%);padding:clamp(20px,5vw,30px);border:1px solid #82c7d566;border-radius:22px;background:linear-gradient(145deg,#123b4c,#0a2735 72%);box-shadow:0 24px 80px #0008;text-align:center}
+.raft-auth-mark{font-size:48px;line-height:1.1;margin-bottom:8px;filter:drop-shadow(0 5px 8px #0008)}
+.raft-auth-eyebrow{font-size:10px;font-weight:800;letter-spacing:2px;color:#9bd9e5}
+#raftAuthTitle{font-size:clamp(22px,6vw,29px);line-height:1.2;margin:9px 0 10px;color:#fff}
+.raft-auth-status{min-height:42px;margin:0 0 12px;color:#d7eaf0;font-size:13px}
+#raftAuthForm{display:grid;gap:11px;text-align:left}
+#raftAuthForm label{display:grid;gap:5px;color:#d7edf3;font-size:12px;font-weight:700}
+#raftAuthForm input{width:100%;min-height:46px;padding:11px 13px;border:1px solid #6d9ead;border-radius:11px;background:#041d29;color:#fff;font:500 16px system-ui;outline:none;user-select:text;-webkit-user-select:text}
+#raftAuthForm input:focus{border-color:#7fe0ed;box-shadow:0 0 0 3px #55bfd533}
+#raftAuthForm input::placeholder{color:#89a9b2}
+#raftAuthForm button{min-height:45px;border-radius:11px;cursor:pointer}
+#raftAuthSubmit{border:0;background:linear-gradient(110deg,#38b8cf,#247ea7);color:#fff;font-size:15px;font-weight:800;box-shadow:0 5px 16px #06172288}
+#raftAuthSubmit:disabled{opacity:.6;cursor:wait}
+.raft-auth-toggle{border:1px solid #7ebdca55;background:#153c4b;color:#c9f0f5;font-size:12px}
+.raft-auth-hint{margin:0;color:#9abac4;font-size:11px;text-align:center}
+#raftAuthForm [hidden]{display:none!important}
+@media(max-width:480px){.raft-auth-card{border-radius:18px;padding:21px 17px}.raft-auth-mark{font-size:42px}}

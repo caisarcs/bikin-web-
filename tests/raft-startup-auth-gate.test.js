@@ -1,0 +1,108 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const html = fs.readFileSync('game/raft/index.html', 'utf8');
+const auth = fs.readFileSync('game/raft/js/startup-auth.js', 'utf8');
+const raft = fs.readFileSync('game/raft/js/raft.js', 'utf8');
+
+assert.ok(html.indexOf('id="raftAuthGate"') < html.indexOf('id="raftShaderLoading"'), 'auth gate is placed before the world loading overlay');
+assert.match(html, /id="raftShaderLoading"[^>]*hidden/, 'world loading overlay is initially hidden');
+assert.match(html, /<div id="nav" role="status" aria-live="polite"><\/div>/, 'navigation HUD element exists before game modules load');
+for (const id of ['nt','en','wp','cl2','ci','ma','bChop','mg2','mc']) assert.ok(html.includes('id="' + id + '"'), 'required legacy HUD element #' + id + ' exists');
+assert.ok(html.includes('id="raftShaderLoadTitle"'), 'loading overlay has a stage title');
+assert.match(raft, /const ci=\$\('ci'\)\|\|\(\(\)=>\{const input=document\.createElement\('input'\)/, 'chat input has a defensive DOM fallback');
+assert.ok(raft.includes('window.RAFT_START_SHADER_PRELOAD=()=>'), 'raft renderer waits for an explicit post-module preload release');
+assert.ok(auth.includes('window.RAFT_BOOT_MODULES_READY = true'), 'bootstrap marks module completion before releasing render loop');
+assert.ok(auth.includes("setLoadingProgress(percent, 'Memuat modul "), 'module progress is rendered on the loading screen');
+assert.match(raft, /const nav=\$\('nav'\)\|\|\(\(\)=>\{const el=document\.createElement\('div'\)/, 'navigation HUD has a defensive fallback if its markup is missing');
+assert.match(html, /src="\.\/js\/startup-auth\.js\?v=f1143-dense-instanced-hills-ground-fix" defer/, 'single bootstrap handles pre-auth flow');
+assert.doesNotMatch(html, /<script[^>]+src="\.\/(?:js\/raft\.js|assets\/vendor\/three\.r128\.min\.js|js\/shader-preloader\.js)/, 'no 3D engine or game module is loaded directly before auth');
+assert.match(auth, /api\('\/api\/raft\/auth\/me'\)/, 'startup checks the authenticated session first');
+assert.match(auth, /'\/api\/raft\/auth\/' \+ \(mode === 'register' \? 'register' : 'login'\)/, 'startup login and registration use the existing server endpoints');
+assert.match(auth, /api\('\/api\/raft\/auth\/change-password'/, 'mandatory password change happens before loading modules');
+const inspect = auth.slice(auth.indexOf('async function inspectSession()'), auth.indexOf("form.addEventListener('submit'"));
+assert.ok(inspect.indexOf("await api('/api/raft/auth/me')") < inspect.indexOf('await bootGame()'), 'session verification precedes the call that loads game modules');
+assert.ok(auth.indexOf('for (let i = 0; i < gameScripts.length; i++) await loadOne') > auth.indexOf('async function bootGame()'), 'game modules load sequentially after auth');
+assert.ok(auth.indexOf("'./assets/vendor/three.r128.min.js'") < auth.indexOf("'./js/raft.js?v=f1143-dense-instanced-hills-ground-fix'"), 'Three.js r128 is preserved and loads before raft.js');
+assert.doesNotMatch(raft, /Akun awal admin:\s*admin\s*\/\s*admin|admin\/admin harus/i, 'fallback auth UI no longer exposes the bootstrap password');
+
+function makeElement() {
+  const listeners = Object.create(null);
+  return {
+    hidden: false, disabled: false, value: '', textContent: '', autocomplete: '', placeholder: '',
+    addEventListener(type, callback) { listeners[type] = callback; },
+    dispatch(type, event = {}) { if (listeners[type]) return listeners[type](event); },
+    focus() {}, listeners,
+    classList: { add() {}, remove() {}, toggle() {} },
+    style: {}
+  };
+}
+async function runScenario({ me, login, change, submitMode }) {
+  const ids = ['raftAuthGate','raftAuthForm','raftAuthStatus','raftAuthTitle','raftAuthUser','raftAuthPass','raftAuthOld','raftAuthConfirm','raftAuthUserWrap','raftAuthOldWrap','raftAuthPassWrap','raftAuthConfirmWrap','raftAuthPassLabel','raftAuthHint','raftAuthSubmit','raftAuthToggle','raftAuthRetry','raftShaderLoading','raftShaderLoadTitle','raftShaderLoadStatus','raftShaderLoadBar','raftShaderLoadPercent','raftShaderRetry'];
+  const elements = Object.fromEntries(ids.map(id => [id, makeElement()]));
+  const scripts = [], calls = [];
+  let preloadStarted = 0, globalErrorHandler = null;
+  const window = { location: { reload() { throw new Error('unexpected reload'); } }, addEventListener(type, callback) { if (type === 'error') globalErrorHandler = callback; } };
+  const document = {
+    readyState: 'complete',
+    getElementById: id => elements[id] || null,
+    createElement(tag) {
+      assert.equal(tag, 'script');
+      return { onload: null, onerror: null, async: true, src: '' };
+    },
+    head: { appendChild(script) {
+      scripts.push(script.src);
+      if (scripts.length === 1) {
+        assert.equal(elements.raftAuthGate.hidden, true, 'auth gate closes before module download begins');
+        assert.equal(elements.raftShaderLoading.hidden, false, 'loading screen is visible before the first module downloads');
+      }
+      if (script.src.includes('/js/raft.js?')) window.RAFT_START_SHADER_PRELOAD = () => { preloadStarted++; return Promise.resolve(true); };
+      queueMicrotask(() => script.onload && script.onload());
+    } }
+  };
+  const reply = (status, body) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
+  const fetch = async (url, init = {}) => {
+    calls.push({ url, method: init.method || 'GET', body: init.body ? JSON.parse(init.body) : null });
+    if (url.endsWith('/me')) return me;
+    if (url.endsWith('/login') || url.endsWith('/register')) return login;
+    if (url.endsWith('/change-password')) return change;
+    return reply(404, { error: 'missing' });
+  };
+  const context = { window, document, fetch, console, Promise, Error, JSON, String, setTimeout, clearTimeout };
+  vm.runInNewContext(auth, context, { filename: 'startup-auth.js' });
+  assert.equal(typeof globalErrorHandler, 'function', 'bootstrap observes runtime exceptions from loading modules');
+  await new Promise(resolve => setImmediate(resolve));
+  if (submitMode) {
+    elements.raftAuthUser.value = 'tester';
+    elements.raftAuthPass.value = 'test-password';
+    if (submitMode === 'change') {
+      elements.raftAuthOld.value = 'old-password';
+      elements.raftAuthPass.value = 'NewPassword2026';
+      elements.raftAuthConfirm.value = 'NewPassword2026';
+    }
+    await elements.raftAuthForm.dispatch('submit', { preventDefault() {} });
+    for (let i = 0; i < 8; i++) await new Promise(resolve => setImmediate(resolve));
+  }
+  assert.equal(elements.raftAuthGate.hidden, true, 'auth gate hides after successful authentication');
+  assert.equal(elements.raftShaderLoading.hidden, false, 'loading screen remains visible while modules and shaders are prepared');
+  assert.ok(scripts.length >= 38, 'all game modules were loaded');
+  assert.equal(preloadStarted, 1, 'shader warmup starts once, after every game module has loaded');
+  assert.equal(window.RAFT_BOOT_MODULES_READY, true, 'bootstrap marks all modules ready before rendering');
+  assert.equal(scripts[0], './js/error-log-core.js');
+  assert.equal(scripts[2], './assets/vendor/three.r128.min.js');
+  assert.ok(scripts.indexOf('./js/raft.js?v=f1143-dense-instanced-hills-ground-fix') > scripts.indexOf('./js/shader-preloader.js'));
+  assert.equal(window.RAFT_AUTHENTICATED, true);
+  return calls;
+}
+
+(async () => {
+  const ok = (body, status = 200) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
+  const existingCalls = await runScenario({ me: ok({ authenticated: true, account: { username: 'tester', mustChangePassword: false } }) });
+  assert.deepEqual(existingCalls.map(call => call.url), ['/api/raft/auth/me'], 'existing session is checked before loading modules');
+  const loginCalls = await runScenario({ me: ok({ authenticated: false }, 401), login: ok({ ok: true, account: { username: 'tester', mustChangePassword: false } }), submitMode: 'login' });
+  assert.deepEqual(loginCalls.map(call => call.url), ['/api/raft/auth/me','/api/raft/auth/login'], 'login endpoint succeeds before game module requests');
+  const passwordCalls = await runScenario({ me: ok({ authenticated: true, account: { username: 'admin', mustChangePassword: true } }), change: ok({ ok: true, account: { username: 'admin', mustChangePassword: false } }), submitMode: 'change' });
+  assert.deepEqual(passwordCalls.map(call => call.url), ['/api/raft/auth/me','/api/raft/auth/change-password'], 'mandatory password change precedes game module requests');
+  console.log('raft-startup-auth-gate: PASS (auth-before-Three.js, full loading-screen module progress, ordered post-module shader warmup, legacy HUD DOM, mandatory password change)');
+})().catch(error => { console.error(error); process.exitCode = 1; });

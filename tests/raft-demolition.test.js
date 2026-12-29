@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const demolition = require('../game/raft/js/demolition-core.js');
 const source = fs.readFileSync('game/raft/js/raft.js', 'utf8');
 const html = fs.readFileSync('game/raft/index.html', 'utf8');
+const startup = fs.readFileSync('game/raft/js/startup-auth.js', 'utf8');
 
 assert.equal(demolition.isRemovableType(0), false, 'pondasi/fondasi sel dilindungi');
 assert.equal(demolition.isRemovableType(1), true, 'meja kerja dapat dibongkar');
@@ -26,8 +27,9 @@ assert.equal(demolition.disposeObjectResources(mockRoot, [sharedMaterial]), true
 assert.equal(geometry.disposed, 1, 'geometri objek yang dibongkar dibersihkan');
 assert.equal(sharedMaterial.disposed, 0, 'material bersama tetap hidup');
 assert.equal(uniqueMaterial.disposed, 1, 'material khusus objek ikut dibersihkan');
-assert.match(html, /demolition-core\.js[\s\S]*raft\.js/,
-  'helper bongkar dimuat sebelum gameplay');
+assert.match(html, /startup-auth\.js/, 'modul gameplay menunggu gerbang autentikasi');
+const moduleOrder = Array.from(startup.matchAll(/[\"'](\.\/js\/[^\"']+|\.\/assets\/vendor\/[^\"']+|\.\/shaders\/[^\"']+)[\"']/g), m => m[1]);
+assert.ok(moduleOrder.indexOf('./js/demolition-core.js') < moduleOrder.indexOf('./js/raft.js?v=f1143-dense-instanced-hills-ground-fix'), 'helper bongkar dimuat sebelum gameplay');
 assert.match(source, /demolitionMode/,
   'gameplay punya state mode bongkar');
 assert.match(source, /document\.querySelectorAll\('#bb button\[data-i\]'\)/,

@@ -112,30 +112,33 @@
     const branches = { positions: [], indices: [] };
     const pine = species === 'pine';
     const mangrove = species === 'mangrove';
-    const layerCount = pine ? 5 : 3;
-    const branchCount = pine ? 7 : (mangrove ? 6 : 5 + (random() * 3 | 0));
+    const hardwood = species === 'hardwood';
+    const layerCount = pine ? 5 : (mangrove || hardwood ? 4 : 3);
+    const branchCount = pine ? 7 : (mangrove ? 6 : (hardwood ? 7 + (random() * 2 | 0) : 5 + (random() * 3 | 0)));
     const offset = random() * Math.PI * 2;
 
-    if (mangrove) {
-      const roots = 5 + (random() * 3 | 0);
+    if (mangrove || hardwood) {
+      // Mangrove gets long stilt roots; hardwood gets shorter, thicker buttress roots.
+      const roots = mangrove ? 5 + (random() * 3 | 0) : 4 + (random() * 3 | 0);
       for (let i = 0; i < roots; i++) {
         const a = offset + i / roots * Math.PI * 2;
-        const reach = .55 + random() * .48;
-        const end = [Math.cos(a) * reach, .035 + random() * .09, Math.sin(a) * reach];
-        addTubeSegment(branches, [0, .55, 0], [end[0] * .58, .28, end[2] * .58], .09, .055, 5);
-        addTubeSegment(branches, [end[0] * .58, .28, end[2] * .58], end, .055, .018, 5);
+        const reach = mangrove ? .55 + random() * .48 : .42 + random() * .34;
+        const end = [Math.cos(a) * reach, .025 + random() * .07, Math.sin(a) * reach];
+        const shoulder = [end[0] * (mangrove ? .58 : .46), mangrove ? .28 : .38, end[2] * (mangrove ? .58 : .46)];
+        addTubeSegment(branches, [0, mangrove ? .55 : .82, 0], shoulder, mangrove ? .09 : .15, mangrove ? .055 : .09, 5);
+        addTubeSegment(branches, shoulder, end, mangrove ? .055 : .09, .018, 5);
       }
     }
 
     for (let layer = 0; layer < layerCount; layer++) {
-      const level = pine ? .34 + layer * .125 : .54 + layer * .105;
+      const level = pine ? .34 + layer * .125 : (mangrove ? .38 + layer * .115 : (hardwood ? .40 + layer * .12 : .54 + layer * .105));
       const startY = h * level;
       const count = pine ? branchCount : branchCount + (layer === 0 ? 1 : 0);
       for (let i = 0; i < count; i++) {
         const angle = offset + i / count * Math.PI * 2 + (random() - .5) * .16;
         const radial = [Math.cos(angle), 0, Math.sin(angle)];
-        const length = h * (pine ? .18 - layer * .012 + random() * .055 : .18 + random() * .12);
-        const rise = h * (pine ? .04 + random() * .035 : .10 + random() * .08);
+        const length = h * (pine ? .18 - layer * .012 + random() * .055 : (hardwood ? .20 + random() * .13 : .18 + random() * .12));
+        const rise = h * (pine ? .04 + random() * .035 : (hardwood ? .08 + random() * .07 : .10 + random() * .08));
         const start = [radial[0] * .06, startY, radial[2] * .06];
         const end = [radial[0] * length, startY + rise, radial[2] * length];
         const nodes = [];
@@ -145,7 +148,7 @@
           nodes.push([start[0] + (end[0] - start[0]) * t + radial[0] * curve,
             start[1] + (end[1] - start[1]) * t + curve * .35,
             start[2] + (end[2] - start[2]) * t + radial[2] * curve]);
-          if (step > 0) addTubeSegment(branches, nodes[step - 1], nodes[step], .052 * (1 - t * .52), .022, 5);
+          if (step > 0) addTubeSegment(branches, nodes[step - 1], nodes[step], (hardwood ? .064 : .052) * (1 - t * .52), .022, 5);
         }
         const twigCount = pine ? 2 : 2 + (random() * 2 | 0);
         for (let twig = 0; twig < twigCount; twig++) {
@@ -216,24 +219,63 @@
     const islandIndex = Number.isInteger(index) && index >= 0 ? index : 0;
     const maxRadius = Number.isFinite(radius) ? Math.max(5, radius) : 24;
     const random = makeRng((0x71A5EED ^ Math.imul(islandIndex + 1, 0x27D4EB2D)) >>> 0);
-    const clumps = coarse ? 62 + islandIndex % 14 : 102 + islandIndex % 18;
+    // Understory is deliberately instanced by the renderer: denser forests do not
+    // become hundreds of additional draw calls on mobile GPUs. Every point is
+    // checked against the same land mask used by harvestable trees/resources.
+    const clumps = coarse ? 174 + islandIndex % 20 : 276 + islandIndex % 28;
     const surfaceY = (x, z) => IslandWorld?.terrainHeight ? IslandWorld.terrainHeight(islandIndex, x, z) : 1.62;
-    const grass = [], shrubs = [];
-    for (let i = 0; i < clumps; i++) {
+    const onGround = (x, z, minimumY = 1.6) => {
+      if (IslandWorld?.isLand && !IslandWorld.isLand(islandIndex, x, z)) return false;
+      return surfaceY(x, z) >= minimumY;
+    };
+    const grass = [], shrubs = [], beachGrass = [];
+    for (let attempt = 0; grass.length < clumps * 6 && attempt < clumps * 10; attempt++) {
       const angle = random() * Math.PI * 2;
       const radial = 2.8 + Math.sqrt(random()) * Math.max(2, maxRadius * .76 - 2.8);
       const cx = Math.cos(angle) * radial, cz = Math.sin(angle) * radial;
-      const blades = 3 + (random() * 3 | 0);
+      if (!onGround(cx, cz, 1.6)) continue;
+      const blades = 5 + (random() * 4 | 0);
       for (let j = 0; j < blades; j++) {
         const yaw = random() * Math.PI * 2;
-        const x = cx + (random() - .5) * .34, z = cz + (random() - .5) * .34;
-        grass.push({ x, y: surfaceY(x, z), z,
-          scale: .58 + random() * .8, yaw, lean: (random() - .5) * .55 });
+        const x = cx + (random() - .5) * .48, z = cz + (random() - .5) * .48;
+        if (!onGround(x, z, 1.6)) continue;
+        grass.push({ x, y: surfaceY(x, z) + .12, z,
+          scale: .62 + random() * 1.08, yaw, lean: (random() - .5) * .62 });
       }
-      if (i % 2 === 0) shrubs.push({ x: cx, y: surfaceY(cx, cz), z: cz, scale: .55 + random() * .95, yaw: random() * Math.PI * 2, variant: i % 3 });
+      if (attempt % 2 === 0) shrubs.push({ x: cx, y: surfaceY(cx, cz) + .12, z: cz,
+        scale: .62 + random() * 1.28, yaw: random() * Math.PI * 2, variant: attempt % 3 });
     }
-    return { grass, shrubs };
+    // Beach grass stays above the shoreline and never appears in the lake or sea.
+    const duneCount = 22 + islandIndex % 11;
+    for (let attempt = 0; beachGrass.length < duneCount && attempt < duneCount * 12; attempt++) {
+      const angle = random() * Math.PI * 2;
+      const radial = maxRadius * (.79 + random() * .115);
+      const x = Math.cos(angle) * radial, z = Math.sin(angle) * radial;
+      if (!onGround(x, z, .45)) continue;
+      beachGrass.push({ x, y: surfaceY(x, z) + .12, z, scale: .38 + random() * .5,
+        yaw: angle + (random() - .5) * .9, lean: (random() - .5) * .35 });
+    }
+    return { grass, shrubs, beachGrass };
   }
 
-  return Object.freeze({ createPalmCanopy, createBranchingCanopy, createRockGeometry, groundScatter });
+  // Deterministic spatial buckets for trees. Trees keep their original slot identity
+  // so harvesting, multiplayer sync and saved cut keys remain unchanged.
+  function createTreeChunks(layout, chunkSize = 48) {
+    const size = Number.isFinite(chunkSize) ? Math.max(16, Math.min(128, chunkSize)) : 48;
+    const buckets = new Map();
+    (Array.isArray(layout) ? layout : []).forEach((tree, slot) => {
+      const angle = Number.isFinite(tree.angle) ? tree.angle : 0;
+      const radius = Number.isFinite(tree.radius) ? tree.radius : 0;
+      const x = Math.cos(angle) * radius, z = Math.sin(angle) * radius;
+      const ix = Math.floor(x / size), iz = Math.floor(z / size), key = ix + ':' + iz;
+      let bucket = buckets.get(key);
+      if (!bucket) { bucket = { key, ix, iz, x: (ix + .5) * size, z: (iz + .5) * size, slots: [], placements: [], radius: Math.SQRT2 * size * .5 }; buckets.set(key, bucket); }
+      const height = Math.max(1, Number.isFinite(tree.height) ? tree.height * (Number.isFinite(tree.scale) ? tree.scale : 1) : 1);
+      bucket.radius = Math.max(bucket.radius, Math.SQRT2 * size * .5 + height * .8);
+      bucket.slots.push(slot); bucket.placements.push({ slot, key, x, z, localX: x - bucket.x, localZ: z - bucket.z });
+    });
+    return Array.from(buckets.values()).sort((a, b) => a.ix - b.ix || a.iz - b.iz);
+  }
+
+  return Object.freeze({ createPalmCanopy, createBranchingCanopy, createRockGeometry, groundScatter, createTreeChunks });
 });

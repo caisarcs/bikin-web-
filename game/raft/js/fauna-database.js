@@ -47,8 +47,11 @@ function freezeTree(value) {
 freezeTree(SPECIES);
 
 const LEGACY_SPAWNS = Object.freeze([
-  ['crab','crab','goat','parrot'], ['crab','boar','deer','parrot'], ['boar','crab','deer','goat','snake'], ['boar','scorp','goat','parrot'],
-  ['scorp','boar','bear','snake','deer'], ['scorp','bear','turtle','parrot','snake'], ['bear','scorp','deer','goat','snake'], ['bear','turtle','parrot','goat'],
+  // Lima pulau aktif memakai fauna yang tercatat pada bioma masing-masing.
+  ['crab','boar','goat','seagull'], ['crab','rat','chicken','seagull'], ['boar','deer','turtle','parrot'], ['crab','monkey','turtle','frigatebird'],
+  ['rat','rat','dolphin','seagull'],
+  // Populasi pulau ekspansi dipertahankan untuk aktivasi fase berikutnya.
+  ['scorp','bear','turtle','parrot','snake'], ['bear','scorp','deer','goat','snake'], ['bear','turtle','parrot','goat'],
   ['crab','turtle','parrot','goat'], ['crab','deer','parrot','snake'], ['goat','deer','snake','parrot'], ['boar','goat','turtle','parrot'],
   ['deer','bear','snake','parrot'], ['turtle','crab','parrot','goat'], ['deer','bear','snake','goat'], ['turtle','parrot','deer','goat']
 ].map(row => Object.freeze(row.slice())));

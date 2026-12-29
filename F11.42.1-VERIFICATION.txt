@@ -1,0 +1,19 @@
+F11.42.1 verification record
+Date: 2026-12-29
+
+Automated checks:
+- npm test: PASS (entire repository test script)
+- island-model-loader.test.js: PASS (2 local GLBs loaded for 5 variants, 3 expected meshes each, Water skipped)
+- island-model-assets.test.js: PASS (GLB headers, embedded texture references, 5 mappings, heightmaps, loader order and fallback)
+- island-world-core.test.js: PASS (terrain heights, placements, deterministic layouts, 16-island catalogue)
+- fauna-population.test.js: PASS (deterministic habitat-specific populations and persistence)
+- server-integration.test.js: PASS (server-authoritative persistence and multiplayer checks)
+- Existing server/client/admin, resource, collision, render, graphics, and startup regression tests: PASS in npm test.
+
+Environment note:
+- Current Node executable is v22.16.0 while package.json declares ^22.23.4 || ^24.22.1 || ^26.12.1. Tests completed successfully in the current runtime, but this is not the declared minimum Node 22 patch.
+
+Limitations:
+- No live browser rendering, Android GPU/FPS, or deployed-server verification performed.
+- Two original Mint GLBs are physically included and transformed into five biome-specific model variants. Other GLB downloads discovered during browsing are not claimed as included.
+- Procedural fallback terrain remains enabled for resilience.
