@@ -1,0 +1,10 @@
+{
+  "platform": "android",
+  "kind": "expo",
+  "name": "portofolio",
+  "slug": "portofolio",
+  "package": "id.web.xtkj.faturrahman.m.app",
+  "bundle": "id.web.xtkj.faturrahman.m.app",
+  "versionCode": 1,
+  "keySha256": "3A:EC:6B:C8:49:8C:95:6E:14:85:AA:39:81:9E:13:7E:48:E4:0F:78:B5:25:7E:50:5D:33:A6:4F:7F:DA:DE:EC"
+}
