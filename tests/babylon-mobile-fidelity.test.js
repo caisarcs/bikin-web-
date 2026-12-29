@@ -11,13 +11,10 @@ const core = require('../game/raft/js/graphics-core.js');
 const renderfx = read('game/raft/js/babylon-renderfx.js');
 
 // Mobile water must animate on the GPU, not upload a new CPU vertex buffer each frame.
-assert.match(raft, /coarseWaterWaveMaterial|mobileWaterWaveMaterial/, 'mobile path has a dedicated wave shader material');
-assert.match(raft, /uWaveTime/, 'water shader exposes a time uniform');
-assert.match(raft, /uWaterWeather/, 'mobile water shader receives weather darkening through uniforms');
-assert.match(raft, /if\(mobileWaterWaveMaterial\)\{mobileWaterWaveMaterial\.setFloat\('uWaterStyle',activeWaterStyle\);mobileWaterWaveMaterial\.setFloat\('uWaterWeather',cp\(weather,0,1\)\)\}else\{waterMat\.diffuseColor/, 'mobile weather never writes StandardMaterial-only color properties');
-assert.match(raft, /\.setFloat\(['"]uWaveTime['"]/, 'water shader time is advanced during gameplay');
-assert.match(raft, /waterVertexSource=`precision mediump float;[\s\S]*?waterFragmentSource=`precision mediump float;/, 'wave time uniform precision matches in both shader stages');
-assert.match(raft, /subdivisions:\s*(?:COARSE\s*\?\s*)?(?:48|56|64)/, 'water plane has enough tessellation for subtle vertex waves');
+assert.match(raft, /RAFT_BABYLON_WATER\.create\(B3,S/, 'mobile and desktop share the dedicated GPU ocean renderer');
+assert.match(raft, /waterRenderer\.update\(\{time:tm/, 'water time is advanced during gameplay');
+assert.match(read('game/raft/js/babylon-water-renderer.js'), /uWeather/, 'water shader receives weather through uniforms');
+assert.match(read('game/raft/js/babylon-water-renderer.js'), /fresnel/, 'water shader includes Fresnel reflection');
 
 // The fishing line must remain legible against both sea and raft, including while idle.
 assert.match(raft, /hookRope=renderFx\.createRope\(\{radius:COARSE\?\.012:\.01,rings:COARSE\?20:28,radialSegments:6\}\)/, 'hook rope is a single procedural mesh');

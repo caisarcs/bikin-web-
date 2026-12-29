@@ -156,7 +156,9 @@
 
   function createClouds(B, scene, camera, coarse) {
     const name = 'raftVolumetricCloud';
-    const steps = coarse ? 3 : 6;
+    const defaultQuality = coarse ? 1 : 2;
+    let quality = defaultQuality;
+    let steps = coarse ? 3 : 6;
     B.Effect.ShadersStore[name + 'VertexShader'] = `
       precision highp float;
       attribute vec3 position;
@@ -172,6 +174,7 @@
       uniform vec3 uSunDirection;
       uniform float uTime;
       uniform float uCoverage;
+      uniform float uSteps;
       float hash2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
       float noise2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hash2(i),hash2(i+vec2(1.0,0.0)),f.x),mix(hash2(i+vec2(0.0,1.0)),hash2(i+vec2(1.0,1.0)),f.x),f.y);}
       float densityAt(vec3 p){
@@ -189,8 +192,9 @@
         float t1=min(520.0,(88.0-cameraPosition.y)*invY);
         if(t1<=t0) discard;
         float accumulated=0.0;vec3 radiance=vec3(0.0);
-        for(int i=0;i<${steps};i++){
-          float f=(float(i)+0.5)/${steps}.0;
+        for(int i=0;i<6;i++){
+          if(float(i)>=uSteps) break;
+          float f=(float(i)+0.5)/max(uSteps,1.0);
           float dist=mix(t0,t1,f);
           vec3 p=cameraPosition+ray*dist;
           float density=densityAt(p);
@@ -209,7 +213,7 @@
     `;
     const material = new B.ShaderMaterial('raft volumetric cloud material', scene, { vertex: name, fragment: name }, {
       attributes: ['position'],
-      uniforms: ['world', 'worldViewProjection', 'cameraPosition', 'uSunDirection', 'uTime', 'uCoverage'],
+      uniforms: ['world', 'worldViewProjection', 'cameraPosition', 'uSunDirection', 'uTime', 'uCoverage', 'uSteps'],
       needAlphaBlending: true,
       needAlphaTesting: false
     });
@@ -229,12 +233,25 @@
     material.setVector3('uSunDirection', new B.Vector3(0.5, 0.42, -0.7));
     material.setFloat('uTime', 0);
     material.setFloat('uCoverage', 0.48);
+    material.setFloat('uSteps', steps);
+    function setQuality(level) {
+      quality = Math.max(0, Math.min(coarse ? 1 : 2, Math.round(Number(level) || 0)));
+      steps = quality === 0 ? 0 : quality === 1 ? 3 : 6;
+      mesh.isVisible = quality > 0;
+      material.setFloat('uSteps', Math.max(steps, 1));
+      return quality;
+    }
+    setQuality(defaultQuality);
     return {
       mesh,
+      setQuality,
+      getQuality() { return quality; },
+      getSteps() { return steps; },
       follow() { mesh.position.copyFrom(camera.position); material.setVector3('cameraPosition', camera.position); },
       update(time, coverage, sunDirection) {
+        if (quality === 0) return;
         if (sunDirection) material.setVector3('uSunDirection', sunDirection);
-        material.setFloat('uTime', time || 0);
+        material.setFloat('uTime', Number.isFinite(time) ? time : 0);
         material.setFloat('uCoverage', clamp(0.30 + clamp(coverage, 0, 1) * 0.58, 0.30, 1));
       },
       dispose() { mesh.dispose(false, false); material.dispose(false, false); }
@@ -296,11 +313,14 @@
     if (!B || !scene || !camera) throw new TypeError('Babylon, scene, and camera are required for Raft render effects');
     const coarse = !!options.coarse;
     if (options.skyMaterial) applyAtmosphericScattering(options.skyMaterial);
-    const clouds = createClouds(B, scene, camera, coarse);
+    let clouds;
+    try { clouds = createClouds(B, scene, camera, coarse); }
+    catch (_) { clouds = { mesh:null, setQuality(){return 0;}, getQuality(){return 0;}, getSteps(){return 0;}, follow(){}, update(){}, dispose(){}, fallback:true }; }
     const particles = createParticleSystem(B, scene, coarse);
     let effectTick = 0, lastCoverage = 0;
     const api = {
       createRope(options = {}) { return createRope(B, scene, { coarse, ...options }); },
+      setCloudQuality(level) { return clouds.setQuality(level); },
       update(frame = {}) {
         const time = Number.isFinite(frame.time) ? frame.time : 0;
         clouds.follow(); effectTick += 1;
@@ -310,7 +330,7 @@
           particles.update(frame.emitterPosition, lastCoverage);
         }
       },
-      stats() { return { particles: particles.kind, cloudSteps: coarse ? 3 : 6, rope: 'single dynamic braided PBR mesh' }; },
+      stats() { return { particles: particles.kind, cloudSteps: clouds.getSteps(), cloudQuality: clouds.getQuality(), cloudShellCount: clouds.mesh ? 1 : 0, cloudFallback: !!clouds.fallback, rope: 'single dynamic braided PBR mesh' }; },
       dispose() { clouds.dispose(); particles.dispose(); }
     };
     return api;

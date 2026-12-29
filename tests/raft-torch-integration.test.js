@@ -7,7 +7,7 @@ const html = fs.readFileSync('game/raft/index.html', 'utf8');
 
 const torchAt = html.indexOf('./js/torch-core.js?v=f1130-recipe-init-order');
 const recipesAt = html.indexOf('./js/item-recipes-core.js?v=f1130-recipe-init-order');
-const raftAt = html.indexOf('./js/raft.js?v=f1156-world-space-hook-rope-ocean-glint-honey-deck');
+const raftAt = html.indexOf('./js/raft.js?v=f1158-coherent-atmosphere');
 assert.ok(torchAt >= 0 && recipesAt > torchAt && raftAt > recipesAt,
   'torch-core harus dimuat sebelum item-recipes-core dan kedua helper sebelum raft.js');
 assert.equal((html.match(/torch-core\.js/g) || []).length, 1,

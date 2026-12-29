@@ -56,44 +56,19 @@ const rain=new N.LineSegments(rg,new N.LineBasicMaterial({color:0xcfdbe8,transpa
 const hemi=new N.HemisphereLight(0xcfe6ff,0x1d4a66,.75);S.add(hemi);
 const sun=new N.DirectionalLight(0xfff0d0,1.6);sun.position.copy(sunD).multiplyScalar(40);sun.castShadow=!COARSE;sun.shadow.mapSize.set(COARSE?256:2048,COARSE?256:2048);
 Object.assign(sun.shadow.camera,{left:-24,right:24,top:24,bottom:-24,near:1,far:120});sun.shadow.bias=-.00012;sun.shadow.normalBias=.035;sun.shadow.camera.updateProjectionMatrix();S.add(sun);S.add(sun.target);sun.target.position.set(1.5,0,1.5);const moon=new N.DirectionalLight(0x8fa8e0,0);S.add(moon);
+const atmosphere=window.RAFT_ATMOSPHERE.create(B3,S,{coarse:COARSE,skyMaterial:sky.material,sun,hemi,renderEffects:renderFx});
+function getAtmosphereFrame(timeOfDay,weather,biome,sunDirection,colorScheme){return window.RAFT_ATMOSPHERE_CORE.resolveEnvironment({timeOfDay,weather,biome,sunDirection,colorScheme});}
+let cachedAtmosphereBiome='open-ocean',nextAtmosphereBiomeCheck=0;
+function currentAtmosphereBiome(){if(tm<nextAtmosphereBiomeCheck)return cachedAtmosphereBiome;nextAtmosphereBiomeCheck=tm+.6;let nearest=Infinity,chosen='open-ocean';for(const island of(window.ISX||[])){if(!island?.g?.visible||!island.biome)continue;const dx=P.p.x-island.g.position.x,dz=P.p.z-island.g.position.z,d=Math.hypot(dx,dz);if(d<island.R*1.25&&d<nearest){nearest=d;chosen=island.biome}}cachedAtmosphereBiome=chosen;return chosen;}
 // ===== AIR =====
 let WS=1,NG=0;const wh=(x,z,t)=>window.RAFT_WATER_CORE?RAFT_WATER_CORE.sampleWave(x,z,t,WS):WS*(Math.sin(x*.08+z*.05+t*.6)*.4+Math.sin(x*.21+t*1.1)*.3+Math.sin(z*.17+t*.9+1)*.25+Math.sin((x+z)*.45+t*1.9)*.1+Math.sin((x-z*.7)*.9+t*2.6)*.045);
 // Air visual memakai mesh native Babylon, bukan adapter geometry vertex-color yang
 // mengunggah posisi + normal + warna 1.089 vertex setiap tiga frame. Gelombang fisik
 // tetap dihitung oleh wh() untuk rakit, renang, barang hanyut, dan hiu.
-const CS=64;
-const waterCanvas=document.createElement('canvas');waterCanvas.width=waterCanvas.height=128;
-const waterCtx=waterCanvas.getContext('2d');
-waterCtx.fillStyle='#0b4f90';waterCtx.fillRect(0,0,128,128);
-for(let row=0;row<18;row++){
- const y=5+row*7.1,x=(row*29)%128;
- waterCtx.beginPath();waterCtx.moveTo(x-18,y);
- waterCtx.bezierCurveTo(x-5,y-3.2,x+9,y+3.2,x+23,y-.5);
- waterCtx.strokeStyle=row%3===0?'rgba(191,224,255,.48)':'rgba(101,171,240,.28)';
- waterCtx.lineWidth=row%3===0?1.45:.9;waterCtx.stroke();
-}
-for(let i=0;i<22;i++){
- const x=(i*47)%128,y=(i*31+13)%128;
- waterCtx.fillStyle='rgba(224,241,255,.28)';waterCtx.fillRect(x,y,7+(i%4)*3,1.1);
-}
-const waterTexture=COARSE?null:new N.CanvasTexture(waterCanvas);
-if(waterTexture){waterTexture.wrapS=waterTexture.wrapT=N.RepeatWrapping;waterTexture.repeat.set(18,18);waterTexture.anisotropy=2;}
-const W=B3.MeshBuilder.CreateGround('raft-ocean-surface',{width:COARSE?320:520,height:COARSE?320:520,subdivisions:COARSE?48:1,sideOrientation:B3.Mesh.DOUBLESIDE},S);
-let mobileWaterWaveMaterial=null,waterMat;
-if(COARSE){
- // Vertex displacement and animated highlights stay on the GPU: no per-frame CPU vertex uploads.
- const waterVertexSource=`precision mediump float;attribute vec3 position;attribute vec2 uv;uniform mat4 worldViewProjection;uniform float uWaveTime;varying vec2 vWaveUv;varying float vWaveHeight;
- void main(void){vec3 p=position;float a=sin(p.x*.11+p.z*.07+uWaveTime*1.1);float b=sin(p.x*.24-p.z*.18-uWaveTime*1.7);float c=sin(p.z*.15+p.x*.04+uWaveTime*.72);float h=a*.095+b*.035+c*.02;p.y+=h;vWaveUv=uv;vWaveHeight=h;gl_Position=worldViewProjection*vec4(p,1.0);}`;
- const waterFragmentSource=`precision mediump float;varying vec2 vWaveUv;varying float vWaveHeight;uniform float uWaveTime;uniform float uWaterWeather;uniform float uWaterStyle;
- void main(void){float f1=sin(vWaveUv.x*28.0+vWaveUv.y*13.0+uWaveTime*.92);float f2=sin(vWaveUv.y*39.0-vWaveUv.x*11.0-uWaveTime*.68);float crest=smoothstep(.08,.9,f1*.58+f2*.42);float depth=clamp(.42+vWaveHeight*1.6+.06*f1,0.0,1.0);vec3 deep=uWaterStyle<.5?vec3(.008,.19,.23):(uWaterStyle<1.5?vec3(.012,.12,.31):vec3(.008,.18,.34));vec3 light=uWaterStyle<.5?vec3(.035,.62,.57):(uWaterStyle<1.5?vec3(.035,.34,.72):vec3(.12,.60,.94));deep=mix(deep,vec3(.006,.045,.12),uWaterWeather*.55);light=mix(light,vec3(.025,.19,.39),uWaterWeather*.48);vec3 c=mix(deep,light,depth);float ripple=sin(vWaveUv.x*117.0+vWaveUv.y*31.0+uWaveTime*1.35)*sin(vWaveUv.y*83.0-vWaveUv.x*17.0-uWaveTime*.84);float reflectionBand=exp(-pow((vWaveUv.x-.56+(vWaveUv.y-.5)*.12+sin(uWaveTime*.035)*.055)*5.8,2.0));float sunGlint=pow(max(0.0,ripple*.5+crest*.5),7.0)*reflectionBand;c+=vec3(.32,.58,.88)*crest*.22+vec3(.68,.84,1.0)*sunGlint*.86;gl_FragColor=vec4(c,1.0);}`;
- mobileWaterWaveMaterial=new B3.ShaderMaterial('raft-mobile-ocean-wave',S,{vertexSource:waterVertexSource,fragmentSource:waterFragmentSource},{attributes:['position','uv'],uniforms:['worldViewProjection','uWaveTime','uWaterWeather','uWaterStyle']});
- mobileWaterWaveMaterial.backFaceCulling=false;mobileWaterWaveMaterial.fogEnabled=false;mobileWaterWaveMaterial.setFloat('uWaveTime',0);mobileWaterWaveMaterial.setFloat('uWaterWeather',0);mobileWaterWaveMaterial.setFloat('uWaterStyle',2);waterMat=mobileWaterWaveMaterial;
-}else{
- waterMat=new B3.StandardMaterial('raft-ocean-material',S);waterMat.diffuseTexture=waterTexture;waterMat.diffuseColor=new B3.Color3(1,1,1);waterMat.emissiveColor=new B3.Color3(.006,.035,.085);waterMat.specularColor=new B3.Color3(.48,.68,.92);waterMat.specularPower=128;
-}
-waterMat.backFaceCulling=false;waterMat.alpha=1;waterMat.fogEnabled=false;
-W.material=waterMat;W.position.set(0,-.22,0);W.isPickable=false;W.receiveShadows=false;W.castShadow=false;W.alwaysSelectAsActiveMesh=true;W.renderingGroupId=0;
-let activeWaterStyle=2;function applyWaterStyle(style,weather=0){activeWaterStyle=Number.isFinite(style)?Math.max(0,Math.min(2,Math.round(style))):1;const w=activeWaterStyle===0?{deep:[.008,.19,.23],light:[.035,.62,.57],emissive:[.015,.09,.08],specular:[.12,.26,.24]}:activeWaterStyle===2?{deep:[.008,.18,.34],light:[.12,.60,.94],emissive:[.018,.072,.16],specular:[.72,.84,1]}:{deep:[.012,.12,.31],light:[.035,.34,.72],emissive:[.008,.035,.09],specular:[.48,.68,.92]};if(mobileWaterWaveMaterial){mobileWaterWaveMaterial.setFloat('uWaterStyle',activeWaterStyle);mobileWaterWaveMaterial.setFloat('uWaterWeather',cp(weather,0,1))}else{waterMat.diffuseColor.copyFromFloats(w.light[0]*(1-.08*weather),w.light[1]*(1-.11*weather),w.light[2]*(1-.14*weather));waterMat.emissiveColor.copyFromFloats(...w.emissive);waterMat.specularColor.copyFromFloats(...w.specular)}}
+let waterRenderer=null;
+waterRenderer=window.RAFT_BABYLON_WATER.create(B3,S,{coarse:COARSE,baseY:-.22,quality:COARSE?1:3,reflectionQuality:COARSE?1:2,reflectionMeshes:()=>S.meshes.filter(m=>m&&m.name!=='raft-ocean-surface'&&m.isVisible!==false&&!m.__raftUi&&!/water|hud|ui|overlay/i.test(m.name||''))});
+const W=waterRenderer.mesh;let activeWaterStyle=2;
+function applyWaterStyle(style,weather=0){activeWaterStyle=Number.isFinite(style)?Math.max(0,Math.min(2,Math.round(style))):2;waterRenderer.setStyle(activeWaterStyle);waterRenderer.setWeather({rain:cp(wea.rn||weather,0,1),wind:cp((wea.ws||1)-1,0,1),cloudCover:cp(wea.cv||0,0,1),night:NG});}
 applyWaterStyle(2,0);
 // ===== TEKSTUR & GEOMETRI =====
 const woodT=(()=>{const c=document.createElement('canvas');c.width=c.height=512;const g=c.getContext('2d');g.scale(2,2);g.fillStyle='#8f693b';g.fillRect(0,0,256,256);
@@ -839,8 +814,7 @@ drawRope(hand)}
 // ===== LOOP =====
 let last=performance.now(),raftFloatTimer=0,raftTargetY=0,raftTargetPitch=0,raftTargetRoll=0,raftSafeSurface=false;
 function step(dt){tm+=dt;const ctl=started&&!menu;
-W.position.set(Math.round(C.position.x/CS)*CS,-.22,Math.round(C.position.z/CS)*CS);
-if(waterTexture){waterTexture.offset.x=(waterTexture.offset.x+dt*.0018)%1;waterTexture.offset.y=(waterTexture.offset.y+dt*.0009)%1;}if(mobileWaterWaveMaterial)mobileWaterWaveMaterial.setFloat('uWaveTime',tm);
+waterRenderer.update({time:tm,camera:C,centerX:C.position.x,centerZ:C.position.z,sunDirection:sun.position});
 // rakit
 raftFloatTimer-=dt;if(raftFloatTimer<=0){raftFloatTimer=.12;let cx=0,cz=0,hm=0;const n=cellSamples.length||1;for(let i=0;i<cellSamples.length;i++){const p=cellSamples[i];p.h=wh(p.x,p.z,tm);cx+=p.x;cz+=p.z;hm+=p.h}cx/=n;cz/=n;hm/=n;let sxx=0,szz=0,sxz=0,sxh=0,szh=0;for(let i=0;i<cellSamples.length;i++){const p=cellSamples[i],a=p.x-cx,b=p.z-cz,c=p.h-hm;sxx+=a*a;szz+=b*b;sxz+=a*b;sxh+=a*c;szh+=b*c}const det=sxx*szz-sxz*sxz||1,bx=(sxh*szz-szh*sxz)/det,bz=(szh*sxx-sxh*sxz)/det;let mx=0;for(let i=0;i<cellSamples.length;i++){const p=cellSamples[i];mx=Math.max(mx,p.h-(hm+bx*(p.x-cx)+bz*(p.z-cz)))}raftTargetY=hm-bx*cx-bz*cz+mx*.8+.03;raftTargetPitch=-Math.atan(bz);raftTargetRoll=Math.atan(bx)}
 rs.vy+=((raftTargetY-raft.position.y)*40-rs.vy*7)*dt;raft.position.y+=rs.vy*dt;rs.vp+=((raftTargetPitch-raft.rotation.x)*28-rs.vp*5)*dt;raft.rotation.x+=rs.vp*dt;rs.vr+=((raftTargetRoll-raft.rotation.z)*28-rs.vr*5)*dt;raft.rotation.z+=rs.vr*dt
@@ -892,7 +866,8 @@ NG=nK*(1-.7*wea.cv);hemi.intensity=.1+.65*dK*(1-.35*wea.cv)+lg*.9;hemi.diffuse.c
 sun.position.set(1.5+sunD.x*40,Math.max(sunD.y,.05)*40,1.5+sunD.z*40);moon.position.set(1.5-sunD.x*40,Math.max(-sunD.y,.2)*40,1.5-sunD.z*40);moon.intensity=.45*nK*(1-.6*wea.cv);
 rain.visible=wea.rn>.03&&!under;rain.material.opacity=.45*wea.rn;rain.position.copy(C.position);
 if(rain.visible){for(let i=0;i<NR;i++){let y=rx[i*3+1]-26*dt;if(y<-4){y=14;rx[i*3]=rnd(-14,14);rx[i*3+2]=rnd(-14,14)}rx[i*3+1]=y;const x=rx[i*3],z=rx[i*3+2],o=i*6;rp[o]=x;rp[o+1]=y;rp[o+2]=z;rp[o+3]=x-.15;rp[o+4]=y-.65;rp[o+5]=z}rg.attributes.position.needsUpdate=true}
-if(under!==uwS){uwS=under;$('uw').style.display=under?'block':'none'}sky.visible=!under;if(under)S.fog.color.copyFrom(N.Color(0x0a2a5e)).multiplyScalar(.15+.85*dK);else S.fog.color.copy(U.hz.value);S.fog.density=under?(gear.kacamata?.03:.09):.0105+wea.fg;R.setClearColor(0x0a2a5e);
+if(under!==uwS){uwS=under;$('uw').style.display=under?'block':'none'}sky.visible=!under;if(under)S.fog.color.copyFrom(N.Color(0x0a2a5e)).multiplyScalar(.15+.85*dK);else S.fog.color.copy(U.hz.value);S.fog.density=under?(gear.kacamata?.03:.09):.0105+wea.fg;
+const atmosphereFrame=getAtmosphereFrame(tod,wea,currentAtmosphereBiome(),sunD,GFX.state?.().effective?.colorSchemeName||'tropical');atmosphereFrame.sunIntensity=cp(sun.intensity,0,1.8);atmosphereFrame.hemiIntensity=cp(hemi.intensity,.1,1.8);atmosphereFrame.underwater=under;atmosphereFrame.underwaterFogDensity=gear.kacamata?.03:.09;atmosphereFrame.underwaterFogColor=[.039,.165,.369].map(v=>v*(.15+.85*dK));atmosphere.setEnvironment(atmosphereFrame);atmosphere.update({time:tm,cameraPosition:C.position});R.setClearColor(0x0a2a5e);
 const sg=cp((wea.ws-1.3)/.7,0,1);applyWaterStyle(activeWaterStyle,sg);
 stx('tw',(HB[hbA]?nm(HB[hbA])+'  ·  ':'')+`Hari ${dayN} · ${String(Math.floor(tod*24)).padStart(2,'0')}:${String(Math.floor(tod*24%1*60)).padStart(2,'0')}`);
 sky.position.copy(C.position);
@@ -930,9 +905,9 @@ const GFX=window.RAFT?.graphics||{gate:()=>true,frame(){},idle(){},shadowsOn:()=
 let shadowCX=NaN,shadowCZ=NaN,shadowSunX=NaN,shadowSunY=NaN,shadowSunZ=NaN,shadowRefreshAt=0;
 function updateShadowAnchor(){
  if(!started||!sun.castShadow||!GFX.core||!GFX.core.snapShadowCenter)return;
- const half=COARSE?20:26,map=sun.shadow.mapSize.x||512;
- // Pusat shadow disnap ke texel dan refresh dibatasi agar gerak kamera tidak memaksa render shadow map setiap frame.
- const a=GFX.core.snapShadowCenter(P.p.x,P.p.z,map/4,half),now=performance.now();
+ const distance=GFX.state?.().effective?.shadowDistanceWorld||(COARSE?42:64),half=distance*.5,map=sun.shadow.mapSize.x||512;
+ // Gunakan resolusi map sesungguhnya untuk ukuran texel, dan setengah jarak aktif sebagai batas frustum.
+ const a=GFX.core.snapShadowCenter(P.p.x,P.p.z,map,half),now=performance.now();
  const moved=!Number.isFinite(shadowCX)||Math.abs(a.x-shadowCX)>1e-6||Math.abs(a.z-shadowCZ)>1e-6;
  const sunMoved=!Number.isFinite(shadowSunX)||Math.abs(sunD.x-shadowSunX)>.002||Math.abs(sunD.y-shadowSunY)>.002||Math.abs(sunD.z-shadowSunZ)>.002;
  if((moved||sunMoved)&&(!shadowRefreshAt||now-shadowRefreshAt>=(COARSE?125:85))){shadowCX=a.x;shadowCZ=a.z;shadowSunX=sunD.x;shadowSunY=sunD.y;shadowSunZ=sunD.z;shadowRefreshAt=now;R.shadowMap.needsUpdate=true;}
@@ -1654,7 +1629,7 @@ window.PRO=()=>{try{if(localStorage.getItem('rakit_pro'))return;localStorage.set
  const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:9500;background:rgba(2,8,13,.94);color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;font-family:Georgia,serif;padding:24px';
  d.innerHTML='<div style="max-width:520px"><div style="opacity:.6;letter-spacing:3px;font-size:13px">HARI 1 · SAMUDRA TANPA TEPI</div><p style="font-size:19px;line-height:1.65;margin:16px 0">Pasang Besar menelan kota-kota dalam tiga hari. Yang tersisa: sebuah rakit kayu, kail darurat, dan haus yang tak kunjung reda.<br><br>Lalu, tengah malam, radio rusak berdesis: <i>“Ini Stasiun Utopia. Penyintas, ikuti sinyalku.”</i><br><br>Hiu itu sudah mengitari rakitmu. Kumpulkan sampah hanyut, perluas rakit, dan cari sumber suara itu.</p><button style="padding:12px 26px;font-size:18px;border:0;border-radius:10px;background:#2fb4d6;color:#fff;font-weight:700">Mulai bertahan</button></div>';
  document.body.appendChild(d);menu=true;d.querySelector('button').onclick=()=>{d.remove();menu=false;if(!touch&&R.domElement.requestPointerLock)R.domElement.requestPointerLock()}};
-GFX.attach({native:N,R,S,C,sun,water:W,started:()=>started,setWaterStyle:style=>applyWaterStyle(style,cp((wea.ws-1.3)/.7,0,1))});story();
+GFX.attach({native:N,R,S,C,sun,hemi,atmosphere,water:W,waterRenderer,started:()=>started,setWaterStyle:style=>applyWaterStyle(style,cp((wea.ws-1.3)/.7,0,1))});story();
 })();
 
 /* ===== Script inline berikutnya ===== */

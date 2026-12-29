@@ -83,7 +83,7 @@ assert.match(runtime, /define\(vp, 'distanceToSquared'[\s\S]*?dx \* dx \+ dy \* 
   'distance squared must be computed directly from coordinates');
 assert.match(runtime, /define\(vp, 'distanceSquared'[\s\S]*?this\.distanceToSquared\(v\)/,
   'legacy compatibility alias must resolve to the self-contained implementation');
-assert.match(html, /babylon-native-runtime\.js\?v=f1156-local-to-world-output-fix/,
+assert.match(html, /babylon-native-runtime\.js\?v=f1158-shadow-frustum-distance/,
   'runtime cache key must change when the compatibility shim changes');
 
 renderer.dispose();

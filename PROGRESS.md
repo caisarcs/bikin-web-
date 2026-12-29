@@ -915,3 +915,26 @@ Details: `F11.52-CHANGELOG.md` and `F11.52-VERIFICATION.txt`.
 - Pending hammer request resets on multiplayer disconnect.
 - All prior F11.54 paths retained; ZIP includes full `node_modules/` and `data/`.
 - Verification: `npm test`, `npm run test:babylon`, `npm run audit:babylon`, `npm run test:browser-support`, and JavaScript syntax checks pass. Full browser navigation remains blocked by Chromium URLBlocklist; public scene and physical Mali performance remain unverified. Node v22.16.0 is below the declared minimum patch version.
+
+## F11.57 — Hybrid Adaptive Ocean Renderer
+- Replaced the split mobile/desktop active water implementation with `game/raft/js/babylon-water-renderer.js`.
+- Added GPU-side wave displacement, dual procedural wave detail, Fresnel, analytic sky/sun reflection, optional bounded planar reflection, foam, and quality-gated caustics.
+- Added `waterQuality` graphics setting and visible quality selector; reflection selection now reaches the active water renderer on touch devices rather than being forcibly disabled.
+- Kept `W` mesh alias and water simulation functions intact.
+- Focused tests and Babylon suite pass; full `npm test` exceeded the 300s execution window and is documented as incomplete. Live gameplay visual QA is blocked by server WebSocket wait; no device FPS claim.
+- Next: F11.58 atmosphere/color grading/shadow controls, then F11.59 centralized entity render policy, then F11.60 integration/release gate.
+
+## F11.58 — Unified Atmosphere, Lighting & Shadow Controls (29 Desember 2026)
+
+- Added deterministic day/night/weather/biome atmosphere state for sky, horizon, fog, solar lighting and ambient fill.
+- Unified scene control through Babylon fog, sky shader uniforms, hemi/sun lights and scene-level ColorCurves/ImageProcessingConfiguration. Removed CSS-only world grading and its vignette overlay.
+- Reuses the F11.57 cloud shell with 0/3/6 sample quality levels; coarse/touch devices cap at 3 steps.
+- Preserved authoritative `tod`/`wea` simulation and underwater fog; scene atmosphere updates at a bounded cadence.
+- Added graphics config v4 with four color schemes, fog/cloud quality, grading strength, and 36/64/120-unit shadow-distance choices. Existing v2/v3 settings migrate with old values retained; coarse shadow distance is capped at 42 units.
+- Shadow runtime now exposes real shadow-map dimensions, configures Babylon directional-light frustum and caster range from graphics settings, and snaps the player-following shadow center using the actual map resolution.
+- **PASS:** `npm run test:atmosphere`, `npm run test:babylon`, `npm run audit:babylon` (38 active scripts), `npm run test:browser-support` (3/3), focused gameplay/render tests, `node --check` 160 JS files + index.js, 5 JSON files parse, `npm ls --depth=0`.
+- **PASS preservation:** all 4 `data/` files and all 566 `node_modules/` files are SHA-256 identical to the extracted F11.57 baseline. No prior project files or features were removed; full archive check is documented in F11.58 verification.
+- **INCOMPLETE:** aggregate `npm test` exceeded the 300-second runner limit. Most listed tests passed before timeout; the complete command is not claimed as passing. The focused Babylon and atmosphere suites passed separately.
+- **NOT TESTED:** interactive game visual QA is blocked by Chromium URLBlocklist; TinyFish needs an externally reachable staging URL. Physical Android/Mali FPS, thermal behavior and live server remain unverified. Node runner v22.16.0 is below the package engine minimum; package engine requirement was left unchanged.
+
+Details: `F11.58-CHANGELOG.md` and `F11.58-VERIFICATION.txt`.

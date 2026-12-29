@@ -7,6 +7,7 @@ const root = path.resolve(__dirname, '..');
 const vendor = fs.readFileSync(path.join(root, 'game/raft/assets/vendor/babylon.js'), 'utf8');
 const runtime = fs.readFileSync(path.join(root, 'game/raft/js/babylon-native-runtime.js'), 'utf8');
 const raft = fs.readFileSync(path.join(root, 'game/raft/js/raft.js'), 'utf8');
+const waterSource = fs.readFileSync(path.join(root, 'game/raft/js/babylon-water-renderer.js'), 'utf8');
 function canvas() { return { width: 64, height: 64, clientWidth: 64, clientHeight: 64, style: {}, addEventListener(){}, removeEventListener(){}, setAttribute(){}, getContext(){ return null; } }; }
 const context = {
   console,
@@ -35,8 +36,8 @@ assert.ok(waterPlane.attributes.normal.array[2] > .99, 'native plane front face 
 waterPlane.rotateX(-Math.PI / 2);
 assert.ok(waterPlane.attributes.normal.array[1] > .99, 'rotated water plane normal must point upward +Y');
 waterPlane.dispose();
-assert.match(raft, /MeshBuilder\.CreateGround\('raft-ocean-surface'/, 'live ocean uses an up-facing Babylon ground mesh');
-assert.match(raft, /W\.position\.set\(0,-\.22,0\)/, 'ocean is positioned just below raft deck height');
+assert.match(waterSource, /CreateGround\('raft-ocean-surface'/, 'live ocean uses an up-facing Babylon ground mesh');
+assert.match(raft, /baseY:-\.22/, 'ocean is positioned just below raft deck height');
 assert.match(raft, /entryNeedsFraming=!Number\.isFinite\(P\.pitch\)\|\|P\.pitch>-\.26\|\|P\.pitch<-.42\|\|!Number\.isFinite\(P\.yaw\)\|\|Math\.abs\(P\.yaw\)>\.75;if\(entryNeedsFraming\)\{P\.pitch=-\.34;P\.yaw=0;\}/, 'mobile multiplayer entries correct old extreme pitch and frame both raft and water');
 assert.match(raft, /function frameInitialCamera\(\)\{if\(!COARSE\)return false;const p=Number\(P\.pitch\),y=Number\(P\.yaw\);if\(Number\.isFinite\(p\)&&p<=-\.26&&p>=-\.42&&Number\.isFinite\(y\)&&Math\.abs\(y\)<\.75\)return false;P\.pitch=-\.34;P\.yaw=0;/, 'touch devices get a shallow downward sea-and-deck view while older extreme saved pitch is corrected');
 assert.match(raft, /const MON_RENDER_DISTANCE=COARSE\?22:36/, 'mobile fauna distance is reduced while desktop range is preserved');

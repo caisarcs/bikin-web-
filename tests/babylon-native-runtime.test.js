@@ -13,7 +13,7 @@ const world = read('game/raft/js/f10.2-world.js');
 
 assert.match(html, /\.\/assets\/vendor\/babylon\.js/);
 assert.doesNotMatch(html, /(?:cdn\.babylonjs\.com|cdnjs\.cloudflare\.com\/ajax\/libs\/babylonjs)/i);
-assert.match(html, /babylon-lookat-compat\.js\?v=f1131-lookat-compat[\s\S]*babylon-native-runtime\.js\?v=f1156-local-to-world-output-fix[\s\S]*raft\.js\?v=f1156-world-space-hook-rope-ocean-glint-honey-deck[\s\S]*f10\.2-world\.js/);
+assert.match(html, /babylon-lookat-compat\.js\?v=f1131-lookat-compat[\s\S]*babylon-native-runtime\.js\?v=f1158-shadow-frustum-distance[\s\S]*raft\.js\?v=f1158-coherent-atmosphere[\s\S]*f10\.2-world\.js/);
 assert.doesNotMatch(html, /three\.r128|three-fallback|babylon-renderer-bridge|RAFT_FORCE_THREE/);
 assert.match(raft, /nativeRuntime\.createRenderer\(/);
 assert.match(raft, /window\.RAFT_BABYLON_NATIVE/);

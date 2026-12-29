@@ -1,0 +1,44 @@
+F11.58 VERIFICATION REPORT
+Date: 2026-12-29
+Base archive: raft-survival-F11.57-hybrid-adaptive-ocean-renderer-full.zip
+
+PASS
+- npm run test:atmosphere
+- npm run test:babylon
+- npm run audit:babylon (38 active production JavaScript scripts inspected)
+- npm run test:browser-support (3/3)
+- node tests/device-profiles.test.js
+- node tests/graphics-core.test.js (109 passed, 0 failed)
+- node tests/raft-performance-optimization.test.js
+- node tests/raft-hook-build-visual-regression.test.js
+- node tests/babylon-color3-lerp-compat.test.js
+- node tests/startup-diagnostics.test.js
+- node tests/babylon-island-mesh-nullengine.test.js
+- node tests/babylon-hemi-light-sync.test.js
+- node tests/babylon-vector-distance-compat.test.js
+- node tests/babylon-sun-light-matrix-compat.test.js
+- node tests/babylon-canvas-texture-upload.test.js
+- node tests/babylon-mobile-fidelity.test.js
+- node tests/babylon-renderfx.test.js
+- JavaScript syntax: 160 files under game/, public/, scripts/, tests/ plus index.js
+- JSON parse: 5 project JSON files
+- npm ls --depth=0: express@5.3.0
+- data/: 4 files SHA-256 identical to extraction baseline
+- node_modules/: 566 files SHA-256 identical to extraction baseline
+
+INCOMPLETE / BLOCKED
+- Aggregate npm test did not reach a terminal exit within the 300-second execution limit. Its output showed the early project, server, survival, build, item, world, and many Babylon tests passing; completion is not claimed. The focused Babylon and atmosphere commands passed separately.
+- npm run test:browser: Chromium URLBlocklist blocked navigation to the local Raft page (ERR_BLOCKED_BY_ADMINISTRATOR). The harness's WebGL 2 capability probe and Babylon 9.40 mesh probe passed, but interactive gameplay visual QA did not run.
+- TinyFish visual QA was not run because no externally reachable staging URL was supplied. TinyFish cannot use this local extracted project path as a remote URL.
+- No physical Android/Mali GPU benchmark, device FPS, thermal test, or screenshot comparison for noon/sunset/storm/night was available. Do not infer these results from NullEngine.
+- No public server deployment was performed.
+
+ENVIRONMENT LIMITATIONS
+- Runtime Node.js: v22.16.0.
+- package.json engine requirement remains unchanged: ^22.23.4 || ^24.22.1 || ^26.12.1. The available runtime is below the declared minimum patch version.
+- Supplied archive is not a Git checkout; no branch or commits could be created. Work was performed in an extracted copy; original uploaded ZIPs remain untouched.
+
+NOTES
+- Babylon NullEngine tests use the bundled Babylon.js v9.40.0.
+- The report intentionally separates automated renderer/API verification from actual pixel output and device performance.
+- Full source-path preservation: 1,082 files in the F11.57 source archive; 0 original paths missing from the F11.58 working tree; 12 new F11.58 files added.

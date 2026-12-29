@@ -26,9 +26,8 @@ assert.match(source, /const GFX=window\.RAFT\?\.graphics\|\|/);
 assert.doesNotMatch(source, /\bRAFN\.graphics\b/);
 
 // Water uses an opaque native ground surface; mobile gets solid unlit blue and desktop may use a canvas texture.
-assert.match(source, /MeshBuilder\.CreateGround\('raft-ocean-surface'/);
-assert.match(source, /const waterTexture=COARSE\?null:new N\.CanvasTexture\(waterCanvas\)/);
-assert.match(source, /waterMat\.alpha=1/);
+assert.match(source, /RAFT_BABYLON_WATER\.create\(B3,S/);
+assert.match(source, /const W=waterRenderer\.mesh/);
 assert.doesNotMatch(source, /wp\.needsUpdate|wn\.needsUpdate|WG\.attributes\.color\.needsUpdate/);
 
 // Food categories are stored in CAT, not the never-declared CAN symbol.
@@ -49,7 +48,7 @@ assert.match(remoteAnimationBlock, /window\.RAFT_REMOTE_PLAYERS\|\|\{\}/);
 assert.doesNotMatch(remoteAnimationBlock, /\bfor\(const k in RP\)/);
 
 // Graphics must be initialized before the main scene script; no test-only NullEngine shim.
-assert.ok(html.indexOf('./js/graphics.js') < html.indexOf('./js/raft.js?v=f1156-world-space-hook-rope-ocean-glint-honey-deck'));
+assert.ok(html.indexOf('./js/graphics.js') < html.indexOf('./js/raft.js?v=f1158-coherent-atmosphere'));
 assert.doesNotMatch(html, /NullEngine-test|__raftCanvas/);
 
 console.log('raft-undefined-symbol-regression: 15 pemeriksaan lulus');

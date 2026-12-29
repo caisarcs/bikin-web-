@@ -62,11 +62,17 @@ if (!/define\(vp, 'distanceToSquared'[\s\S]*?dx \* dx \+ dy \* dy \+ dz \* dz/.t
 if (!/define\(vp, 'distanceTo'[\s\S]*?Math\.sqrt\(this\.distanceToSquared\(v\)\)/.test(runtime)) {
   throw new Error('Babylon Vector3 distanceTo adapter must use the self-contained distanceToSquared implementation');
 }
-if (!/babylon-native-runtime\.js\?v=f1156-local-to-world-output-fix/.test(html)) {
-  throw new Error('Babylon native runtime cache key is stale for F11.56 world-space transform fix');
+if (!/babylon-native-runtime\.js\?v=f1158-shadow-frustum-distance/.test(html)) {
+  throw new Error('Babylon native runtime cache key is stale for F11.58 shadow frustum distance');
 }
-if (!/raft\.js\?v=f1156-world-space-hook-rope-ocean-glint-honey-deck/.test(html)) {
-  throw new Error('Raft gameplay cache key is stale for F11.56 hook and water rendering fixes');
+if (!/raft\.js\?v=f1158-coherent-atmosphere/.test(html)) {
+  throw new Error('Raft gameplay cache key is stale for F11.58 atmosphere integration');
+}
+if (!/graphics-core\.js\?v=f1158-atmosphere-config-v4/.test(html) || !/graphics\.js\?v=f1158-atmosphere-ui/.test(html)) {
+  throw new Error('Graphics atmosphere settings cache keys are stale for F11.58');
+}
+if (!/getShadowStats\(\)\{return \{[\s\S]*?distance:shadowCasterDistance/.test(runtime) || !/getShadowStats\(\)\{return \{[\s\S]*?lightFrustum:activeShadowLight\?\.shadowFrustumSize/.test(runtime)) {
+  throw new Error('Shadow runtime must report the effective frustum/caster distance');
 }
 for (const [name, re] of [
   ['BABYLON Engine', /new B\.Engine\(/], ['BABYLON Scene', /new B\.Scene\(/],

@@ -9,6 +9,7 @@ const core = fs.readFileSync(path.join(root, 'game/raft/js/graphics-core.js'), '
 const runtime = fs.readFileSync(path.join(root, 'game/raft/js/babylon-native-runtime.js'), 'utf8');
 const renderFx = fs.readFileSync(path.join(root, 'game/raft/js/babylon-renderfx.js'), 'utf8');
 const server = fs.readFileSync(path.join(root, 'index.js'), 'utf8');
+const water = fs.readFileSync(path.join(root, 'game/raft/js/babylon-water-renderer.js'), 'utf8');
 
 // Rope must originate at the visible reel and terminate at the real eyelet.
 assert.match(game, /const hookEyelet=V\(0,\.29,0\)/, 'rope endpoint matches the actual anchor eyelet');
@@ -36,21 +37,23 @@ assert.match(game, /case 'BR':break/);
 assert.match(game, /w\.addEventListener\('close',\(\)=>\{if\(sock===w\)sock=null;buildProposalPending=false/, 'disconnect clears pending hammer state');
 
 // Water matches the blue glossy reference; planks use a dedicated warm deck texture.
-assert.match(game, /vec3\(\.008,\.18,\.34\)/, 'bright mobile ocean uses a lighter saturated marine-blue base');
-assert.match(game, /reflectionBand=exp\(-pow\(\(vWaveUv\.x-\.56[\s\S]{0,140}\*5\.8,2\.0\)\);float sunGlint=pow\([\s\S]{0,130}\*\.86/);
-assert.match(game, /waterCtx\.fillStyle='#0b4f90'/);
-assert.match(game, /waterMat\.specularPower=128/);
+assert.match(game, /RAFT_BABYLON_WATER\.create\(B3,S/, 'game uses unified adaptive ocean renderer');
+assert.match(water, /vec3\(\.006,\.12,\.29\)/, 'bright mobile ocean uses a saturated marine-blue base');
+assert.match(water, /fresnel/, 'ocean adds view-dependent reflection');
+assert.match(water, /texture2D\(uReflection/, 'capable devices sample a bounded planar reflection target');
+assert.match(water, /sunBand/, 'ocean has a directional sunlight reflection band');
 assert.match(game, /const deckWoodT=\(\(\)=>/);
 assert.match(game, /const WM=\[.*?\]\.map\(c=>new N\.MeshStandardMaterial\(\{map:deckWoodT/);
 assert.match(game, /#d8a45f/);
 
 // Water style and render distance remain exposed in Custom graphics controls.
 assert.match(graphics, /ROW\('Gaya air', OPT\('waterStyle', \['Tropis', 'Samudra', 'Samudra Cerah'\], cur\.waterStyle\)\)/, 'water style selector is visible for every preset');
-assert.match(graphics, /key === 'waterStyle'[\s\S]{0,220}cfg\.preset = 'custom'/, 'changing water style switches to a custom copy of current settings');
+assert.match(graphics, /ROW\('Kualitas air', OPT\('waterQuality'/, 'water quality selector is visible for every preset');
+assert.match(graphics, /\['waterStyle','waterQuality','colorScheme','fogQuality','cloudQuality','shadowDistance','colorGrade'\]\.includes\(key\)[\s\S]{0,220}cfg\.preset = 'custom'/, 'changing water or atmosphere style switches to a custom copy of current settings');
 assert.match(graphics, /ROW\('Jarak render', RNG\('renderDistance'/);
 assert.match(graphics, /ctx\.C\.maxZ = cur\.renderDistance/);
 assert.match(core, /key: 'waterStyle'/);
-assert.match(core, /medium:\s*\{[^}]*waterStyle: 2/, 'mobile Medium default uses bright ocean style');
+assert.match(core, /medium:\s*\{[^}]*waterStyle: 2[^}]*waterQuality: 1/, 'mobile Medium default uses bright ocean style and capped water quality');
 assert.match(core, /key: 'renderDistance', type: 'range', min: 100, max: 260/);
 
 // Camera updates before clouds follow it, and mobile scene costs stay bounded.
@@ -58,8 +61,9 @@ const cameraUpdate = game.indexOf('C.updateMatrixWorld();_renderEmitter.set');
 const firstStep = game.indexOf('function step(dt)');
 assert.ok(cameraUpdate > firstStep);
 assert.equal(game.slice(firstStep, cameraUpdate).includes('renderFx.update('), false);
-assert.match(renderFx, /const steps = coarse \? 3 : 6/);
-assert.match(game, /const half=COARSE\?20:26/);
+assert.match(renderFx, /let steps = coarse \? 3 : 6/);
+assert.match(renderFx, /setQuality\(level\)[\s\S]{0,200}quality === 0 \? 0 : quality === 1 \? 3 : 6/,'existing cloud shell changes sample count according to atmosphere quality');
+assert.match(game, /const distance=GFX\.state\?\.\(\)\.effective\?\.shadowDistanceWorld/);
 assert.match(game, /now-shadowRefreshAt>=\(COARSE\?125:85\)/);
-assert.match(runtime, /const shadowCasterDistance=coarse\?42:120,shadowCasterLimit=coarse\?64:240/);
+assert.match(runtime, /let shadowCasterDistance=coarse\?42:120;const shadowCasterLimit=coarse\?64:240/,'caster distance is mutable so graphics settings can resize the active shadow volume');
 console.log('raft-hook-build-visual-regression: reel-to-eyelet cable, immediate server-authoritative hammer placement, glossy blue water, honey deck planks and render safeguards PASS');
