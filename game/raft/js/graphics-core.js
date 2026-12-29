@@ -1,6 +1,6 @@
 /* RAFT graphics-core: logika murni sistem grafis (tanpa DOM dan tanpa THREE) agar bisa diuji di Node.
    Isi: skema pengaturan, preset sebagai data, validasi, migrasi konfigurasi lama,
-   pembatas FPS, dan pengendali resolusi adaptif. Dipakai oleh js/graphics.js. */
+   pembatas FPS, refleksi planar, dan pengendali resolusi adaptif. Dipakai oleh js/graphics.js. */
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -30,11 +30,11 @@
   ];
   const BY_KEY = {}; SCHEMA.forEach(s => { BY_KEY[s.key] = s; });
   // Belum diimplementasikan (tidak ada di UI, tidak disimpan): peta jalan F3-F5.
-  const PLANNED = ['renderDistance', 'shadowDistance', 'waterQuality', 'textureQuality', 'antiAliasing', 'ambientOcclusion', 'volumetricLighting', 'particleQuality', 'foliageQuality', 'postProcessing'];
+  const PLANNED = ['shadowDistance', 'waterQuality', 'textureQuality', 'antiAliasing', 'ambientOcclusion', 'volumetricLighting', 'particleQuality', 'foliageQuality', 'postProcessing'];
   const PRESETS = {
     verylow: { resolution: .5,   adaptiveResolution: 1, shadowQuality: 0, exposure: 1,    colorGrade: 0, reflection: 0, bloom: 0, motionBlur: 0, lensFlare: 0, surfaceRelief: 0 },
     low:     { resolution: .75,  adaptiveResolution: 1, shadowQuality: 1, exposure: 1,    colorGrade: 0, reflection: 0, bloom: 0, motionBlur: 0, lensFlare: 0, surfaceRelief: 0 },
-    medium:  { resolution: 1,    adaptiveResolution: 1, shadowQuality: 2, exposure: 1,    colorGrade: 0, reflection: 1, bloom: 0, motionBlur: 0, lensFlare: 1, surfaceRelief: 0 },
+    medium:  { resolution: 1,    adaptiveResolution: 1, shadowQuality: 2, exposure: 1,    colorGrade: 1, reflection: 1, bloom: 0, motionBlur: 0, lensFlare: 1, surfaceRelief: 0 },
     high:    { resolution: 1.5,  adaptiveResolution: 1, shadowQuality: 3, exposure: 1.04, colorGrade: 1, reflection: 1, bloom: 1, motionBlur: 0, lensFlare: 1, surfaceRelief: 1 },
     extreme: { resolution: 2.25, adaptiveResolution: 1, shadowQuality: 4, exposure: 1.1,  colorGrade: 2, reflection: 2, bloom: 2, motionBlur: 1, lensFlare: 1, surfaceRelief: 1 }
   };
@@ -56,7 +56,8 @@
   }
   const defaultPreset = coarse => coarse ? 'medium' : 'high';
   const defaultCustom = () => sanitizeValues(PRESETS.high);
-  const defaultConfig = coarse => ({ v: 3, profile: 'auto', preset: defaultPreset(coarse), fps: coarse ? 60 : 0, custom: defaultCustom() });
+  const clampRenderDistance = (raw, fallback = 360) => { const n = (typeof raw === 'string' && raw.trim() !== '') ? Number(raw) : raw; return isNum(n) ? Math.round(Math.min(600, Math.max(100, n)) / 20) * 20 : fallback; };
+  const defaultConfig = coarse => ({ v: 5, profile: 'auto', preset: defaultPreset(coarse), fps: coarse ? 60 : 0, renderDistance: coarse ? 280 : 420, custom: defaultCustom() });
   function normalizeConfig(raw, coarse) {
     const d = defaultConfig(coarse);
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return d;
@@ -65,9 +66,10 @@
     // A v2 record already contains explicit user settings, so migrate it to Manual.
     const profile = raw.v === 2 ? 'manual' : (PROFILE_IDS.indexOf(raw.profile) >= 0 ? raw.profile : 'manual');
     const custom = sanitizeValues(raw.custom);
+    const renderDistance = clampRenderDistance(raw.renderDistance, d.renderDistance);
     // F11.6 mobile default was 45 FPS; lift that exact untouched default to 60 FPS in F11.7.
     if (coarse && raw.v === 3 && profile === 'auto' && preset === 'medium' && f === 45 && JSON.stringify(custom) === JSON.stringify(defaultCustom())) fps = 60;
-    return { v: 3, profile, preset, fps, custom };
+    return { v: 5, profile, preset, fps, renderDistance, custom };
   }
   const isPositive = v => isNum(v) && v > 0;
   function tierFor(n, limits) {
@@ -111,7 +113,7 @@
     if (cur != null) {
       try {
         const o = JSON.parse(cur);
-        if (o && typeof o === 'object' && o.v === 3) return { cfg: normalizeConfig(o, coarse), source: 'v3' };
+        if (o && typeof o === 'object' && (o.v === 3 || o.v === 4 || o.v === 5)) return { cfg: normalizeConfig(o, coarse), source: 'v' + o.v };
         if (o && typeof o === 'object' && o.v === 2) return { cfg: normalizeConfig(o, coarse), source: 'v2' };
       } catch (_) { }
     }
@@ -142,17 +144,57 @@
     const vals = cfg.preset === 'custom' ? cfg.custom : PRESETS[cfg.preset];
     const out = Object.assign({}, vals); out.ss = SUPERSAMPLE[cfg.preset] || 1; out.shadow = SHADOW[out.shadowQuality]; return out;
   }
-  function pixelRatioCap(s, dpr) { const d = isNum(dpr) && dpr > 0 ? dpr : 1; return Math.min(s.resolution, d * (s.ss || 1)); }
-  // Batasi supersampling mobile tanpa mengunci resolusi ke 1.1x; tetap jaga detail pada layar HD.
-  function devicePixelRatioCap(s, dpr, coarse) { return Math.min(pixelRatioCap(s, dpr), coarse ? 1.75 : 2.25); }
-  function adaptiveFloor(cap, coarse) { return Math.min(cap, coarse ? .85 : .6); }
+  function resolutionPercent(scale) { return Math.round(clampSetting('resolution', scale) * 100); }
+  function resolutionScale(percent) { const n = (typeof percent === 'string' && percent.trim() !== '') ? Number(percent) : percent; return clampSetting('resolution', isNum(n) ? n / 100 : 1.5); }
+  // Resolution is a percentage of the device's native DPR: 100% means native pixels.
+  function pixelRatioCap(s, dpr) { const d = isNum(dpr) && dpr > 0 ? dpr : 1; return d * s.resolution * (s.ss || 1); }
+  // Bound supersampling relative to the device DPR, while preserving native 100%.
+  function devicePixelRatioCap(s, dpr, coarse) { const d = isNum(dpr) && dpr > 0 ? dpr : 1; return Math.min(pixelRatioCap(s, d), d * (coarse ? 1.75 : 2.25)); }
+  function adaptiveFloor(cap, coarse, dpr) { const d = isNum(dpr) && dpr > 0 ? dpr : 1; return Math.min(cap, d * (coarse ? .85 : .6)); }
   // Snap pusat shadow ke texel agar peta bayangan tidak bergetar saat kamera bergerak.
   function snapShadowCenter(x, z, mapSize, halfExtent) {
     const size = isPositive(mapSize) ? mapSize : 512, extent = isPositive(halfExtent) ? halfExtent : 20;
     const texel = (extent * 2) / size;
     return { x: Math.round((isNum(x) ? x : 0) / texel) * texel, z: Math.round((isNum(z) ? z : 0) / texel) * texel, texel };
   }
-  function reflectionTargetSize(level, coarse) { if (!(level > 0)) return 0; return coarse ? (level >= 2 ? 128 : 96) : (level >= 2 ? 256 : 128); }
+  // Refleksi planar memakai satu render pass; ukuran mengikuti rasio layar, bukan cubemap enam sisi.
+  function reflectionTargetDimensions(width, height, level, coarse) {
+    if (!(level > 0)) return { width: 0, height: 0 };
+    const w = isPositive(width) ? width : 16, h = isPositive(height) ? height : 9;
+    const base = coarse ? (level >= 2 ? 448 : 320) : (level >= 2 ? 768 : 512);
+    let rw = base, rh = Math.max(1, Math.round(base * h / w));
+    const maxSide = coarse ? (level >= 2 ? 640 : 512) : 768;
+    if (rh > maxSide) { const scale = maxSide / rh; rw = Math.max(96, Math.round(rw * scale)); rh = maxSide; }
+    if (rw > maxSide) { const scale = maxSide / rw; rh = Math.max(96, Math.round(rh * scale)); rw = maxSide; }
+    return { width: rw, height: rh };
+  }
+  function reflectPointY(point, planeY) {
+    const p = point || {}, y = isNum(p.y) ? p.y : 0, py = isNum(planeY) ? planeY : 0;
+    return { x: isNum(p.x) ? p.x : 0, y: py * 2 - y, z: isNum(p.z) ? p.z : 0 };
+  }
+  function reflectDirectionY(direction) {
+    const d = direction || {};
+    return { x: isNum(d.x) ? d.x : 0, y: -(isNum(d.y) ? d.y : 0), z: isNum(d.z) ? d.z : 0 };
+  }
+  // Kamera refleksi melihat sisi belakang objek; DoubleSide tetap tidak berubah.
+  function reflectionMaterialSide(side, frontSide, backSide) {
+    if (side === frontSide) return backSide;
+    if (side === backSide) return frontSide;
+    return side;
+  }
+  function patchWaterReflectionShader(shader, uniforms) {
+    if (!shader || typeof shader.vertexShader !== 'string' || typeof shader.fragmentShader !== 'string') return false;
+    if (!shader.vertexShader.includes('#include <common>') || !shader.vertexShader.includes('#include <project_vertex>') ||
+        !shader.fragmentShader.includes('#include <common>') || !shader.fragmentShader.includes('#include <normal_fragment_maps>')) return false;
+    shader.uniforms = shader.uniforms || {};
+    Object.assign(shader.uniforms, uniforms || {});
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 raftReflectionMatrix;\nvarying vec4 vRaftReflectionCoord;');
+    shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvRaftReflectionCoord = raftReflectionMatrix * modelMatrix * vec4(transformed, 1.0);');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D raftReflectionMap;\nuniform float raftReflectionStrength;\nuniform vec2 raftReflectionTexelSize;\nuniform float raftReflectionDistortion;\nvarying vec4 vRaftReflectionCoord;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nfloat raftReflectionValid = step(0.0001, vRaftReflectionCoord.w);\nvec2 raftReflectionUv = vRaftReflectionCoord.xy / max(vRaftReflectionCoord.w, 0.0001);\nvec2 raftReflectionWarpedUv = raftReflectionUv + normal.xy * raftReflectionTexelSize * raftReflectionDistortion;\nfloat raftReflectionBorder = min(min(raftReflectionWarpedUv.x, raftReflectionWarpedUv.y), min(1.0 - raftReflectionWarpedUv.x, 1.0 - raftReflectionWarpedUv.y));\nfloat raftReflectionEdge = smoothstep(0.0, 0.045, raftReflectionBorder) * raftReflectionValid;\nvec3 raftReflectionColor = texture2D(raftReflectionMap, clamp(raftReflectionWarpedUv, vec2(0.001), vec2(0.999))).rgb;\nfloat raftViewCosine = clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);\nfloat raftViewFresnel = 0.02 + 0.98 * pow(1.0 - raftViewCosine, 5.0);\nfloat raftReflectionMix = clamp(raftReflectionStrength * raftViewFresnel * raftReflectionEdge, 0.0, 0.92);\ndiffuseColor.rgb = mix(diffuseColor.rgb, raftReflectionColor, raftReflectionMix);');
+    return true;
+  }
+  function shouldCaptureReflection(started, active) { return !!started && (typeof active !== 'function' || !!active()); }
   const adaptiveTarget = fpsLimit => Math.min(fpsLimit > 0 ? fpsLimit : 60, 60);
 
   // Pembatas FPS (accumulator). pass(now) true = jalankan frame. Frame yang dilewati tidak mengubah waktu game.
@@ -190,5 +232,5 @@
     };
   }
   return { KEY, KEY_OLD, KEY_OLD_CUSTOM, PRESET_IDS, PRESET_LABEL, PROFILE_IDS, PROFILE_LABEL, AUTO_PRESETS, FPS_OPTIONS, SHADOW, SCHEMA, PLANNED, PRESETS, SUPERSAMPLE,
-    clampSetting, sanitizeValues, defaultConfig, defaultCustom, normalizeConfig, migrate, recommendPreset, resolveProfile, resolve, pixelRatioCap, devicePixelRatioCap, adaptiveFloor, snapShadowCenter, reflectionTargetSize, adaptiveTarget, createLimiter, createAdaptive };
+    clampSetting, clampRenderDistance, sanitizeValues, defaultConfig, defaultCustom, normalizeConfig, migrate, recommendPreset, resolveProfile, resolve, resolutionPercent, resolutionScale, pixelRatioCap, devicePixelRatioCap, adaptiveFloor, snapShadowCenter, reflectionTargetDimensions, reflectPointY, reflectDirectionY, reflectionMaterialSide, patchWaterReflectionShader, shouldCaptureReflection, adaptiveTarget, createLimiter, createAdaptive };
 });

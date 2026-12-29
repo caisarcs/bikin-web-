@@ -12,9 +12,13 @@ assert.match(source, /currentWeapon\s*:\s*\(\)\s*=>/,
 const patchStart = source.indexOf('/* PEMBARUAN RAFT:');
 const patch = source.slice(patchStart);
 const chopStart = patch.indexOf('const chop=');
-const chopEnd = patch.indexOf('const shk=', chopStart);
+const chopEnd = patch.indexOf("addEventListener('keydown'", chopStart);
 const chop = patch.slice(chopStart, chopEnd);
 assert.ok(chopStart >= 0 && chopEnd > chopStart, 'fungsi tebang pohon ditemukan');
+assert.match(source, /RAFT_TREE_SHAKE_UPDATE\(dt\)/,
+  'animasi pohon berjalan dari loop simulasi utama dengan delta waktu');
+assert.doesNotMatch(source, /requestAnimationFrame\(shk\)/,
+  'tidak ada loop RAF kedua yang terus hidup untuk animasi pohon');
 assert.doesNotMatch(chop, /\bowned\s*\(|\bcur\b/,
   'fungsi tebang tidak boleh mengakses variabel lokal IIFE combat');
 assert.match(chop, /RAFT_COMBAT\?\.currentWeapon\?\.\(\)/,

@@ -10,7 +10,7 @@ assert.deepEqual(first, second, 'spawn awal deterministik');
 assert.equal(first.islands.length, allIslands.length, 'seluruh pulau memiliki data populasi');
 assert.ok(Population.validateSnapshot(first, allIslands.length), 'snapshot awal valid');
 const rows = first.islands.flat();
-assert.equal(rows.length, 322, 'seed rilis menghasilkan populasi awal 322 satwa');
+assert.equal(rows.length, 350, 'seed dunia baru menghasilkan populasi satwa yang lebih besar');
 assert.equal(new Set(rows.map(row => row.id)).size, rows.length, 'ID fauna unik');
 assert.ok(first.islands.every((group,i)=>group.every(row=>Math.hypot(row.x,row.z)<=radii[i])), 'spawn berada dalam batas pulau yang sesuai');
 for (let i=0;i<first.islands.length;i++) {
@@ -44,7 +44,9 @@ for (const [id,allowed] of [['crystal_crab',[5,13]],['penguin',[6,14]]]) {
 for (let i=0;i<Fauna.LEGACY_SPAWNS.length;i++) {
   const legacy = first.islands[i].slice(0, Fauna.LEGACY_SPAWNS[i].length);
   assert.deepEqual(legacy.map(row => row.ty), Fauna.LEGACY_SPAWNS[i], `urutan spesies lama di pulau ${i} tetap sama`);
-  assert.ok(legacy.every(row => row.y === 1.6), 'ketinggian spawn mob lama tetap sama');
+  assert.ok(legacy.every(row => Math.abs(row.y-Islands.terrainHeight(i,row.x,row.z))<.001), 'spawn fauna darat mengikuti ketinggian terrain pulau');
+  const anchorRadius = Islands.legacyRadii()[i] * .035;
+  assert.ok(Math.abs(Math.hypot(legacy[0].x, legacy[0].z) - anchorRadius) < 1e-9, `anchor spawn fauna legacy pulau ${i} tidak bergeser saat terrain diperbesar`);
 }
 const saved = Population.snapshot(first.islands, first.clock);
 assert.ok(Population.validateSnapshot(saved, allIslands.length), 'save fauna lolos validasi');

@@ -6,6 +6,7 @@
 (function () {
   'use strict';
   const Core = window.RAFT && window.RAFT.graphicsCore;
+  const PBR = window.RAFT && window.RAFT.pbrCore;
   if (!Core) { console.error('[RAFT] graphics-core.js belum dimuat; sistem grafis tidak aktif.'); return; }
 
   const coarse = () => { try { return matchMedia('(pointer:coarse)').matches; } catch (_) { return false; } };
@@ -20,7 +21,7 @@
   let cur = Core.resolve(resolvedConfig());
   const save = () => store.set(Core.KEY, JSON.stringify(cfg));
   limiter.set(cfg.fps);
-  if (mig.source === 'legacy' || mig.source === 'v2') save(); // v2/legacy -> v3; kunci lama dibiarkan
+  if (mig.source !== 'v5') save(); // Konfigurasi v3/v4 dimigrasikan; v4 mendapat jarak render bawaan perangkat
   function readCapabilities() {
     const n = window.navigator || {};
     let gl = null, maxTextureSize, maxRenderbufferSize;
@@ -37,11 +38,11 @@
     return recommendation;
   }
 
-  // ---------- efek (port dari patch lama) ----------
-  const GRADE = ['', 'contrast(1.04) saturate(1.1)', 'contrast(1.08) saturate(1.18)'];
+  // ---------- efek visual dan refleksi planar air ----------
+  const GRADE = ['', 'contrast(1.045) saturate(1.12) sepia(.035)', 'contrast(1.075) saturate(1.18) sepia(.06)'];
   const FX = { rf: 0, bl: 0, mb: 0, lf: 0, px: 0 };
   const FLARES = [[.4, .07, '120,200,255', .5], [.7, .05, '255,180,120', .45], [1.2, .1, '160,255,200', .35], [1.7, .06, '255,140,200', .3]];
-  let vg = null, cb = null, cm = null, pc = null, cc = null, ca = null, rs = 0, inCube = 0, bump = null, v3 = null, wrapped = false, tickTimer = 0;
+  let vg = null, cb = null, cm = null, pc = null, reflectionTarget = null, reflectionCamera = null, reflectionSize = '', reflectionUniforms = null, reflectionTextureMatrix = null, inReflection = 0, bump = null, v3 = null, wrapped = false, tickTimer = 0, pbrTextureCache = Object.create(null), pbrAppliedCount = 0;
 
   const mkCanvas = blend => { const c = document.createElement('canvas'); c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:4;display:none;mix-blend-mode:' + blend; document.body.appendChild(c); return c; };
   function orb(g, x, y, r, c, a, fd) {
@@ -75,7 +76,7 @@
   function wrapRender() {
     if (wrapped) return; wrapped = true;
     const R = ctx.R, S = ctx.S, r0 = R.render.bind(R);
-    R.render = function (a, b) { r0(a, b); if (!inCube && a === S) post(); };
+    R.render = function (a, b) { r0(a, b); if (!inReflection && a === S) post(); };
   }
   function makeBump() {
     const T = ctx.T, c = document.createElement('canvas'); c.width = c.height = 256;
@@ -84,62 +85,265 @@
     g.putImageData(d, 0, 0);
     const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(2, 2); return t;
   }
+  function makePbrTexture(profile, channel) {
+    const key = profile + ':' + channel;
+    if (pbrTextureCache[key]) return pbrTextureCache[key];
+    if (!PBR || !ctx || !ctx.T || !ctx.T.DataTexture) return null;
+    const T = ctx.T, side = coarse() ? 64 : 128;
+    const data = PBR.textureData(profile, channel, side, 37);
+    const texture = new T.DataTexture(data, side, side, T.RGBAFormat);
+    texture.name = 'RAFT_PBR_' + profile.toUpperCase() + '_' + channel.toUpperCase();
+    texture.wrapS = texture.wrapT = T.RepeatWrapping;
+    texture.repeat.set(PBR.PROFILES[profile].repeat, PBR.PROFILES[profile].repeat);
+    texture.magFilter = T.LinearFilter;
+    texture.minFilter = T.LinearMipmapLinearFilter;
+    texture.generateMipmaps = true;
+    texture.anisotropy = Math.min(RAFTMaxAnisotropy(), coarse() ? 2 : 4);
+    texture.encoding = channel === 'albedo' ? T.sRGBEncoding : T.LinearEncoding;
+    texture.needsUpdate = true;
+    pbrTextureCache[key] = texture;
+    return texture;
+  }
+  function RAFTMaxAnisotropy() {
+    try { return ctx.R.capabilities.getMaxAnisotropy(); } catch (_) { return 1; }
+  }
+  function applyPbrMaterials() {
+    if (!PBR || !ctx || !ctx.S) return { applied: 0, profiles: {} };
+    const profiles = Object.create(null), T = ctx.T;
+    ctx.S.traverse(object => {
+      if (!object || !object.isMesh || !object.material || object === ctx.water || !object.geometry || !object.geometry.attributes || !object.geometry.attributes.uv) return;
+      const list = Array.isArray(object.material) ? object.material : [object.material];
+      for (let i = 0; i < list.length; i++) {
+        const material = list[i];
+        if (!material || !material.isMeshStandardMaterial || material.userData && material.userData.raftPbrApplied) continue;
+        if (material.transparent && Number.isFinite(material.opacity) && material.opacity < .96) continue;
+        const color = material.color || { getHSL: () => ({ h: 0, s: 0 }) };
+        const hsl = color.getHSL ? color.getHSL({ h: 0, s: 0, l: 0 }) : { h: 0, s: 0 };
+        const profile = PBR.classifyProfile({ name: material.name || (material.map && material.map.name) || '', hasWoodMap: !!(material.map && /wood|kayu/i.test(material.map.name || '')), metalness: material.metalness, roughness: material.roughness, hue: hsl.h, saturation: hsl.s });
+        const hadNormalMap = !!material.normalMap;
+        const albedo = material.map || makePbrTexture(profile, 'albedo');
+        const normal = material.normalMap || makePbrTexture(profile, 'normal');
+        const roughness = material.roughnessMap || makePbrTexture(profile, 'roughness');
+        if (albedo && !material.map) material.map = albedo;
+        if (normal && !material.normalMap) material.normalMap = normal;
+        if (roughness && !material.roughnessMap) material.roughnessMap = roughness;
+        if (profile === 'metal' && !material.metalnessMap) material.metalnessMap = makePbrTexture(profile, 'metalness');
+        if (normal && !hadNormalMap) material.normalScale = new T.Vector2(PBR.PROFILES[profile].normal, PBR.PROFILES[profile].normal);
+        material.userData = material.userData || {};
+        material.userData.raftPbrApplied = true;
+        material.userData.raftPbrProfile = profile;
+        material.needsUpdate = true;
+        pbrAppliedCount++;
+        profiles[profile] = (profiles[profile] || 0) + 1;
+      }
+    });
+    return { applied: pbrAppliedCount, profiles };
+  }
+
   function fixMat(m) {                                   // tanpa alokasi; hanya sekali per versi pengaturan
     if (!m.isMeshStandardMaterial) return;
     const u = m.userData; if (u.gfxV === ver) return; u.gfxV = ver;
-    if (FX.rf) { const intensity = ctx.water && m === ctx.water.material ? (FX.rf === 2 ? 1.6 : 1.25) : .8; if (m.envMapIntensity !== intensity) m.envMapIntensity = intensity; }
     if (FX.px) { if (!m.bumpMap && !u.rb) { m.bumpMap = bump || (bump = makeBump()); m.bumpScale = .9; u.rb = 1; m.needsUpdate = true; } }
     else if (u.rb) { m.bumpMap = null; u.rb = 0; m.needsUpdate = true; }
   }
   function visit(o) { const m = o.material; if (!m) return; if (Array.isArray(m)) { for (let i = 0; i < m.length; i++) fixMat(m[i]); } else fixMat(m); }
-  function fxTick() {
-    if (!ctx || !ctx.started()) return;
-    const T = ctx.T, R = ctx.R, S = ctx.S, C = ctx.C;
-    if (FX.rf) {
-      const sz = Core.reflectionTargetSize(FX.rf, coarse());
-      if (!cc || rs !== sz) { rs = sz; if (cc) cc.dispose(); cc = new T.WebGLCubeRenderTarget(sz, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter }); ca = new T.CubeCamera(.1, 900, cc); }
-      const previousEnvironment = S.environment;
-      const previousTarget = R.getRenderTarget ? R.getRenderTarget() : null;
-      const previousWaterVisible = ctx.water ? ctx.water.visible : null;
-      const previousAutoUpdate = R.shadowMap.autoUpdate;
-      const previousShadowEnabled = R.shadowMap.enabled;
-      let captured = false;
+  function installPlanarReflection() {
+    if (!ctx || !ctx.water || !ctx.water.material) return false;
+    const material = ctx.water.material;
+    if (!material.isMeshStandardMaterial || material.userData.raftPlanarReflectionInstalled) {
+      reflectionUniforms = material.userData.raftPlanarReflectionUniforms || reflectionUniforms;
+      return !!reflectionUniforms;
+    }
+    const T = ctx.T;
+    reflectionUniforms = {
+      raftReflectionMap: { value: null },
+      raftReflectionMatrix: { value: new T.Matrix4() },
+      raftReflectionStrength: { value: .48 },
+      raftReflectionTexelSize: { value: new T.Vector2(1 / 320, 1 / 320) },
+      raftReflectionDistortion: { value: 1.35 }
+    };
+    reflectionTextureMatrix = reflectionUniforms.raftReflectionMatrix.value;
+    const previousCompile = material.onBeforeCompile;
+    const previousKey = typeof material.customProgramCacheKey === 'function' ? material.customProgramCacheKey.bind(material) : null;
+    material.onBeforeCompile = function (shader, renderer) {
+      if (typeof previousCompile === 'function') previousCompile.call(this, shader, renderer);
+      if (!Core.patchWaterReflectionShader(shader, reflectionUniforms) && window.console && console.warn) console.warn('[RAFT] Shader refleksi air tidak kompatibel; memakai air tanpa pantulan.');
+    };
+    material.customProgramCacheKey = () => 'raft-planar-reflection-v1' + (previousKey ? previousKey() : '');
+    material.userData.raftPlanarReflectionUniforms = reflectionUniforms;
+    material.userData.raftPlanarReflectionInstalled = true;
+    material.needsUpdate = true;
+    return true;
+  }
+  function ensureReflectionTarget() {
+    const T = ctx.T, dims = Core.reflectionTargetDimensions(innerWidth, innerHeight, FX.rf, coarse());
+    const key = dims.width + 'x' + dims.height;
+    if (!reflectionTarget || reflectionSize !== key) {
+      if (reflectionTarget) reflectionTarget.dispose();
+      reflectionTarget = new T.WebGLRenderTarget(dims.width, dims.height, {
+        minFilter: T.LinearFilter, magFilter: T.LinearFilter, format: T.RGBAFormat,
+        depthBuffer: true, stencilBuffer: false
+      });
+      reflectionTarget.texture.generateMipmaps = false;
+      reflectionSize = key;
+    }
+    if (!reflectionCamera) reflectionCamera = new T.PerspectiveCamera(ctx.C.fov, ctx.C.aspect, ctx.C.near, ctx.C.far);
+    return dims;
+  }
+  function reflectCamera() {
+    const T = ctx.T, camera = ctx.C, water = ctx.water;
+    const waterWorld = water.getWorldPosition ? water.getWorldPosition(new T.Vector3()) : water.position;
+    const planeY = waterWorld && Number.isFinite(waterWorld.y) ? waterWorld.y : 0;
+    const reflected = Core.reflectPointY({ x: camera.position.x, y: camera.position.y, z: camera.position.z }, planeY);
+    const direction = camera.getWorldDirection(new T.Vector3());
+    const reflectedDirection = Core.reflectDirectionY(direction);
+    const up = new T.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+    up.y *= -1;
+    reflectionCamera.position.set(reflected.x, reflected.y, reflected.z);
+    reflectionCamera.up.copy(up);
+    reflectionCamera.lookAt(reflectionCamera.position.clone().add(new T.Vector3(reflectedDirection.x, reflectedDirection.y, reflectedDirection.z)));
+    reflectionCamera.near = camera.near; reflectionCamera.far = camera.far;
+    reflectionCamera.fov = camera.fov; reflectionCamera.aspect = camera.aspect;
+    reflectionCamera.projectionMatrix.copy(camera.projectionMatrix);
+    reflectionCamera.updateMatrixWorld(true);
+    // Plane harus ditransformasikan dengan inverse-transpose (Plane.applyMatrix4),
+    // bukan dikalikan langsung sebagai Vector4. Cara lama membuat kliping miring/bergeser.
+    const clipPlaneWorld = new T.Plane().setFromNormalAndCoplanarPoint(new T.Vector3(0, 1, 0), new T.Vector3(0, planeY + .012, 0));
+    const clipPlane = clipPlaneWorld.applyMatrix4(reflectionCamera.matrixWorldInverse);
+    const clipVector = new T.Vector4(clipPlane.normal.x, clipPlane.normal.y, clipPlane.normal.z, clipPlane.constant);
+    const pe = reflectionCamera.projectionMatrix.elements;
+    const signNZ = value => value >= 0 ? 1 : -1;
+    const clipQ = new T.Vector4(
+      (signNZ(clipVector.x) + pe[8]) / pe[0],
+      (signNZ(clipVector.y) + pe[9]) / pe[5],
+      -1,
+      (1 + pe[10]) / pe[14]
+    );
+    const denominator = clipVector.dot(clipQ);
+    if (!Number.isFinite(denominator) || Math.abs(denominator) < 1e-6) throw new Error('Bidang kliping refleksi tidak stabil.');
+    const clipScale = 2 / denominator;
+    clipVector.multiplyScalar(clipScale);
+    pe[2] = clipVector.x; pe[6] = clipVector.y; pe[10] = clipVector.z + 1; pe[14] = clipVector.w;
+    if (reflectionCamera.projectionMatrixInverse && reflectionCamera.projectionMatrixInverse.copy) reflectionCamera.projectionMatrixInverse.copy(reflectionCamera.projectionMatrix).invert();
+    const bias = new T.Matrix4().set(
+      .5, 0, 0, .5,
+      0, .5, 0, .5,
+      0, 0, .5, .5,
+      0, 0, 0, 1
+    );
+    reflectionTextureMatrix.copy(bias).multiply(reflectionCamera.projectionMatrix).multiply(reflectionCamera.matrixWorldInverse);
+    return { planeY, cameraAboveWater: camera.position.y > planeY + .12 };
+  }
+  function disposeReflectionTarget() {
+    if (reflectionTarget) reflectionTarget.dispose();
+    reflectionTarget = null; reflectionSize = '';
+  }
+  function flipReflectionMaterialSides() {
+    const changed = [], seen = new Set(), T = ctx.T;
+    ctx.S.traverse(object => {
+      if (object && object.userData && object.userData.raftReflectionKeepMaterialSide) return;
+      const value = object && object.material;
+      if (!value) return;
+      const list = Array.isArray(value) ? value : [value];
+      for (let i = 0; i < list.length; i++) {
+        const material = list[i];
+        if (!material || seen.has(material) || (material.side !== T.FrontSide && material.side !== T.BackSide)) continue;
+        seen.add(material);
+        changed.push({ material, side: material.side });
+        material.side = Core.reflectionMaterialSide(material.side, T.FrontSide, T.BackSide);
+      }
+    });
+    return function restoreReflectionMaterialSides() {
+      for (let i = changed.length - 1; i >= 0; i--) changed[i].material.side = changed[i].side;
+    };
+  }
+  function capturePlanarReflection() {
+    if (!ctx || !ctx.water || !ctx.water.material || !reflectionUniforms || !FX.rf) return false;
+    const T = ctx.T, R = ctx.R, S = ctx.S, water = ctx.water;
+    const dims = ensureReflectionTarget();
+    const cameraState = reflectCamera();
+    if (!cameraState.cameraAboveWater) {
+      reflectionUniforms.raftReflectionStrength.value = 0;
+      return false;
+    }
+    const previousTarget = R.getRenderTarget ? R.getRenderTarget() : null;
+    const previousViewport = R.getViewport ? R.getViewport(new T.Vector4()) : null;
+    const previousScissor = R.getScissor ? R.getScissor(new T.Vector4()) : null;
+    const previousScissorTest = R.getScissorTest ? R.getScissorTest() : false;
+    const previousWaterVisible = water.visible;
+    const previousShadowAuto = R.shadowMap.autoUpdate;
+    const previousShadowNeedsUpdate = R.shadowMap.needsUpdate;
+    const previousRainVisible = ctx.rain ? ctx.rain.visible : null;
+    let captured = false, restoreMaterialSides = null;
+    try {
+      water.visible = false;
+      if (ctx.rain) ctx.rain.visible = false;
+      R.shadowMap.autoUpdate = false;
+      inReflection = 1;
+      // Renderer r128 mengatur ulang face culling per mesh, sehingga sisi material dibalik sementara.
+      restoreMaterialSides = flipReflectionMaterialSides();
+      R.setRenderTarget(reflectionTarget);
+      R.setViewport(0, 0, dims.width, dims.height);
+      R.setScissorTest(false);
+      R.clear();
+      R.render(S, reflectionCamera);
+      captured = true;
+      reflectionUniforms.raftReflectionMap.value = reflectionTarget.texture;
+      reflectionUniforms.raftReflectionMatrix.value.copy(reflectionTextureMatrix);
+      reflectionUniforms.raftReflectionTexelSize.value.set(1 / dims.width, 1 / dims.height);
+      reflectionUniforms.raftReflectionStrength.value = FX.rf === 2 ? .78 : .62;
+      water.material.userData.raftPlanarReflectionReady = true;
+          } catch (error) {
+      if (window.console && console.warn) console.warn('[RAFT] Refleksi planar gagal; air tetap dirender.', error);
+    } finally {
+      inReflection = 0;
+      if (restoreMaterialSides) restoreMaterialSides();
+      R.shadowMap.autoUpdate = previousShadowAuto;
+      R.shadowMap.needsUpdate = previousShadowNeedsUpdate;
+      water.visible = previousWaterVisible;
+      if (ctx.rain && previousRainVisible !== null) ctx.rain.visible = previousRainVisible;
       try {
-        // Capture dari permukaan air, bukan dari kepala pemain. Air disembunyikan agar tidak memantulkan dirinya sendiri.
-        if (ctx.water) ctx.water.visible = false;
-        S.environment = null; R.shadowMap.autoUpdate = false; R.shadowMap.enabled = false; inCube = 1;
-        ca.position.set(C.position.x, ctx.water ? ctx.water.position.y + .22 : .35, C.position.z);
-        ca.update(R, S); captured = true;
-      } catch (err) {
-        console.warn('[RAFT] Reflection capture gagal; renderer dipulihkan.', err);
-        S.environment = previousEnvironment || null;
-      } finally {
-        inCube = 0; R.shadowMap.autoUpdate = previousAutoUpdate; R.shadowMap.enabled = previousShadowEnabled;
-        if (ctx.water && previousWaterVisible !== null) ctx.water.visible = previousWaterVisible;
-        // CubeCamera dapat meninggalkan render target aktif saat WebGL gagal; selalu kembalikan layar utama.
-        try { R.setRenderTarget(previousTarget || null); } catch (_) { try { R.setRenderTarget(null); } catch (_) { } }
-      }
-      if (captured) {
-        S.environment = cc.texture;
-        if (ctx.water && ctx.water.material) { ctx.water.material.envMap = cc.texture; ctx.water.material.envMapIntensity = FX.rf === 2 ? 1.6 : 1.25; ctx.water.material.needsUpdate = true; }
-      }
+        R.setRenderTarget(previousTarget || null);
+        if (previousViewport) R.setViewport(previousViewport);
+        if (previousScissor) R.setScissor(previousScissor);
+        R.setScissorTest(previousScissorTest);
+      } catch (_) { try { R.setRenderTarget(null); } catch (__) { } }
+    }
+    return captured;
+  }
+  function fxTick(force = false) {
+    if (!ctx || (!force && !Core.shouldCaptureReflection(ctx.started(), ctx.active))) return;
+    const S = ctx.S;
+    if (FX.rf) {
+      if (installPlanarReflection()) capturePlanarReflection();
     } else {
-      if (S.environment) S.environment = null;
-      if (ctx.water && ctx.water.material && ctx.water.material.envMap) { ctx.water.material.envMap = null; ctx.water.material.needsUpdate = true; }
+      if (reflectionUniforms) {
+        reflectionUniforms.raftReflectionMap.value = null;
+        reflectionUniforms.raftReflectionStrength.value = 0;
+      }
+      disposeReflectionTarget();
+      if (ctx.water && ctx.water.material) {
+        ctx.water.material.userData.raftPlanarReflectionReady = false;
+        if (ctx.water.material.envMap) { ctx.water.material.envMap = null; ctx.water.material.needsUpdate = true; }
+      }
     }
     if (FX.rf || FX.px || pending) { S.traverse(visit); pending = false; }
   }
   function fxApply() {
     const R = ctx.R;
-    FX.rf = cur.reflection | 0; FX.bl = cur.bloom | 0; FX.mb = cur.motionBlur | 0; FX.lf = cur.lensFlare | 0; FX.px = cur.surfaceRelief | 0;
+    FX.rf = 0; FX.bl = cur.bloom | 0; FX.mb = cur.motionBlur | 0; FX.lf = cur.lensFlare | 0; FX.px = cur.surfaceRelief | 0;
     if (FX.bl || FX.lf || FX.mb) wrapRender();
     if (!v3) v3 = new ctx.T.Vector3();
     if (FX.bl || FX.lf) { cb = cb || mkCanvas('screen'); cb.style.display = 'block'; cb.style.filter = FX.bl ? 'blur(5px) brightness(.75) contrast(2.6)' : 'blur(1px)'; cb.style.opacity = FX.bl === 2 ? .6 : FX.bl ? .45 : 1; }
     else if (cb) cb.style.display = 'none';
     if (FX.mb) { cm = cm || mkCanvas('normal'); cm.style.display = 'block'; cm.style.filter = R.domElement.style.filter || ''; }
     else if (cm) cm.style.display = 'none';
-    if (!FX.rf && ctx.S.environment) ctx.S.environment = null;
-    if (!FX.rf && ctx.water && ctx.water.material && ctx.water.material.envMap) { ctx.water.material.envMap = null; ctx.water.material.needsUpdate = true; }
+    if (FX.rf) { installPlanarReflection(); if (reflectionUniforms) reflectionUniforms.raftReflectionStrength.value = FX.rf === 2 ? .78 : .62; }
+    else {
+      if (reflectionUniforms) { reflectionUniforms.raftReflectionMap.value = null; reflectionUniforms.raftReflectionStrength.value = 0; }
+      disposeReflectionTarget();
+      if (ctx.water && ctx.water.material) ctx.water.material.userData.raftPlanarReflectionReady = false;
+    }
     pending = true;
     clearTimeout(tickTimer); tickTimer = setTimeout(fxTick, 40);  // terapkan segera bila game sedang berjalan
   }
@@ -151,31 +355,47 @@
   function apply() {
     if (!ctx) return;
     const T = ctx.T, R = ctx.R, sun = ctx.sun;
-    cur = Core.resolve(resolvedConfig()); ver++;
+    cur = Core.resolve(resolvedConfig()); cur.reflection = 0; ver++;
+    if (ctx.C) { ctx.C.far = cfg.renderDistance; ctx.C.updateProjectionMatrix(); }
+    if (ctx.S && ctx.S.fog && 'density' in ctx.S.fog) ctx.S.fog.density = Math.max(.002, 1.9 / cfg.renderDistance);
+    try { window.RAFT_OPTIMIZATION?.setRenderDistance(cfg.renderDistance); } catch (_) {}
     cap = Core.devicePixelRatioCap(cur, window.devicePixelRatio || 1, coarse()); PR = cap;
     R.setPixelRatio(PR); R.setSize(innerWidth, innerHeight);
     adaptive.reset(performance.now(), 4000);
     const sh = coarse() ? Core.SHADOW[Math.min(cur.shadowQuality, 2)] : cur.shadow; // perangkat sentuh maksimal shadow map 1024
     if (sh.size > 0) { R.shadowMap.enabled = true; sun.castShadow = true; sun.shadow.mapSize.set(sh.size, sh.size); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } sun.shadow.bias = -.00012; sun.shadow.normalBias = .035; }
     else { sun.castShadow = false; R.shadowMap.enabled = false; if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
-    const type = sh.soft ? T.PCFSoftShadowMap : T.PCFShadowMap;
+    const softTouch = coarse() && cur.shadowQuality >= 2 && sh.size > 0;
+    const type = (sh.soft || softTouch) ? T.PCFSoftShadowMap : T.PCFShadowMap;
+    sun.shadow.radius = coarse() ? 1.35 : 2.15;
+    sun.shadow.normalBias = coarse() ? .032 : .026;
     if (R.shadowMap.type !== type) { R.shadowMap.type = type; recompileAll(); }
     R.shadowMap.needsUpdate = true;
     R.toneMappingExposure = cur.exposure;
+    vg.style.opacity = cur.colorGrade === 2 ? '.72' : cur.colorGrade ? '.42' : '0';
     R.domElement.style.filter = GRADE[cur.colorGrade] || ''; vg.style.display = cur.colorGrade ? 'block' : 'none';
     fxApply();
   }
+  function prewarm() {
+    // Refleksi air sengaja dimatikan sementara. Tidak ada render pass/capture,
+    // render target, atau shader refleksi yang dipanaskan saat loading.
+    return { ok: true, reflection: false, disabled: true, reason: 'temporarily-disabled-for-performance' };
+  }
+
   function attach(c) {
     if (ctx) return; ctx = c; detectRecommendation();
-    vg = document.createElement('div'); vg.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:5;display:none;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 58%,rgba(0,0,0,.34) 100%)';
+    const pbrSummary = applyPbrMaterials();
+    if (window.console && console.info) console.info('[RAFT] PBR material textures applied:', pbrSummary);
+    vg = document.createElement('div'); vg.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:5;display:none;mix-blend-mode:soft-light;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 54%,rgba(0,0,0,.3) 100%),linear-gradient(180deg,rgba(255,190,112,.11) 0%,rgba(35,67,105,.13) 100%)';
     document.body.appendChild(vg);
-    setInterval(fxTick, coarse() ? 6000 : 4000);
+    // Refleksi tidak dijadwalkan. Pemindaian material hanya berjalan saat relief memang aktif.
+    setInterval(() => { if (FX.px || pending) fxTick(); }, coarse() ? 420 : 260);
     apply();
   }
   const gate = now => limiter.pass(now);
   function frame(now) {
     if (!ctx || !cur.adaptiveResolution) { adaptive.idle(); return; }
-    const r = adaptive.sample(now, { pr: PR, cap, floor: Core.adaptiveFloor(cap, coarse()), target: Core.adaptiveTarget(cfg.fps) });
+    const r = adaptive.sample(now, { pr: PR, cap, floor: Core.adaptiveFloor(cap, coarse(), window.devicePixelRatio || 1), target: Core.adaptiveTarget(cfg.fps) });
     if (r) { PR = r.pr; ctx.R.setPixelRatio(PR); ctx.R.setSize(innerWidth, innerHeight); }
   }
   const idle = () => adaptive.idle();
@@ -195,9 +415,10 @@
     save(); apply(); refresh(); return true;
   }
   function setCustom(key, val) { const v = Core.clampSetting(key, val); if (v === undefined) return false; cfg.custom[key] = v; save(); if (activePreset() === 'custom') apply(); refresh(); return true; }
+  function setRenderDistance(value) { cfg.renderDistance = Core.clampRenderDistance(value, cfg.renderDistance); save(); if (ctx) apply(); refresh(); return cfg.renderDistance; }
   function setFps(f) { f = Number(f); if (Core.FPS_OPTIONS.indexOf(f) < 0) return false; cfg.fps = f; limiter.set(f); save(); refresh(); return true; }
   function reset() { cfg = Core.defaultConfig(coarse()); detectRecommendation(); limiter.set(cfg.fps); save(); apply(); refresh(); }
-  const state = () => ({ profile: cfg.profile, profileLabel: Core.PROFILE_LABEL[cfg.profile], preset: activePreset(), manualPreset: cfg.preset, autoPreset, recommendation: Object.assign({}, recommendation), fps: cfg.fps, custom: Object.assign({}, cfg.custom), effective: Object.assign({}, cur), pixelRatio: PR, cap, source: mig.source, attached: !!ctx, fx: Object.assign({}, FX), version: ver });
+  const state = () => ({ profile: cfg.profile, profileLabel: Core.PROFILE_LABEL[cfg.profile], preset: activePreset(), manualPreset: cfg.preset, autoPreset, recommendation: Object.assign({}, recommendation), fps: cfg.fps, custom: Object.assign({}, cfg.custom), renderDistance: cfg.renderDistance, effective: Object.assign({}, cur), pixelRatio: PR, nativePixelRatio: window.devicePixelRatio || 1, resolutionPercent: Math.round(PR / (window.devicePixelRatio || 1) * 100), cap, source: mig.source, attached: !!ctx, fx: Object.assign({}, FX), version: ver });
   const stats = () => Object.assign({ pixelRatio: PR, cap }, limiter.stats());
 
   // ---------- dispose (pemain lain keluar, dll.) ----------
@@ -226,15 +447,16 @@
     h += '<div style="opacity:.65;font-size:12px;margin:2px 4px">' + profileHelp + ' Rekomendasi Auto: ' + Core.PRESET_LABEL[autoPreset] + (recommendation.fallback ? ' (fallback)' : '') + '.</div>';
     h += '<div style="opacity:.8;font-size:13px;margin-top:8px">Preset grafis</div>' + Core.PRESET_IDS.map(id => '<button data-p="' + id + '" style="' + BS + (current === id ? ON : OFF) + '">' + Core.PRESET_LABEL[id] + '</button>').join('');
     h += '<div style="opacity:.65;font-size:12px;margin:2px 4px">Memilih preset grafis akan mengaktifkan Manual.</div>';
-    h += '<div style="opacity:.65;font-size:12px;margin:2px 4px">Resolusi aktif ' + PR.toFixed(2) + '× (batas ' + cap.toFixed(2) + '×)</div>';
-    h += '<div style="opacity:.8;font-size:13px;margin-top:8px">Batas FPS</div>' + Core.FPS_OPTIONS.map(f => '<button data-f="' + f + '" style="' + BS + (cfg.fps === f ? ON : OFF) + ';padding:9px 11px">' + (f || 'Bebas') + '</button>').join('');
+    const nativeDpr = window.devicePixelRatio || 1;
+    h += '<div style="opacity:.65;font-size:12px;margin:2px 4px">Resolusi aktif ' + Math.round(PR / nativeDpr * 100) + '% dari native (' + PR.toFixed(2) + '× DPR).</div>';
+    h += '<div style="opacity:.8;font-size:13px;margin-top:8px">Jarak render dunia</div>' + ROW('Jarak maksimum', RNG('renderDistance', { min: 100, max: 600, step: 20 }, cfg.renderDistance)) + '<div style="opacity:.65;font-size:11px;margin:2px 4px">100–600 unit. Objek di luar jarak atau arah kamera tidak digambar; LOD, culling, dan animasi bertahap tetap aktif.</div>' + '<div style="opacity:.8;font-size:13px">Batas FPS</div>' + Core.FPS_OPTIONS.map(f => '<button data-f="' + f + '" style="' + BS + (cfg.fps === f ? ON : OFF) + ';padding:9px 11px">' + (f || 'Bebas') + '</button>').join('');
     if (current === 'custom') {
       const c = cfg.custom;
       h += '<div style="margin:10px 3px 4px;padding-top:6px;border-top:1px solid rgba(255,255,255,.15)">' +
-        ROW('Resolusi', RNG('resolution', sc.resolution, c.resolution)) + ROW('Resolusi adaptif', CHK('adaptiveResolution', c.adaptiveResolution)) +
+        ROW('Resolusi render', RNG('resolution', { min: 50, max: 250, step: 25 }, Core.resolutionPercent(c.resolution))) + ROW('Resolusi adaptif', CHK('adaptiveResolution', c.adaptiveResolution)) +
         ROW('Shadow', OPT('shadowQuality', ['Mati', 'Rendah (512)', 'Sedang (1024)', 'Tinggi (2048)', 'Ultra (4096)'], c.shadowQuality)) +
         ROW('Eksposur', RNG('exposure', sc.exposure, c.exposure)) + ROW('Warna sinematik', OPT('colorGrade', ['Mati', 'Ringan', 'Kuat'], c.colorGrade)) +
-        ROW('Refleksi', OPT('reflection', ['Mati', 'Rendah', 'Tinggi'], c.reflection)) + ROW('Bloom', OPT('bloom', ['Mati', 'Normal', 'Kuat'], c.bloom)) +
+        '<div style="font-size:12px;opacity:.7;margin:6px 2px">Refleksi air dinonaktifkan sementara untuk mengurangi beban GPU.</div>' + ROW('Bloom', OPT('bloom', ['Mati', 'Normal', 'Kuat'], c.bloom)) +
         ROW('Motion blur', CHK('motionBlur', c.motionBlur)) + ROW('Lens flare', CHK('lensFlare', c.lensFlare)) + ROW('Relief permukaan', CHK('surfaceRelief', c.surfaceRelief)) + '</div>';
     }
     h += '<div><button data-reset="1" style="' + BS + OFF + '">↺ Reset grafik</button></div>';
@@ -247,11 +469,11 @@
       if (b.dataset.profile) setProfile(b.dataset.profile); else if (b.dataset.p) setPreset(b.dataset.p); else if (b.dataset.f !== undefined) setFps(b.dataset.f); else if (b.dataset.reset) reset();
     };
     root.oninput = e => { const t = e.target; if (t.type === 'range') { const s = document.getElementById('gv_' + t.dataset.k); if (s) s.textContent = t.value; } };
-    root.onchange = e => { const t = e.target; if (!t.dataset || !t.dataset.k) return; setCustom(t.dataset.k, t.type === 'checkbox' ? (t.checked ? 1 : 0) : t.value); };
+    root.onchange = e => { const t = e.target; if (!t.dataset || !t.dataset.k) return; if (t.dataset.k === 'renderDistance') { setRenderDistance(t.value); return; } setCustom(t.dataset.k, t.type === 'checkbox' ? (t.checked ? 1 : 0) : (t.dataset.k === 'resolution' ? Core.resolutionScale(t.value) : t.value)); };
     renderUI();
   }
 
-  const API = { attach, apply, gate, frame, idle, shadowsOn, ui, setProfile, setPreset, setCustom, setFps, reset, state, stats, disposeTree, core: Core };
+  const API = { attach, apply, prewarm, gate, frame, idle, shadowsOn, ui, setProfile, setPreset, setCustom, setFps, setRenderDistance, reset, state, stats, disposeTree, core: Core };
   window.RAFT.graphics = API;
   if (window.RAFT.register) window.RAFT.register('graphics', { version: 1, status: 'active' });
 })();

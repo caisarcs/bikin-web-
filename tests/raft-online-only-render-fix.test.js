@@ -5,6 +5,7 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'game/raft/index.html'), 'utf8');
 const raft = fs.readFileSync(path.join(root, 'game/raft/js/raft.js'), 'utf8');
+const skyShader = fs.readFileSync(path.join(root, 'game/raft/shaders/sky.js'), 'utf8');
 const server = fs.readFileSync(path.join(root, 'index.js'), 'utf8');
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 
@@ -15,8 +16,8 @@ assert.match(raft, /function startGame\(\)\{if\(window\.RAFT_REQUIRE_ONLINE&&!\(
 assert.match(raft, /joined=true;startGame\(\);loadGame\(\)/, 'server session harus menjadi authoritative sebelum pemain masuk');
 assert.match(raft, /joined=false;paused=true;menu=true/, 'simulasi harus dijeda saat koneksi server putus');
 assert.match(raft, /if\(started\)\{joined=true;paused=false;menu=false;ov\.remove\(\)/, 'reconnect berhasil harus membuka overlay dan melanjutkan sesi');
-assert.doesNotMatch(raft, /smoothstep\(\.45,-\.05,s\.y\)/, 'shader tidak boleh memakai smoothstep dengan edge terbalik');
-assert.match(raft, /1\.-smoothstep\(-\.05,\.45,s\.y\)/, 'transisi warna langit harus menggunakan edge berurutan');
+assert.doesNotMatch(skyShader, /smoothstep\(\s*\.45\s*,\s*-\.05\s*,\s*s\.y\s*\)/, 'shader tidak boleh memakai smoothstep dengan edge terbalik');
+assert.match(skyShader, /1\.0\s*-\s*smoothstep\(\s*-0?\.05\s*,\s*0?\.45\s*,\s*s\.y\s*\)/, 'transisi warna langit harus menggunakan edge berurutan pada file GLSL terpisah');
 assert.match(raft, /catch\(e\)\{reportRaftFrameError\('simulation',e\)\}/, 'error simulasi tidak boleh menghentikan render loop');
 assert.match(raft, /catch\(e\)\{reportRaftFrameError\('WebGL render',e\)\}/, 'error WebGL harus menampilkan informasi diagnostik');
 assert.match(raft, /webglcontextlost/, 'konteks WebGL yang hilang harus dideteksi');

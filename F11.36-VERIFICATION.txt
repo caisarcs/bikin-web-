@@ -1,0 +1,40 @@
+RAFT SURVIVAL F11.36 — VERIFICATION
+Date: 2026-12-29
+Baseline: proyek-F11.35-procedural-island-geometry-full.zip
+
+WORLD
+- 16 islands retained.
+- Route spacing scale: 5x.
+- Island radius scale: 6x.
+- 47 mountain peaks, 31 waterfall placements, 94 settlement buildings,
+  116 ruin elements/sites, 56 ambient villagers.
+- 601 trees, 497 rocks, 1,144 flora specimens, 4,287 grass instances,
+  546 shrubs, 350 deterministic wildlife spawns.
+- 3 supply chests per island (48 total).
+- Existing adjustable render-distance controls remain enabled.
+
+AUTOMATED TESTS
+- All 70 commands listed in package.json's npm test script were executed
+  individually in grouped batches; all passed.
+- server-integration.test.js had one transient WebSocket frame timeout in a
+  grouped run; it passed when rerun separately.
+- node --check passed for 166 JavaScript files outside node_modules.
+- island-world-core, fauna-population, fauna-integration,
+  fauna-simulation-optimization, raft-visual-upgrade-preload and
+  server-integration tests passed.
+- graphics-core: 124 passed, 0 failed.
+
+ENVIRONMENT LIMITATIONS
+- The monolithic `npm test` command did not complete within the execution
+  environment's wall-time limit; the 70 constituent test commands were instead
+  executed individually and passed.
+- Available Node runtime was v22.16.0; package.json declares
+  ^22.23.4 || ^24.22.1 || ^26.12.1. A supported-runtime verification remains
+  pending.
+- No BrowserStack session was started because BrowserStack's product router
+  reported a product-choice conflict among Device Control, App Live, Load
+  Testing, Test Management and other products. No BrowserStack product has
+  been selected yet.
+- Full game-page visual rendering, physical Android/Mali-G615 GPU behavior,
+  in-game FPS and device thermals were not measured.
+- This archive was not deployed to the live server.

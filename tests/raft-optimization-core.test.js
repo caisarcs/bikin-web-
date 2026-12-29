@@ -1,0 +1,87 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const Optimization = require('../game/raft/js/raft-optimization-core.js');
+
+assert.equal(Optimization.baseTierForGraphics({ profile: 'performance', preset: 'high' }), 'performance');
+assert.equal(Optimization.baseTierForGraphics({ profile: 'quality', preset: 'low' }), 'quality');
+assert.equal(Optimization.baseTierForGraphics({ profile: 'manual', preset: 'verylow' }), 'performance');
+assert.equal(Optimization.baseTierForGraphics({ profile: 'auto', preset: 'high' }), 'quality');
+assert.equal(Optimization.baseTierForGraphics({ profile: 'auto', preset: 'medium' }), 'balanced');
+
+{
+  const engine = Optimization.create({ coarse: true, renderDistance: 280 });
+  const initial = engine.state();
+  assert.equal(initial.engine, 'ROE');
+  assert.equal(initial.tier, 'balanced', 'perangkat sentuh mulai dari tier seimbang');
+  assert.equal(engine.distance('island'), 280, 'pulau mengikuti jarak render HP');
+  assert.equal(engine.distance('loot'), 58, 'loot HP tetap punya radius hemat');
+  assert.equal(engine.distance('remotePlayer'), 280, 'pemain lain mengikuti jarak render');
+  assert.equal(initial.distanceCulling, true, 'ROE menggabungkan jarak dan frustum');
+  const desktop = Optimization.create({ coarse: false, renderDistance: 420 });
+  desktop.sample(10, 16, { profile: 'manual', preset: 'medium', fps: 60 });
+  assert.equal(desktop.distance('loot'), 82, 'loot desktop tier seimbang dibatasi 82 unit');
+  assert.equal(desktop.distance('island'), 420, 'desktop memakai jarak render bawaan');
+  assert.equal(desktop.state().renderPolicy, 'distance+frustum');
+  desktop.setRenderDistance(560); assert.equal(desktop.distance('island'), 560); assert.equal(desktop.distance('remotePlayer'), 560);
+  assert.equal(desktop.setRenderDistance(999), 600, 'jarak render dibatasi sampai 600');
+  assert.equal(engine.interval('itemCull'), 100);
+  assert.equal(engine.interval('remoteAnimation'), 66);
+  assert.equal(engine.intervalForDistance('vendor', 10), 50);
+  assert.equal(engine.intervalForDistance('vendor', 50), 112);
+  assert.equal(engine.intervalForDistance('vendor', 140), 240);
+  assert.ok(engine.intervalForDistance('vendor', 240) > engine.intervalForDistance('vendor', 50), 'animasi vendor makin jarang pada jarak jauh');
+  assert.equal(engine.intervalForDistance('remotePlayer', 10), 16);
+  assert.equal(engine.intervalForDistance('remotePlayer', 40), 42);
+  assert.equal(engine.intervalForDistance('remotePlayer', 100), 84);
+  assert.ok(engine.intervalForDistance('remotePlayer', 190) > engine.intervalForDistance('remotePlayer', 40), 'animasi pemain jauh makin jarang');
+  assert.equal(engine.shouldUpdate('vendor-1', 1000, 50), true, 'task baru dijalankan pertama kali');
+  assert.equal(engine.shouldUpdate('vendor-1', 1000, 50), false, 'task yang sama tidak dijalankan lagi pada waktu yang sama');
+  assert.equal(engine.shouldUpdate('vendor-1', 1050, 50), true, 'task dijalankan kembali setelah interval');
+  assert.equal(engine.state().scheduledRuns, 2);
+  assert.equal(engine.state().scheduledSkips, 1);
+  assert.equal(engine.release('vendor-1'), true);
+  assert.equal(engine.state().scheduleCount, 0);
+}
+
+{
+  const engine = Optimization.create({ coarse: false });
+  let now = 1000;
+  for (let i = 0; i < 120; i++, now += 30) engine.sample(now, 30, { profile: 'auto', preset: 'high', fps: 60 });
+  assert.equal(engine.state().tier, 'performance', 'Auto turun ke Performance setelah tekanan frame berkelanjutan');
+  for (let i = 0; i < 750; i++, now += 10) engine.sample(now, 10, { profile: 'auto', preset: 'high', fps: 60 });
+  assert.equal(engine.state().tier, 'quality', 'Auto pulih perlahan ke tier preset setelah headroom stabil');
+}
+
+{
+  const engine = Optimization.create({ coarse: true });
+  engine.sample(10, 50, { profile: 'performance', preset: 'high', fps: 60 });
+  assert.equal(engine.state().tier, 'performance', 'profil Performance dihormati');
+  engine.sample(20, 10, { profile: 'quality', preset: 'low', fps: 60 });
+  assert.equal(engine.state().tier, 'quality', 'profil Quality dihormati');
+  engine.sample(30, 10, { profile: 'manual', preset: 'verylow', fps: 60 });
+  assert.equal(engine.state().tier, 'performance', 'preset Manual dipetakan ke tier yang sesuai');
+}
+
+{
+  const root = process.cwd();
+  const html = fs.readFileSync(root + '/game/raft/index.html', 'utf8');
+  const game = fs.readFileSync(root + '/game/raft/js/raft.js', 'utf8');
+  const shake = fs.readFileSync(root + '/game/raft/js/tree-shake-core.js', 'utf8');
+  const scripts = ['./js/raft-optimization-core.js', './js/raft.js'];
+  assert.ok(html.indexOf(scripts[0]) >= 0 && html.indexOf(scripts[1]) > html.indexOf(scripts[0]), 'ROE dimuat sebelum runtime utama');
+  assert.match(game, /ROE\?\.sample\(now,dt\*1000,GFX\.state\?\.\(\)\)/, 'Auto memantau frame time dan profil grafis');
+  assert.match(game, /ROE\?\.distance\('island'\)/, 'pulau memakai jarak render sebelum frustum culling');
+  assert.match(game, /ROE\?\.distance\('loot'\)/, 'loot memakai radius jarak dan frustum');
+  assert.match(game, /distance<=ROE\.distance\('remotePlayer'\)/, 'pemain lain dibatasi menurut jarak render');
+  assert.match(game, /ROE\.shouldUpdate\('remote-position:'/,'interpolasi pemain jauh dijadwalkan');
+  assert.match(game, /ROE\.shouldUpdate\('vendor:'/,'animasi pedagang dijadwalkan');
+  assert.match(game, /ROE\.shouldUpdate\('remote-animation:'/,'animasi avatar jauh dijadwalkan');
+  assert.match(game, /bake\(g\);\s*\n\s*const branchLodMesh=g\.children\.find/, 'pohon menggabungkan mesh statis sebelum masuk scene sambil mempertahankan referensi LOD');
+  assert.match(game, /bake\(g\);g\.traverse/, 'tanaman menggabungkan mesh per material');
+  assert.match(game, /if\(m&&m\.vertexColors\)g\.setAttribute\('color'/, 'vertex color daun tetap ada setelah batching');
+  assert.match(game, /ACTIVE_TREE_SHAKES\.size\)return 0/, 'animasi pohon idle tidak memindai semua pohon');
+  assert.match(shake, /function updateOne\(tree, dt\)/, 'tree shake menyediakan update per pohon');
+}
+
+console.log('raft-optimization-core: adaptive tiers, adjustable world visibility, distance-aware scheduling, batching integration, and idle tree culling PASS');

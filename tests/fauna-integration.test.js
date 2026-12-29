@@ -19,8 +19,9 @@ assert.match(server,/\+m\.y\.toFixed\(2\)/,'snapshot multiplayer menyertakan ket
 assert.match(server,/m\.tod >= 0 && m\.tod < 1/,'waktu klien divalidasi sebelum mengatur aktivitas fauna');
 assert.match(client,/tod:\+tod\.toFixed\(4\)/,'klien mengirim waktu lokal untuk perilaku fauna');
 assert.match(client,/case 'M':MON\.sync\(m\)/,'klien menerima snapshot mob');
-assert.match(client,/const MON_RENDER_DISTANCE=38/,'klien memakai jarak render fauna untuk menghemat draw calls');
-assert.match(client,/if\(near&&!o\.g\)/,'model fauna dibuat secara lazy saat masuk jarak render');
+assert.match(client,/const MON_RENDER_DISTANCE=38/,'radius visual fauna membatasi jumlah model aktif di sekitar pemain');
+assert.match(client,/const near=Math\.hypot\(px-o\.x,pz-o\.z\)<=MON_RENDER_DISTANCE/,'model fauna jauh tidak dibuat sebelum masuk radius aktif');
+assert.match(client,/RLOD&&!RLOD\.objectVisible\(g,2\)/,'fauna di luar frustum tidak menghabiskan update visual');
 assert.match(client,/Number\.isFinite\(a\[6\]\)\?a\[6\]/,'klien mengatur tinggi mob dari server');
 assert.match(client,/g\.position\.y\+=\(o\.y-g\.position\.y\)\*e/,'ketinggian mob diinterpolasi saat bergerak');
 assert.match(client,/if\(k2!==isl\)\{isl=k2;clr\(\)\}/,'mob pulau lama di-despawn saat pemain pindah pulau');

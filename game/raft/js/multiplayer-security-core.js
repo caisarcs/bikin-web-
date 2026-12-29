@@ -3,6 +3,7 @@
 
 const ISLAND_WORLD = require('./island-world-core.js');
 const ISLAND_RADII = Object.freeze(ISLAND_WORLD.radii());
+const ISLAND_TREE_COUNTS = Object.freeze(ISLAND_RADII.map((_, index) => ISLAND_WORLD.treeCount(index)));
 const WEAPONS = Object.freeze({
   tangan: Object.freeze({ damage: 8, range: 2.8, cooldown: 600 }),
   parang: Object.freeze({ damage: 14, range: 3.4, cooldown: 450 }),
@@ -73,11 +74,11 @@ function validStory(value) {
     && (value.X === undefined || (Number.isFinite(value.X) && value.X >= -48 && value.X <= 48))
     && Array.isArray(value.r) && value.r.length <= 16
     && value.r.every(flag => flag === 0 || flag === 1 || flag === true || flag === false)
-    && (value.cut === undefined || (Array.isArray(value.cut) && value.cut.length <= 192 && new Set(value.cut).size === value.cut.length
+    && (value.cut === undefined || (Array.isArray(value.cut) && value.cut.length <= 256 && new Set(value.cut).size === value.cut.length
       && value.cut.every(key => {
         if (typeof key !== 'string' || !/^(?:[0-9]|1[0-5]):(?:[0-9]|[1-9][0-9])$/.test(key)) return false;
         const [island, tree] = key.split(':').map(Number);
-        return island < ISLAND_RADII.length && tree < 8 + island % 5;
+        return island < ISLAND_RADII.length && tree < ISLAND_TREE_COUNTS[island];
       })));
 }
 function sameOrigin(origin, host, allowedOrigins = []) {
@@ -91,5 +92,5 @@ function sameOrigin(origin, host, allowedOrigins = []) {
   } catch (_) { return false; }
 }
 
-module.exports = Object.freeze({ ISLAND_RADII, WEAPONS, MESSAGE_INTERVALS, plainObject, allowMessage,
+module.exports = Object.freeze({ ISLAND_RADII, ISLAND_TREE_COUNTS, WEAPONS, MESSAGE_INTERVALS, plainObject, allowMessage,
   allowGlobalRate, validIslandPosition, validIslandTransition, validIslandTravelDistance, validMovement, getWeaponRule, validStory, sameOrigin });

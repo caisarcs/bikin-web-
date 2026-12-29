@@ -1,9 +1,11 @@
 /* Server-authoritative fauna population, deterministic spawn, save migration and breeding. */
 'use strict';
 const Fauna = require('./fauna-database.js');
+const IslandWorld = require('./island-world-core.js');
+const LEGACY_RADII = IslandWorld.legacyRadii();
 const VERSION = 1;
-const MAX_PER_ISLAND = 28;
-const MAX_TOTAL = 448;
+const MAX_PER_ISLAND = 40;
+const MAX_TOTAL = 640;
 const RECORD_KEYS = new Set(['id','ty','hx','hz','x','z','y','hp','ry','cd','rt','tx','tz','wt','tg','ageMs','sex','breedAt','groupId']);
 
 function makeRng(seed) {
@@ -41,7 +43,7 @@ function validateRecord(row, seenIds) {
   const species = Fauna.getSpecies(row.ty);
   if (!species || !Number.isSafeInteger(row.id) || row.id < 1 || seenIds.has(row.id)) return false;
   if (!['hx','hz','x','z','y','hp','ry','cd','tx','tz'].every(key => Number.isFinite(row[key]))) return false;
-  if (Math.abs(row.hx) > 100 || Math.abs(row.hz) > 100 || Math.abs(row.x) > 100 || Math.abs(row.z) > 100 || row.y < -20 || row.y > 30) return false;
+  if (Math.abs(row.hx) > 600 || Math.abs(row.hz) > 600 || Math.abs(row.x) > 600 || Math.abs(row.z) > 600 || row.y < -40 || row.y > 320) return false;
   if (row.hp < 0 || row.hp > species.hp || row.cd < -1000 || row.cd > 3600 || row.rt !== 0 && (!Number.isSafeInteger(row.rt) || row.rt < 0)) return false;
   if (row.wt !== undefined && !Number.isFinite(row.wt)) return false;
   if (row.tg !== undefined && (!Number.isSafeInteger(row.tg) || row.tg < 0)) return false;
@@ -79,9 +81,10 @@ function makePack(islandIndex, biome, habitat, speciesId, radius, random, idRef,
   const species = Fauna.getSpecies(speciesId);
   if (!species) return [];
   const count = Math.min(species.maxPopulation, species.group[0] + Math.floor(random() * (species.group[1] - species.group[0] + 1)));
-  const ring = habitat === 'land' ? .22 : habitat === 'air' ? .28 : habitat === 'surface' ? .39 : habitat === 'underwater' ? .43 : .41;
+  const ring = habitat === 'land' ? .62 : habitat === 'air' ? .58 : habitat === 'surface' ? .91 : habitat === 'underwater' ? .96 : .86;
+  const inner = habitat === 'land' || habitat === 'air' ? .24 : habitat === 'shore' ? .70 : habitat === 'surface' ? .84 : .88;
   const angle = random() * Math.PI * 2;
-  const anchorRadius = radius * (.16 + random() * (ring - .16));
+  const anchorRadius = radius * (inner + random() * (ring - inner));
   const ax = Math.cos(angle) * anchorRadius, az = Math.sin(angle) * anchorRadius;
   const rows = [];
   for (let i = 0; i < count; i++) {
@@ -89,7 +92,9 @@ function makePack(islandIndex, biome, habitat, speciesId, radius, random, idRef,
     const spread = count > 1 ? 1.1 : .25;
     const x = ax + (random() - .5) * spread, z = az + (random() - .5) * spread;
     const age = species.breedable ? species.maturityMs + Math.floor(random() * species.maturityMs) : 0;
-    rows.push(createMob(idRef.value++, speciesId, x, z, random, groupId, age));
+    const mob = createMob(idRef.value++, speciesId, x, z, random, groupId, age);
+    if (species.habitat === 'land' || species.habitat === 'shore') mob.y = IslandWorld.terrainHeight(islandIndex, x, z);
+    rows.push(mob);
   }
   return rows;
 }
@@ -101,9 +106,9 @@ function createInitial(islands, radii, seed = 0x5a17f8) {
     const group = [];
     // Keep the original nine mob IDs, order and home positions unchanged.
     legacy.forEach((speciesId, slot) => {
-      const angle = slot * 2.4 + i, r = radius * .28, x = Math.cos(angle) * r, z = Math.sin(angle) * r;
+      const angle = slot * 2.4 + i, r = (LEGACY_RADII[i] || radius) * .035, x = Math.cos(angle) * r, z = Math.sin(angle) * r;
       const legacyMob = createMob(idRef.value++, speciesId, x, z, random, groupCounter.value++);
-      legacyMob.y = 1.6;
+      legacyMob.y = IslandWorld.terrainHeight(i, x, z);
       group.push(legacyMob);
     });
     // Add one population group per habitat. The biome database decides eligibility.
@@ -123,6 +128,9 @@ function createInitial(islands, radii, seed = 0x5a17f8) {
       primaryByHabitat[habitat] = speciesId;
       if (speciesId) appendPack(habitat, speciesId);
     }
+    // A second endemic land group makes the enlarged forests feel inhabited.
+    const landPool = (Fauna.BIOME_POOLS[islands[i].biome]?.land || []).filter(id => id !== primaryByHabitat.land && Fauna.getSpecies(id)?.habitat === 'land');
+    if (landPool.length && group.length < MAX_PER_ISLAND - 4) appendPack('land', landPool[i % landPool.length]);
     // A second shoal introduces more underwater species without flooding land or the client renderer.
     const underwaterPool = (Fauna.BIOME_POOLS[islands[i].biome]?.underwater || []).filter(id => {
       const row = Fauna.getSpecies(id);
@@ -166,9 +174,9 @@ function snapshot(groups, clock = { tod:.3, day:1 }) {
     islands:groups.map(group => group.map(row => ({ id:row.id, ty:row.ty, hx:row.hx, hz:row.hz, x:row.x, z:row.z, y:row.y, hp:row.hp, ry:row.ry, cd:row.cd, rt:row.rt || 0, tx:row.tx, tz:row.tz, wt:row.wt || 0, tg:row.tg || 0, ageMs:Math.max(0, Math.floor(row.ageMs || 0)), sex:row.sex || 'f', breedAt:row.breedAt || 0, groupId:row.groupId || 0 }))) };
 }
 function nextId(groups) { let max = 0; for (const group of groups) for (const row of group) if (row.id > max) max = row.id; return max + 1; }
-function respawnMob(mob, species, now) { if (!mob || !species || mob.hp > 0 || !Number.isFinite(now) || !mob.rt || now < mob.rt) return false; mob.hp = species.hp; mob.x = mob.hx; mob.z = mob.hz; mob.y = resolveHeight(species); mob.rt = 0; mob.tg = 0; mob.cd = 0; return true; }
+function respawnMob(mob, species, now, islandIndex) { if (!mob || !species || mob.hp > 0 || !Number.isFinite(now) || !mob.rt || now < mob.rt) return false; mob.hp = species.hp; mob.x = mob.hx; mob.z = mob.hz; mob.y = (species.habitat === 'land' || species.habitat === 'shore') && Number.isInteger(islandIndex) ? IslandWorld.terrainHeight(islandIndex, mob.x, mob.z) : resolveHeight(species); mob.rt = 0; mob.tg = 0; mob.cd = 0; return true; }
 function populationCount(group, speciesId, includeDead = true) { return group.reduce((count, row) => count + (row.ty === speciesId && (includeDead || row.hp > 0) ? 1 : 0), 0); }
-function tryBreed(group, parent, now, random, newId) {
+function tryBreed(group, parent, now, random, newId, islandIndex = 0) {
   const species = Fauna.getSpecies(parent.ty);
   if (!species || !species.breedable || parent.hp <= 0 || parent.ageMs < species.maturityMs || parent.breedAt > now || populationCount(group, parent.ty) >= species.maxPopulation) return null;
   const mate = group.find(candidate => candidate !== parent && candidate.ty === parent.ty && candidate.hp > 0
@@ -179,6 +187,7 @@ function tryBreed(group, parent, now, random, newId) {
   const x = (parent.x + mate.x) / 2 + (random() - .5) * .8;
   const z = (parent.z + mate.z) / 2 + (random() - .5) * .8;
   const child = createMob(newId, parent.ty, x, z, random, parent.groupId, 0);
+  if (species.habitat === 'land' || species.habitat === 'shore') child.y = IslandWorld.terrainHeight(islandIndex, x, z);
   child.breedAt = now + species.maturityMs;
   return child;
 }

@@ -212,15 +212,13 @@ button:disabled{opacity:.4}
 
 
 /* ===== Diagnostik dan riwayat error Raft ===== */
-#tp #raftLogToggle{grid-column:3;grid-row:5;width:46px;height:46px;min-width:46px;padding:0;position:static;align-self:start;justify-self:end;font:800 9px/1 system-ui,sans-serif;letter-spacing:.2px;color:#e8f2ff;background:linear-gradient(145deg,#293a49,#111923);border:1px solid #c1d2df88;cursor:pointer;pointer-events:auto}
-#tp #raftLogToggle[data-has-errors="true"]{color:#fff;background:linear-gradient(145deg,#a83c35,#5a1818);border-color:#ff9a84}
 .raft-log-panel{position:fixed;top:max(calc(env(safe-area-inset-top,0px) + 10px),10px);right:10px;z-index:100030;width:min(520px,calc(100vw - 20px));max-height:min(72vh,680px);display:flex;flex-direction:column;overflow:hidden;background:rgba(8,17,26,.97);border:1px solid #c6ab74;border-radius:12px;box-shadow:0 12px 40px #000b;color:#e9f2f8;font:12px/1.45 system-ui,sans-serif}
 .raft-log-panel[hidden]{display:none}
 .raft-log-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;background:#182a38;border-bottom:1px solid #c6ab7455}
 .raft-log-header strong{font-size:12px;letter-spacing:.8px}
 .raft-log-close,.raft-log-action{min-height:32px;padding:6px 10px;border:1px solid #9bb1c477;border-radius:7px;background:#253b4d;color:#f2f6fa;font:700 11px system-ui,sans-serif;cursor:pointer}
 .raft-log-summary{padding:7px 12px;color:#b9cbd8;border-bottom:1px solid #ffffff18}
-.raft-log-actions{display:flex;gap:7px;padding:8px 12px;border-bottom:1px solid #ffffff18}
+.raft-log-actions{display:flex;flex-wrap:wrap;gap:7px;padding:8px 12px;border-bottom:1px solid #ffffff18}
 .raft-log-clear{background:#572b2b;border-color:#b96a6a}
 .raft-log-entries{overflow:auto;overscroll-behavior:contain;padding:8px;min-height:90px}
 .raft-log-item{margin:0 0 8px;padding:9px 10px;border:1px solid #ffffff20;border-left:3px solid #cc9d54;border-radius:8px;background:#101e2a}
@@ -236,3 +234,40 @@ button:disabled{opacity:.4}
 .raft-log-stack{max-height:180px;overflow:auto;color:#c3d0da}
 .raft-log-empty{padding:14px;color:#b5c6d3;text-align:center}
 @media(max-width:600px){.raft-log-panel{right:6px;top:max(calc(env(safe-area-inset-top,0px) + 6px),6px);width:calc(100vw - 12px);max-height:76vh}.raft-log-actions button{flex:1}}
+
+/* Layar error langsung tampil untuk error runtime; warning tetap hanya masuk ke LOG. */
+.raft-error-screen{position:fixed;inset:0;z-index:100060;display:flex;align-items:center;justify-content:center;overflow:auto;padding:max(18px,env(safe-area-inset-top,0px)) 14px max(18px,env(safe-area-inset-bottom,0px));background:rgba(2,7,12,.94);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);color:#f3f6f8;font:14px/1.5 system-ui,sans-serif;pointer-events:auto;overscroll-behavior:contain}
+.raft-error-screen[hidden]{display:none!important}
+.raft-error-card{width:min(680px,100%);max-height:100%;overflow:auto;padding:clamp(18px,4vw,30px);border:1px solid #d36d63;border-radius:16px;background:linear-gradient(155deg,#1b2933,#0a121a 72%);box-shadow:0 24px 90px #000d}
+.raft-error-eyebrow{color:#ff9c8e;font:800 10px/1.4 system-ui,sans-serif;letter-spacing:1.5px}
+.raft-error-title{margin:8px 0 7px;color:#fff;font-size:clamp(23px,5vw,32px);line-height:1.15}
+.raft-error-help{margin:0 0 15px;color:#c2d0d9}
+.raft-error-message{max-height:24vh;overflow:auto;margin:0;padding:12px;border:1px solid #d36d6370;border-radius:9px;background:#080d13;color:#fff0ed;font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.raft-error-source{margin-top:8px;color:#a9bdc9;font:10px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere}
+.raft-error-details{margin-top:12px;color:#c9d6df}
+.raft-error-details summary{cursor:pointer;font-size:12px}
+.raft-error-stack{max-height:23vh;overflow:auto;margin:8px 0 0;padding:10px;border-radius:8px;background:#060b10;color:#d7e0e8;font:10px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.raft-error-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.raft-error-actions button{flex:1 1 140px;min-height:42px;padding:9px 12px;border:1px solid #8ea6b7;border-radius:9px;background:#1d3a4b;color:#fff;font:700 12px system-ui,sans-serif;cursor:pointer}
+.raft-error-actions .raft-error-dismiss{background:#303943;border-color:#84919b}
+.raft-error-actions .raft-error-reload{background:#632d2a;border-color:#d36d63}
+.raft-error-actions button:focus-visible{outline:3px solid #f4c76e;outline-offset:2px}
+@media(max-width:560px){.raft-error-card{padding:18px 14px}.raft-error-actions{display:grid;grid-template-columns:1fr}.raft-error-actions button{width:100%}}
+
+
+/* Startup overlay: precompile shaders/reflections before enabling the game loop. */
+.raft-shader-loading{position:fixed;inset:0;z-index:100050;display:grid;place-items:center;padding:max(20px,env(safe-area-inset-top,0px)) 16px max(20px,env(safe-area-inset-bottom,0px));background:radial-gradient(ellipse at 50% 38%,#183c50 0%,#0b202d 42%,#050b11 100%);color:#edf6fb;font:14px/1.5 system-ui,sans-serif;opacity:1;transition:opacity .34s ease;pointer-events:auto;overscroll-behavior:contain}
+.raft-shader-loading[hidden]{display:none!important}
+.raft-shader-loading.is-ready{opacity:0;pointer-events:none}
+.raft-shader-loading-card{width:min(430px,100%);padding:clamp(22px,5vw,34px);border:1px solid #9bbdca55;border-radius:18px;background:linear-gradient(145deg,#102532ed,#07131cf5);box-shadow:0 24px 90px #000b;text-align:center}
+.raft-shader-loading-kicker{color:#9dbac8;font:800 9px/1.5 system-ui,sans-serif;letter-spacing:2px}
+.raft-shader-loading-title{margin:11px 0 5px;color:#fff;font:800 clamp(24px,6vw,34px)/1.1 system-ui,sans-serif;letter-spacing:.3px}
+.raft-shader-loading-status{min-height:42px;margin:14px 0 16px;color:#c6d8e2;font-size:13px}
+.raft-shader-loading-track{height:8px;overflow:hidden;border:1px solid #8ba9b655;border-radius:99px;background:#020a10}
+.raft-shader-loading-track span{display:block;width:0;height:100%;border-radius:inherit;background:linear-gradient(90deg,#48a9c1,#c1e7e9);box-shadow:0 0 16px #67c8dc88;transition:width .22s ease}
+.raft-shader-loading-meta{display:flex;justify-content:space-between;gap:10px;margin-top:9px;color:#8eaab8;font:800 9px system-ui,sans-serif;letter-spacing:1px}
+.raft-shader-loading-meta b{color:#eaf7fb;font-size:11px}
+.raft-shader-loading.is-failed .raft-shader-loading-track span{background:linear-gradient(90deg,#a94e4e,#e29b6c)}
+#raftShaderRetry{width:100%;min-height:44px;margin-top:18px;border:1px solid #d6bb7b;border-radius:10px;background:#74502b;color:#fff;font:800 13px system-ui,sans-serif;cursor:pointer}
+#raftShaderRetry[hidden]{display:none!important}
+@media(max-width:560px){.raft-shader-loading-card{padding:24px 18px}.raft-shader-loading-status{font-size:12px}}

@@ -94,9 +94,9 @@ async function groupA(browser) {
   // A3. UI Kustom + persistensi
   const ui = async () => page.evaluate(() => ({ profiles: document.querySelectorAll('#gfxsec [data-profile]').length, p: document.querySelectorAll('#gfxsec [data-p]').length, f: document.querySelectorAll('#gfxsec [data-f]').length, k: document.querySelectorAll('#gfxsec [data-k]').length, r: document.querySelectorAll('#gfxsec [data-reset]').length, open: getComputedStyle(document.querySelector('button[title="Pengaturan (O)"]').nextElementSibling).display }));
   await page.evaluate(() => document.querySelector('button[title="Pengaturan (O)"]').click()); await sleep(400);
-  let u = await ui(); ok('A3 panel terbuka: 4 profil, 6 preset, 6 FPS, 1 reset, 0 kontrol Kustom', u.profiles === 4 && u.p === 6 && u.f === 6 && u.r === 1 && u.k === 0 && u.open === 'flex', u);
+  let u = await ui(); ok('A3 panel terbuka: 4 profil, 6 preset, 6 FPS, 1 reset, 1 slider jarak, tanpa kontrol Kustom', u.profiles === 4 && u.p === 6 && u.f === 6 && u.r === 1 && u.k === 1 && u.open === 'flex', u);
   await page.evaluate(() => document.querySelector('#gfxsec [data-p="custom"]').click()); await sleep(400);
-  u = await ui(); ok('A3 pilih Kustom -> 10 kontrol muncul', u.k === 10, u);
+  u = await ui(); ok('A3 pilih Kustom -> 11 kontrol termasuk jarak render muncul', u.k === 11, u);
   await page.evaluate(() => {
     const q = k => document.querySelector('#gfxsec [data-k="' + k + '"]'), fire = (e, t) => e.dispatchEvent(new Event(t, { bubbles: true }));
     q('shadowQuality').value = '1'; fire(q('shadowQuality'), 'change'); q('bloom').value = '2'; fire(q('bloom'), 'change');
@@ -106,11 +106,11 @@ async function groupA(browser) {
   let p = await page.evaluate(PROBE); const sv = await page.evaluate(() => JSON.parse(localStorage.getItem('rakit_gfx2')));
   ok('A3 kontrol Kustom mengubah state', p.st.preset === 'custom' && p.st.custom.shadowQuality === 1 && p.st.custom.bloom === 2 && p.st.custom.resolution === 2 && p.st.custom.motionBlur === 1 && p.st.fps === 45, p.st);
   ok('A3 kontrol Kustom tersambung ke renderer (shadow map 512, pixel ratio 1, overlay normal blok)', p.size === 512 && p.pr === 1 && p.ov.some(x => x.startsWith('normal:block')), { size: p.size, pr: p.pr, ov: p.ov });
-  ok('A3 tersimpan di rakit_gfx2 (v3, Manual, preset custom, fps 45)', sv && sv.v === 3 && sv.profile === 'manual' && sv.preset === 'custom' && sv.fps === 45 && sv.custom.shadowQuality === 1, sv);
+  ok('A3 tersimpan di rakit_gfx2 (v5, Manual, preset custom, fps 45)', sv && sv.v === 5 && sv.profile === 'manual' && sv.preset === 'custom' && sv.fps === 45 && sv.custom.shadowQuality === 1, sv);
   ok('A3 FPS limit terpisah dari preset: ganti preset tidak mengubah fps', (await page.evaluate(() => { RAFT.graphics.setPreset('low'); return RAFT.graphics.state().fps; })) === 45);
   await page.evaluate(() => RAFT.graphics.setPreset('custom'));
   await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(4000); p = await page.evaluate(PROBE);
-  ok('A3 setelah reload: preset, nilai Kustom, FPS, dan profil Manual bertahan', p.st.profile === 'manual' && p.st.preset === 'custom' && p.st.custom.shadowQuality === 1 && p.st.custom.resolution === 2 && p.st.fps === 45 && p.st.source === 'v3' && p.size === 512, p.st);
+  ok('A3 setelah reload: preset, nilai Kustom, FPS, dan profil Manual bertahan', p.st.profile === 'manual' && p.st.preset === 'custom' && p.st.custom.shadowQuality === 1 && p.st.custom.resolution === 2 && p.st.fps === 45 && p.st.source === 'v5' && p.size === 512, p.st);
   await page.evaluate(() => { document.querySelector('button[title="Pengaturan (O)"]').click(); }); await sleep(300);
   await page.evaluate(() => document.querySelector('#gfxsec [data-reset]').click()); await sleep(800); p = await page.evaluate(PROBE);
   ok('A3 Reset: kembali ke Auto, fps 0, dan tersimpan', p.st.profile === 'auto' && p.st.preset === p.st.autoPreset && p.st.fps === 0 && (await page.evaluate(() => JSON.parse(localStorage.getItem('rakit_gfx2')).profile)) === 'auto', p.st);
@@ -120,7 +120,7 @@ async function groupA(browser) {
   // A4. migrasi dari kunci lama di browser
   const cases = [
     ['kosong -> Auto rekomendasi perangkat', {}, p => p.st.profile === 'auto' && p.st.preset === p.st.autoPreset && p.st.source === 'default'],
-    ['rakit_gfx=4 -> Extreme Manual + kunci baru tertulis, kunci lama utuh', { rakit_gfx: '4' }, async (p, pg) => p.st.profile === 'manual' && p.st.preset === 'extreme' && p.st.source === 'legacy' && p.size === 4096 && p.pr === 1.25 && await pg.evaluate(() => JSON.parse(localStorage.getItem('rakit_gfx2')).v === 3 && localStorage.getItem('rakit_gfx') === '4')],
+    ['rakit_gfx=4 -> Extreme Manual + kunci baru tertulis, kunci lama utuh', { rakit_gfx: '4' }, async (p, pg) => p.st.profile === 'manual' && p.st.preset === 'extreme' && p.st.source === 'legacy' && p.size === 4096 && p.pr === 1.25 && await pg.evaluate(() => JSON.parse(localStorage.getItem('rakit_gfx2')).v === 4 && localStorage.getItem('rakit_gfx') === '4')],
     ['rakit_gfx=5 + rakit_k2 -> Kustom terpetakan', { rakit_gfx: '5', rakit_k2: '{"pr":2,"sh":1024,"ex":1.2,"rf":0,"bl":1,"mb":1,"lf":0,"px":0}' }, p => p.st.preset === 'custom' && p.exp === 1.2 && p.size === 1024 && p.st.custom.shadowQuality === 2 && J(fxArr(p.st.fx)) === J([0, 1, 1, 0, 0]) && p.filt === 'contrast(1.04) saturate(1.1)'],
     ['v2 rusak + rakit_gfx=2 -> medium', { rakit_gfx2: '{bad', rakit_gfx: '2' }, p => p.st.preset === 'medium' && p.st.source === 'legacy' && p.size === 1024],
     ['v2 low fps 30 dimigrasi ke Manual dan menang atas kunci lama', { rakit_gfx2: J({ v: 2, preset: 'low', fps: 30, custom: {} }), rakit_gfx: '4' }, async (p, pg) => p.st.profile === 'manual' && p.st.preset === 'low' && p.st.fps === 30 && p.st.source === 'v2' && (await pg.evaluate(() => JSON.parse(localStorage.getItem('rakit_gfx2')).v)) === 3 && (await pg.evaluate(() => RAFT.graphics.stats().limit)) === 30],

@@ -211,25 +211,18 @@ async function nextJson(reader, predicate, timeout = 1000) {
     a.sendJson({ t: 'W', w: raft, base: 0 });
     const received = await nextJson(b, m => m.t === 'W');
     assert.deepEqual(received.w, raft, 'snapshot dunia host yang valid disebarkan');
-    assert.equal(received.rev, 1, 'revisi dunia bertambah setelah host menyetujui perubahan');
+    assert.equal(received.rev, 1, 'revisi dunia bertambah setelah server mengesahkan snapshot awal');
     await delay(300);
-    // Non-host may propose a world change, but the server forwards it to the host for approval.
+    // Non-host changes are validated and accepted by the server immediately;
+    // the other player is notified but no WP/WD consent round-trip is sent.
     b.sendJson({ t: 'W', w: raft, base: 1 });
-    const rejectedProposal = await nextJson(a, m => m.t === 'WP');
-    assert.deepEqual(rejectedProposal.w, raft, 'perubahan pemain lain masuk ke antrean persetujuan host');
-    a.sendJson({ t: 'WD', proposal: rejectedProposal.proposal });
-    const rejected = await nextJson(b, m => m.t === 'WR' && /Host menolak/.test(m.m));
-    assert.equal(rejected.rev, 1, 'host dapat menolak proposal tanpa mengubah dunia');
-    await delay(300);
-    b.sendJson({ t: 'W', w: raft, base: 1 });
-    const proposal = await nextJson(a, m => m.t === 'WP');
-    a.sendJson({ t: 'W', w: proposal.w, base: proposal.base, proposal: proposal.proposal });
-    const approved = await nextJson(b, m => m.t === 'W' && m.rev === 2);
-    assert.deepEqual(approved.w, raft, 'snapshot proposal diterapkan setelah host mengesahkan');
+    const autoAccepted = await nextJson(a, m => m.t === 'W' && m.rev === 2);
+    assert.deepEqual(autoAccepted.w, raft, 'perubahan pemain non-host langsung disahkan server');
+    assert.equal(autoAccepted.rev, 2, 'revisi dunia bertambah tanpa persetujuan host');
     await delay(300);
     b.sendJson({ t: 'W', w: raft, base: 1 });
     const stale = await nextJson(b, m => m.t === 'WR');
-    assert.equal(stale.rev, 2, 'snapshot dari revisi lama ditolak dan dikoreksi');
+    assert.equal(stale.rev, 2, 'snapshot dari revisi lama tetap ditolak dan dikoreksi');
     await delay(300);
     a.sendJson({ t: 'W', w: { ...raft, props: [{ ...raft.props[0], t: 999 }] }, base: 2 });
     let invalidBroadcast = false;
@@ -282,8 +275,8 @@ async function nextJson(reader, predicate, timeout = 1000) {
     // F8: lokasi peti dan hadiahnya ditentukan server; statusnya dibagikan dan persisten.
     const chest = IslandWorld.cacheOffsets(0)[0];
     const from = { x: 8.4, z: 0 };
-    for (let step = 1; step <= 4; step++) {
-      const f = step / 4;
+    for (let step = 1; step <= 60; step++) {
+      const f = step / 60;
       b.sendJson({ t: 'm', i: 0, x: from.x + (chest.x - from.x) * f, z: from.z + (chest.z - from.z) * f });
       await delay(115);
     }
@@ -348,7 +341,22 @@ async function nextJson(reader, predicate, timeout = 1000) {
     const earlyHarvest = await worldTxn('b2_crop_harvest_001', worldItemRevision, 'harvestCrop', { propId: '16:0:5.000:0.000' });
     assert.equal(earlyHarvest.ok, false, 'panen ditolak sebelum tanaman siap');
 
-    const firstFloraSpec = IslandWorld.floraLayout(0)[0];
+    const testChestPosition = chest;
+    const treeSpecs = IslandWorld.treeLayout(0);
+    const firstTreeSlot = treeSpecs.reduce((best, row, slot) => {
+      const x = Math.cos(row.angle) * row.radius, z = Math.sin(row.angle) * row.radius;
+      const distance = Math.hypot(x - testChestPosition.x, z - testChestPosition.z);
+      return !best || distance < best.distance ? { slot, distance } : best;
+    }, null).slot;
+    const firstTreeSpec = treeSpecs[firstTreeSlot];
+    const firstTreePosition = { x: Math.cos(firstTreeSpec.angle) * firstTreeSpec.radius, z: Math.sin(firstTreeSpec.angle) * firstTreeSpec.radius };
+    const floraSpecs = IslandWorld.floraLayout(0);
+    const firstFloraSlot = floraSpecs.reduce((best, row, slot) => {
+      const x = Math.cos(row.angle) * row.radius, z = Math.sin(row.angle) * row.radius;
+      const distance = Math.hypot(x - firstTreePosition.x, z - firstTreePosition.z);
+      return !best || distance < best.distance ? { slot, distance } : best;
+    }, null).slot;
+    const firstFloraSpec = floraSpecs[firstFloraSlot];
     const firstFloraPosition = { x: Math.cos(firstFloraSpec.angle) * firstFloraSpec.radius, z: Math.sin(firstFloraSpec.angle) * firstFloraSpec.radius };
     const refreshIslandPosition = async position => {
       await delay(115); // hormati rate-limit posisi dan perbarui bukti lokasi server
@@ -356,15 +364,13 @@ async function nextJson(reader, predicate, timeout = 1000) {
       await delay(25);
     };
     await refreshIslandPosition(firstFloraPosition);
-    const flora = await worldTxn('b2_flora_gather_0001', worldItemRevision, 'gatherFlora', { island: 0, slot: 0 });
+    const flora = await worldTxn('b2_flora_gather_0001', worldItemRevision, 'gatherFlora', { island: 0, slot: firstFloraSlot });
     assert.equal(flora.ok, true, 'tumbuhan dipanen melalui transaksi server: ' + flora.reason);
     worldItemRevision = flora.revision;
     const duplicateFlora = await worldTxn('b2_flora_gather_0002', worldItemRevision, 'gatherFlora', { island: 0, slot: 0 });
     assert.equal(duplicateFlora.ok, false, 'tumbuhan tidak dapat dipanen dua kali');
 
     // Tree and flora harvest positions, island slots, durability and rewards are server verified.
-    const firstTreeSpec = IslandWorld.treeLayout(0)[0];
-    const firstTreePosition = { x: Math.cos(firstTreeSpec.angle) * firstTreeSpec.radius, z: Math.sin(firstTreeSpec.angle) * firstTreeSpec.radius };
     // Move along a plausible island path; the server rejects teleport-style movement.
     const moveDistance = Math.hypot(firstTreePosition.x - firstFloraPosition.x, firstTreePosition.z - firstFloraPosition.z);
     const moveSteps = Math.ceil(moveDistance / 7);
@@ -377,7 +383,7 @@ async function nextJson(reader, predicate, timeout = 1000) {
     await delay(115);
     for (let hit = 1; hit <= 5; hit++) {
       await refreshIslandPosition(firstTreePosition);
-      const chopped = await worldTxn(`b2_tree_chop_${String(hit).padStart(4, '0')}`, worldItemRevision, 'chopTree', { island: 0, slot: 0, weapon: 'kapak' });
+      const chopped = await worldTxn(`b2_tree_chop_${String(hit).padStart(4, '0')}`, worldItemRevision, 'chopTree', { island: 0, slot: firstTreeSlot, weapon: 'kapak' });
       assert.equal(chopped.ok, true, `pukulan pohon ${hit} divalidasi server: ${chopped.reason || 'alasan tidak tersedia'}`);
       worldItemRevision = chopped.revision;
     }
@@ -434,8 +440,15 @@ async function nextJson(reader, predicate, timeout = 1000) {
     assert.equal(persistentDrop.ok, true);
     await nextJson(a, m => m.t === 'ID' && m.drop?.id === persistentDrop.drops[0].id);
     await delay(400);
-    b.sendJson({ t: 'm', i: 0, x: chest.x, z: chest.z });
-    await delay(100);
+    // Traverse back to the chest in speed-valid steps because the enlarged island spreads landmarks farther apart.
+    const chestReturnDistance = Math.hypot(chest.x - firstTreePosition.x, chest.z - firstTreePosition.z);
+    const chestReturnSteps = Math.max(1, Math.ceil(chestReturnDistance / 7));
+    for (let step = 1; step <= chestReturnSteps; step++) {
+      const f = step / chestReturnSteps;
+      await delay(510); // maksimal sekitar 14 unit/detik agar bukti posisi diterima server
+      b.sendJson({ t: 'm', i: 0, x: firstTreePosition.x + (chest.x - firstTreePosition.x) * f,
+        z: firstTreePosition.z + (chest.z - firstTreePosition.z) * f });
+    }
     b.sendJson({ t: 'E', i: 0, c: 0 });
     const duplicateChest = await nextJson(b, m => m.t === 'ED' && m.i === 0 && m.c === 0);
     assert.match(duplicateChest.m, /sudah dibuka/, 'peti yang sama tidak bisa diklaim dua kali');
@@ -512,8 +525,8 @@ async function nextJson(reader, predicate, timeout = 1000) {
     assert.ok(savedWorld.w.props.find(row => row.t === 21).dryJob, 'status pengeringan tersimpan di server');
     assert.equal(savedWorld.w.props.find(row => row.t === 19).cook.out, 'supikan', 'status panci tersimpan di server');
     assert.equal(savedWorld.w.props.find(row => row.t === 16).crop.ownerUid, b.cookie.slice(4), 'tanaman menyimpan pemilik server yang benar');
-    assert.equal(savedWorld.harvestedTrees['0:0'].cut, true, 'status pohon hasil panen tersimpan');
-    assert.equal(savedWorld.harvestedFlora['0:0'], true, 'status tumbuhan hasil panen tersimpan');
+    assert.equal(savedWorld.harvestedTrees[`0:${firstTreeSlot}`].cut, true, 'status pohon hasil panen tersimpan');
+    assert.equal(savedWorld.harvestedFlora[`0:${firstFloraSlot}`], true, 'status tumbuhan hasil panen tersimpan');
     assert.equal(savedWorld.rev, 3, 'revisi dunia ikut tersimpan');
     assert.equal(savedWorld.v, 2, 'skema dunia F8 tersimpan');
     assert.equal(savedWorld.e[0], 1, 'klaim peti tersimpan setelah server shutdown');

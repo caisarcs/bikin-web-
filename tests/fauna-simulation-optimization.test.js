@@ -1,0 +1,13 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const server = fs.readFileSync('index.js', 'utf8');
+const simulationStart = server.indexOf('// ===== simulasi fauna');
+const simulationEnd = server.indexOf('let worldTickAt', simulationStart);
+assert.ok(simulationStart >= 0 && simulationEnd > simulationStart, 'blok simulasi fauna tersedia');
+const simulation = server.slice(simulationStart, simulationEnd);
+assert.match(simulation, /if\s*\(!near\.length\)\s*return;/, 'satwa pulau yang tidak sedang dikunjungi dibuat dormant');
+assert.match(simulation, /faunaSyncAt\s*=\s*new Array\(mons\.length\)\.fill\(0\)/, 'waktu sinkronisasi fauna dilacak per pulau');
+assert.match(simulation, /now\s*-\s*faunaSyncAt\[i\]\s*>=\s*200/, 'snapshot fauna dikirim maksimal 5 kali per detik per pulau');
+assert.match(simulation, /terrainHeight\(i,\s*m\.x,\s*m\.z\)/, 'satwa darat mengikuti topografi pulau');
+console.log('fauna-simulation-optimization: dormant habitat, 5Hz snapshot cap, and terrain-aware fauna PASS');

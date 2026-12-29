@@ -10,9 +10,10 @@ game/raft/
 │   ├── graphics-core.js   logika murni sistem grafis (skema, preset, migrasi, pembatas FPS, adaptif); diuji di Node
 │   ├── graphics.js        penghubung renderer + efek + panel pengaturan (RAFT.graphics)
 │   ├── three-fallback.js
+│   ├── shader-preloader.js precompile shader/refleksi dan gerbang loop render awal
 │   └── raft.js            game utama
 ├── assets/vendor/three.r128.min.js   (lokal; fallback CDN lewat three-fallback.js)
-└── shaders/          shader .js berisi GLSL string (lihat shaders/README.md; belum berisi shader)
+└── shaders/sky.js         GLSL langit desktop + mobile dan awan berbasis cuaca
 ```
 
 ## URL dan routing (index.js)
@@ -21,7 +22,13 @@ game/raft/
 - Tanpa server Node.js (hosting statis): mode lokal, multiplayer nonaktif.
 
 ## Urutan script (index.html)
-`three.r128.min.js` → `three-fallback.js` → `core.js` → modul kerangka → `graphics-core.js` → `graphics.js` → `torch-core.js` → `demolition-core.js` → `world-state-core.js` → `player-state-core.js` → `raft.js`
+`three.r128.min.js` → `three-fallback.js` → `core.js` → modul kerangka → `graphics-core.js` → `graphics.js` → modul gameplay → `tree-shake-core.js` → `shaders/sky.js` → `shader-preloader.js` → `raft.js`
+
+## Awan cuaca dan loading shader (F11.19)
+- Shader langit membaca nilai cuaca yang sudah dihaluskan: cloud coverage, rain, fog, dan wind. Langit desktop memakai FBM; shader kualitas rendah/touch memakai value-noise satu octave agar awan tetap terlihat dengan biaya lebih kecil.
+- Cuaca Cerah, Berawan, Hujan, Badai, dan Berkabut tetap memakai jadwal/state yang lama. Fitur ini mengubah tampilan awan, bukan otoritas cuaca multiplayer.
+- Overlay loading tampil sejak halaman dibuka. Sebelum loop gameplay dimulai, preloader menyiapkan refleksi kubus bila preset mengaktifkannya, memanggil `WebGLRenderer.compile(scene, camera)` dari Three.js r128, memeriksa diagnosa program, lalu melakukan satu render pemanasan. Jika kompilasi gagal, loading tetap terbuka dan tombol Coba Lagi tersedia.
+- Ini mengurangi compile/capture pada frame awal permainan, bukan jaminan tanpa stutter untuk aset atau objek yang baru dibuat kemudian. Shader GPU dan FPS HP tetap perlu dites pada perangkat nyata.
 
 ## Obor (F3)
 - Crafting: 3 kayu + 2 daun + 1 plastik menghasilkan 1 obor.
@@ -44,11 +51,18 @@ game/raft/
 - Pengaturan Kustom: resolusi (batas pixel ratio 0,5–2,5), resolusi adaptif, shadow (Mati, 512, 1024, 2048 lembut, 4096 lembut), eksposur, warna sinematik, refleksi, bloom, motion blur, lens flare, relief permukaan.
 - Batas FPS (Bebas, 30, 45, 60, 90, 120) adalah pengaturan terpisah, tidak berubah saat ganti preset.
 - Efek refleksi/bloom/motion blur/lens flare/relief adalah kode lama yang dipindah dari "patch 2" yang sebelumnya tidak pernah berjalan (bug scope). Implementasinya masih sederhana dan diganti bertahap di F4.
-- Belum ada: render distance, shadow distance, kualitas air/tekstur/partikel/foliage, anti-aliasing, ambient occlusion, volumetric, post processing master.
+- Jarak pandang dunia tidak dibatasi slider atau cutoff jarak; objek tetap dapat digambar sejauh kamera melihatnya. Frustum culling, LOD geometri, dan pengurangan frekuensi animasi tetap aktif. Shadow distance internal masih menggunakan LOD tetap. Fitur visual lanjutan seperti anti-aliasing, ambient occlusion, volumetric, dan master post-processing masih bertahap.
 - API: `RAFT.graphics` → `attach, apply, setProfile, setPreset, setCustom, setFps, reset, state, stats, gate, frame, idle, shadowsOn, disposeTree, ui`.
 
+### F11.32 — Jangkauan dunia tanpa slider dan optimalisasi LOD
+- Pengaturan/API `renderDistance` dihapus. Konfigurasi `rakit_gfx2` sekarang v4; data v2/v3 dimigrasikan dan field jarak lama diabaikan.
+- Kamera memakai far plane 10.000 unit (seluruh kepulauan cerita dan pulau tambahan berada di dalam jangkauan ini). Frustum kamera menjadi batas visual utama; pulau, pemain jauh, loot lokal, dan fauna tidak dipotong oleh cutoff jarak render.
+- Jarak masih dipakai untuk menurunkan detail pohon, memperjarang animasi objek jauh, dan menghemat shadow map. Objek jauh tetap hadir dengan detail/efek yang lebih ringan.
+- Sinkronisasi item-drop server tetap memakai interest radius 82 unit dan maksimal 48 drop per snapshot. Ini batas replikasi jaringan, bukan render distance GPU; mengirim semua drop global ke semua klien akan menambah beban jaringan.
+- Frustum helper memperbarui matriks kamera berkala, sementara `getWorldPosition()` Three.js r128 memperbarui rantai transform objek yang diperlukan. Tidak ada traversal matriks global tambahan pada setiap pemeriksaan culling.
+
 ## Penyimpanan browser (localStorage)
-`rakit_gfx2` (JSON `{v:3,profile,preset,fps,custom}`); konfigurasi versi 2 dimigrasikan ke Manual dengan nilai preset/FPS/Kustom yang sama. `rakit_gfx` dan `rakit_k2` (format lama) juga dimigrasikan ke Manual dan tidak dihapus. Kunci lain: `rakit_pro`, `rakit_survival_save_v1`.
+`rakit_gfx2` (JSON `{v:4,profile,preset,fps,custom}`); konfigurasi versi 2 dan 3 dimigrasikan ke format v4 dengan profil/preset/FPS/Kustom yang kompatibel, sementara kunci render distance lama diabaikan. `rakit_gfx` dan `rakit_k2` (format lama) juga dimigrasikan ke Manual dan tidak dihapus. Kunci lain: `rakit_pro`, `rakit_survival_save_v1`.
 
 ## Rollback
 Urutan: F1 dulu (`bash backup/f1-<timestamp>/rollback-f1.sh`), lalu F0 (`backup/f0-<timestamp>/rollback-f0.sh`). Tambahkan `--check` untuk cek tanpa mengubah.
@@ -105,9 +119,24 @@ Dunia kini memiliki delapan pulau cerita dan delapan pulau opsional dengan bioma
 
 
 ## Log error dan diagnostik (F11.16)
-- Tombol **LOG** pada toolbar atau tombol **F9** membuka panel diagnostik.
+- Tombol **LOG DIAGNOSTIK RAFT** di dalam menu **Pengaturan** membuka panel diagnostik. Panel menyediakan **Salin semua log** dan **Ekspor JSON**; layar error otomatis juga menyediakan **Salin error** untuk menyalin pesan serta stack trace. Clipboard memakai API browser dengan fallback textarea untuk HTTP/non-secure context.
 - Merekam `console.error`, `console.warn`, JavaScript runtime error, promise rejection yang tidak tertangani, kegagalan memuat resource, kehilangan/pemulihan WebGL context, dan perubahan status jaringan.
 - Log disimpan lokal di browser pada `localStorage` (maksimal 250 entri); tidak dikirim otomatis ke server.
 - **Ekspor JSON** mengunduh log beserta waktu, kategori, sumber halaman, dan stack trace yang tersedia. Data sensitif pada nama field umum seperti token/password/authorization disamarkan.
 - **Hapus log** membersihkan riwayat lokal. Log tetap bisa disimpan di memori selama sesi bila penyimpanan browser diblokir; panel menampilkan peringatan jika penyimpanan lokal gagal.
 - Fitur ini membantu menemukan sumber masalah, tetapi tidak menangkap crash perangkat/OS atau seluruh kegagalan GPU yang tidak dilaporkan browser.
+
+## Visual obor, pencahayaan, dan vegetasi (F11.23)
+- Obor memakai cahaya kuning keemasan dengan inti api hangat dan flicker halus. Intensitas dinamis siang/malam tetap dipertahankan.
+- Matahari mendapat warmth yang berubah menurut waktu/cuaca, area teduh mendapat fill yang lebih dingin, dan color grading ringan aktif pada preset Medium (termasuk Auto di perangkat sentuh). Shadow lembut mengikuti tingkat grafis; perangkat sentuh tetap dibatasi shadow map 1024.
+- Pohon pulau memakai pelepah bercabang dengan banyak anak daun. Rerumputan dan semak dekoratif ditambahkan secara deterministik menggunakan `InstancedMesh`; flora interaktif diperinci tanpa mengubah slot atau data panen.
+- Loading screen memanaskan geometri, material, tekstur, dan shader dari seluruh objek yang sudah ada pada scene, termasuk grup pulau yang sedang tersembunyi, sebelum render loop gameplay dimulai. Aset bangunan yang baru dibuat setelah permainan berjalan tetap dibuat saat dibutuhkan.
+- Tes otomatis terkait ada di `tests/raft-visual-upgrade-preload.test.js` dan `tests/raft-shader-preloader.test.js`. Pengujian GPU/browser/HP nyata tetap diperlukan setelah deploy.
+
+
+## Refleksi air dan perbaikan fauna (F11.24)
+- Refleksi air menggunakan planar reflection beresolusi adaptif dengan kamera cermin, proyeksi near-plane untuk memotong objek bawah air, distorsi normal gelombang, dan Fresnel ringan. Capture di-throttle dan hanya aktif selama gameplay berjalan; loading screen melakukan satu warm-up capture jika refleksi aktif.
+- Error `accent is not defined` pada pembuatan kepiting/lobster/iguana diperbaiki dengan material aksen pada ruang lingkup factory model. Tes regresi menguji langsung pembuatan ketiga model tersebut.
+- `graphics-core.js` memuat helper shader refleksi yang diuji langsung pada `THREE.ShaderLib.standard` dari vendor Three.js r128. Tes regresi mencakup kamera cermin, proyeksi clipping, ukuran target portrait/landscape, dan pemulihan status render target/viewport.
+
+- Pengujian GPU/browser/HP nyata tetap perlu dilakukan setelah deploy; bila perangkat kewalahan, gunakan preset grafis Low atau matikan Refleksi di menu grafis.

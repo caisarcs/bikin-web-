@@ -43,13 +43,11 @@ const storage = new Map();
 const windowListeners = Object.create(null);
 const documentListeners = Object.create(null);
 const body = new FakeNode('body');
-const toggle = new FakeNode('button');
-toggle.id = 'raftLogToggle';
 const document = {
   readyState: 'complete',
   body,
   createElement: tag => new FakeNode(tag),
-  getElementById: id => id === 'raftLogToggle' ? toggle : null,
+  getElementById: () => null,
   addEventListener(name, callback) { (documentListeners[name] ||= []).push(callback); }
 };
 const window = {
@@ -70,7 +68,7 @@ const context = { window, document, console: fakeConsole, Date, JSON, URL, Blob,
 vm.runInNewContext(fs.readFileSync(loggerSource, 'utf8'), context, { filename: loggerSource });
 const logger = window.RAFT_ERROR_LOGGER;
 assert.ok(logger, 'logger terpasang sebelum game berjalan');
-assert.equal(body.children.length, 1, 'panel log berhasil dipasang ke dokumen');
+assert.equal(body.children.length, 2, 'panel log dan layar error berhasil dipasang ke dokumen');
 
 fakeConsole.error(new Error('renderer failed'));
 fakeConsole.warn('preset', { value: 'low' });
@@ -100,16 +98,14 @@ assert.ok(rows.some(row => row.type === 'network' && row.level === 'warn'));
 assert.doesNotMatch(JSON.stringify(rows), /do-not-save/);
 assert.ok(storage.has('raft.diagnostics.v1'), 'log tersimpan ke localStorage');
 
-const keyHandler = documentListeners.keydown[0];
-let prevented = false;
-keyHandler({ key: 'F9', repeat: false, target: { tagName: 'BODY' }, preventDefault() { prevented = true; } });
-assert.equal(prevented, true, 'F9 mencegah aksi browser default');
-assert.equal(body.children[0].hidden, false, 'F9 membuka panel diagnostik');
-
-toggle.click();
-assert.equal(body.children[0].hidden, true, 'tombol toolbar menutup panel');
+assert.equal(documentListeners.keydown, undefined, 'panel tidak lagi dibuka lewat pintasan F9');
+assert.equal(body.children.some(node => node.id === 'raftLogToggle'), false, 'logger tidak membuat tombol toolbar/menu');
+logger.open();
+assert.equal(body.children[0].hidden, false, 'API membuka panel dari tombol Pengaturan');
+logger.close();
+assert.equal(body.children[0].hidden, true, 'API close menutup panel diagnostik');
 logger.clear();
 assert.equal(logger.getEntries().length, 0, 'API clear menghapus riwayat');
 assert.equal(logger.getSummary().total, 0);
 
-console.log('raft-error-logger: sanitasi, batas riwayat, console, runtime, promise, resource, WebGL, jaringan, F9, dan clear lulus');
+console.log('raft-error-logger: sanitasi, batas riwayat, console, runtime, promise, resource, WebGL, jaringan, API open/close, dan clear lulus');

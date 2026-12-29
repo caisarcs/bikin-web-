@@ -99,5 +99,23 @@
     }, { errors: 0, warnings: 0, info: 0, total: rows.length });
   }
 
-  return Object.freeze({ MAX_ENTRIES, MAX_MESSAGE, MAX_STACK, redactText, safeValue, formatArgs, normalizeEntry, append, parseStored, summarize });
+  function formatForClipboard(entries, page) {
+    const rows = (Array.isArray(entries) ? entries : []).map(normalizeEntry);
+    const output = [
+      'RAFT SURVIVAL - LOG DIAGNOSTIK',
+      'Halaman: ' + redactText(page || ''),
+      'Jumlah catatan: ' + rows.length,
+      ''
+    ];
+    rows.forEach((row, index) => {
+      output.push('[' + row.timestamp + '] ' + row.level.toUpperCase() + ' - ' + row.type);
+      output.push('Pesan: ' + row.message);
+      if (row.source) output.push('Sumber: ' + row.source);
+      if (row.stack) output.push('Stack trace:\n' + row.stack);
+      if (index < rows.length - 1) output.push('');
+    });
+    return output.join('\n').slice(0, 500000);
+  }
+
+  return Object.freeze({ MAX_ENTRIES, MAX_MESSAGE, MAX_STACK, redactText, safeValue, formatArgs, normalizeEntry, append, parseStored, summarize, formatForClipboard });
 });

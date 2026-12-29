@@ -25,7 +25,14 @@
     return 0.25 + (1 - daylight) * 0.95;
   }
 
-  const api = Object.freeze({ id: 'obor', recipe, building, lightIntensity });
+  const lightColor = 0xffd27a;
+  const flameColor = 0xffbd4f;
+  const flameEmissive = 0xff861d;
+  const coreColor = 0xffe8a0;
+  const coreEmissive = 0xffc34d;
+  const visual = Object.freeze({ lightColor, flameColor, flameEmissive, coreColor, coreEmissive });
+
+  const api = Object.freeze({ id: 'obor', recipe, building, lightIntensity, lightColor, visual });
   root.RAFT_TORCH = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

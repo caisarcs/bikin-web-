@@ -16,7 +16,13 @@
   let panel = null;
   let entryList = null;
   let summaryNode = null;
-  let toggle = null;
+  let errorScreen = null;
+  let errorMessageNode = null;
+  let errorSourceNode = null;
+  let errorStackNode = null;
+  let errorStackDetails = null;
+  let visibleErrorEntry = null;
+  let pendingError = null;
   let isOpen = false;
   let writeFailed = false;
   let serial = 0;
@@ -37,6 +43,25 @@
     } catch (_) { writeFailed = true; }
   }
 
+  function showErrorScreen(entry) {
+    if (!errorScreen || !entry) {
+      pendingError = entry || pendingError;
+      return;
+    }
+    visibleErrorEntry = entry;
+    errorMessageNode.textContent = entry.message || 'Terjadi error yang tidak memiliki pesan.';
+    errorSourceNode.textContent = (entry.source || pageSource()) + ' · ' + entry.timestamp;
+    errorStackNode.textContent = entry.stack || 'Stack trace tidak tersedia untuk error ini.';
+    errorStackDetails.hidden = !entry.stack;
+    errorScreen.hidden = false;
+    errorScreen.dataset.errorId = entry.id;
+    pendingError = null;
+  }
+
+  function hideErrorScreen() {
+    if (errorScreen) errorScreen.hidden = true;
+  }
+
   function record(level, type, message, stack, source) {
     const now = Date.now();
     serial += 1;
@@ -52,16 +77,16 @@
     persist();
     updateBadge();
     if (isOpen) renderEntries();
+    if (level === 'error') showErrorScreen(entries[entries.length - 1]);
   }
 
   function errorParts(value) {
-    if (value && typeof value === 'object') {
-      return {
-        message: Core.formatArgs([value]),
-        stack: typeof value.stack === 'string' ? Core.redactText(value.stack).slice(0, Core.MAX_STACK) : ''
-      };
-    }
-    return { message: Core.formatArgs([value]), stack: '' };
+    const values = Array.isArray(value) ? value : [value];
+    const error = values.find(item => item && typeof item === 'object' && typeof item.stack === 'string');
+    return {
+      message: Core.formatArgs(values),
+      stack: error ? Core.redactText(error.stack).slice(0, Core.MAX_STACK) : ''
+    };
   }
 
   function create(tag, className, text) {
@@ -78,13 +103,56 @@
     return button;
   }
 
+  async function writeClipboard(value) {
+    const clipboard = window.navigator && window.navigator.clipboard;
+    if (clipboard && typeof clipboard.writeText === 'function') {
+      try {
+        await clipboard.writeText(value);
+        return true;
+      } catch (_) { /* Continue to the legacy browser fallback. */ }
+    }
+
+    let textarea = null;
+    try {
+      textarea = create('textarea');
+      textarea.value = value;
+      textarea.setAttribute('readonly', '');
+      textarea.setAttribute('aria-hidden', 'true');
+      textarea.style.position = 'fixed';
+      textarea.style.left = '-9999px';
+      textarea.style.top = '0';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      if (typeof textarea.focus === 'function') textarea.focus();
+      if (typeof textarea.select === 'function') textarea.select();
+      if (typeof textarea.setSelectionRange === 'function') textarea.setSelectionRange(0, textarea.value.length);
+      return typeof document.execCommand === 'function' && !!document.execCommand('copy');
+    } catch (_) {
+      return false;
+    } finally {
+      if (textarea && typeof textarea.remove === 'function') textarea.remove();
+      else if (textarea && textarea.parentNode) textarea.parentNode.removeChild(textarea);
+    }
+  }
+
+  async function copyRows(button, rows, idleLabel) {
+    if (!button) return false;
+    const payload = Core.formatForClipboard(rows, pageSource());
+    button.disabled = true;
+    button.textContent = 'Menyalin...';
+    const copied = await writeClipboard(payload);
+    button.disabled = false;
+    button.textContent = copied ? 'Tersalin ✓' : 'Gagal menyalin';
+    button.title = copied ? 'Log berhasil disalin ke clipboard.' : 'Clipboard tidak tersedia. Coba gunakan Ekspor JSON.';
+    setTimeout(() => {
+      button.textContent = idleLabel;
+      button.title = '';
+    }, 1800);
+    return copied;
+  }
+
   function updateBadge() {
-    if (!toggle) return;
     const counts = Core.summarize(entries);
-    toggle.textContent = 'LOG ' + (counts.errors || counts.warnings ? counts.errors + counts.warnings : '0');
-    toggle.setAttribute('aria-label', 'Buka log error: ' + counts.errors + ' error, ' + counts.warnings + ' peringatan');
-    toggle.title = 'Log diagnostik — ' + counts.errors + ' error, ' + counts.warnings + ' peringatan (F9)';
-    toggle.dataset.hasErrors = counts.errors > 0 ? 'true' : 'false';
     if (summaryNode) summaryNode.textContent = counts.errors + ' error · ' + counts.warnings + ' peringatan · ' + counts.total + ' catatan' + (writeFailed ? ' · penyimpanan lokal gagal' : '');
   }
 
@@ -149,17 +217,58 @@
     if (isOpen) renderEntries();
   }
 
+  function mountErrorScreen() {
+    if (errorScreen || !document.body) return;
+    errorScreen = create('section', 'raft-error-screen');
+    errorScreen.id = 'raftErrorScreen';
+    errorScreen.hidden = true;
+    errorScreen.setAttribute('role', 'alertdialog');
+    errorScreen.setAttribute('aria-modal', 'true');
+    errorScreen.setAttribute('aria-labelledby', 'raftErrorTitle');
+    errorScreen.setAttribute('aria-describedby', 'raftErrorMessage');
+    errorScreen.setAttribute('tabindex', '-1');
+
+    const card = create('div', 'raft-error-card');
+    const eyebrow = create('div', 'raft-error-eyebrow', 'RAFT SURVIVAL · DIAGNOSTIK');
+    const title = create('h2', 'raft-error-title', 'Terjadi kesalahan');
+    title.id = 'raftErrorTitle';
+    errorMessageNode = create('pre', 'raft-error-message');
+    errorMessageNode.id = 'raftErrorMessage';
+    errorSourceNode = create('div', 'raft-error-source');
+    errorSourceNode.id = 'raftErrorSource';
+    errorStackDetails = create('details', 'raft-error-details');
+    const stackSummary = create('summary', '', 'Lihat detail teknis / stack trace');
+    errorStackNode = create('pre', 'raft-error-stack');
+    errorStackNode.id = 'raftErrorStack';
+    errorStackDetails.appendChild(stackSummary);
+    errorStackDetails.appendChild(errorStackNode);
+
+    const actions = create('div', 'raft-error-actions');
+    actions.appendChild(makeAction('Buka log lengkap', 'raft-error-open-log', () => {
+      hideErrorScreen();
+      setOpen(true);
+    }));
+    const copyCurrentError = makeAction('Salin error', 'raft-error-copy', () =>
+      copyRows(copyCurrentError, visibleErrorEntry ? [visibleErrorEntry] : [], 'Salin error'));
+    actions.appendChild(copyCurrentError);
+    actions.appendChild(makeAction('Tutup layar', 'raft-error-dismiss', hideErrorScreen));
+    actions.appendChild(makeAction('Muat ulang', 'raft-error-reload', () => {
+      if (window.location && typeof window.location.reload === 'function') window.location.reload();
+    }));
+
+    card.appendChild(eyebrow);
+    card.appendChild(title);
+    card.appendChild(create('p', 'raft-error-help', 'Game mendeteksi error. Catatan teknis disimpan di panel LOG agar bisa diperiksa atau diekspor.'));
+    card.appendChild(errorMessageNode);
+    card.appendChild(errorSourceNode);
+    card.appendChild(errorStackDetails);
+    card.appendChild(actions);
+    errorScreen.appendChild(card);
+    document.body.appendChild(errorScreen);
+  }
+
   function mountUI() {
     if (panel || !document.body) return;
-    toggle = document.getElementById('raftLogToggle');
-    if (!toggle) {
-      toggle = create('button', 'ib raft-log-toggle', 'LOG 0');
-      toggle.id = 'raftLogToggle';
-      document.body.appendChild(toggle);
-    }
-    toggle.type = 'button';
-    toggle.addEventListener('click', () => setOpen(!isOpen));
-
     panel = create('section', 'raft-log-panel');
     panel.id = 'raftLogPanel';
     panel.hidden = true;
@@ -178,14 +287,19 @@
 
     const actions = create('div', 'raft-log-actions');
     actions.appendChild(makeAction('Ekspor JSON', 'raft-log-action', exportLogs));
+    const copyAllLogs = makeAction('Salin semua log', 'raft-log-action raft-log-copy', () =>
+      copyRows(copyAllLogs, entries.slice(), 'Salin semua log'));
+    actions.appendChild(copyAllLogs);
     actions.appendChild(makeAction('Hapus log', 'raft-log-action raft-log-clear', clearLogs));
     panel.appendChild(actions);
 
     entryList = create('div', 'raft-log-entries');
     panel.appendChild(entryList);
     document.body.appendChild(panel);
+    mountErrorScreen();
     updateBadge();
     renderEntries();
+    if (pendingError) showErrorScreen(pendingError);
   }
 
   ['error', 'warn'].forEach(method => {
@@ -193,7 +307,10 @@
     originalConsole[method] = original;
     console[method] = function () {
       try { original.apply(console, arguments); } catch (_) {}
-      try { record(method === 'error' ? 'error' : 'warn', 'console.' + method, Core.formatArgs(arguments), '', pageSource()); } catch (_) {}
+      try {
+        const parts = errorParts(Array.from(arguments));
+        record(method === 'error' ? 'error' : 'warn', 'console.' + method, parts.message, method === 'error' ? parts.stack : '', pageSource());
+      } catch (_) {}
     };
   });
 
@@ -228,14 +345,6 @@
   window.addEventListener('offline', () => record('warn', 'network', 'Koneksi jaringan terputus.', '', pageSource()));
   window.addEventListener('online', () => record('info', 'network', 'Koneksi jaringan kembali tersedia.', '', pageSource()));
 
-  document.addEventListener('keydown', event => {
-    if (!event || event.key !== 'F9' || event.repeat) return;
-    const target = event.target;
-    if (target && /INPUT|TEXTAREA|SELECT/.test(target.tagName || '')) return;
-    event.preventDefault();
-    setOpen(!isOpen);
-  });
-
   window.RAFT_ERROR_LOGGER = Object.freeze({
     record,
     getEntries: () => entries.slice(),
@@ -243,6 +352,8 @@
     export: exportLogs,
     open: () => setOpen(true),
     close: () => setOpen(false),
+    dismissErrorScreen: hideErrorScreen,
+    isErrorScreenVisible: () => !!(errorScreen && !errorScreen.hidden),
     getSummary: () => Core.summarize(entries)
   });
 

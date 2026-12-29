@@ -1,0 +1,28 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const shader = fs.readFileSync('game/raft/shaders/sky.js', 'utf8');
+const raft = fs.readFileSync('game/raft/js/raft.js', 'utf8');
+
+assert.match(shader, /uniform\s+float\s+rn\s*,\s*fg\s*,\s*ws\s*;/, 'shader exposes rain, fog, and wind uniforms');
+assert.match(shader, /#if\s+RAFT_SKY_LOW\s*==\s*1[\s\S]*?lowNoise|#if\s+RAFT_SKY_LOW\s*==\s*1[\s\S]*?cloudNoiseLow/, 'touch shader has its own low-cost cloud noise');
+assert.doesNotMatch(shader, /float\s+a\s*=\s*fb\(q\)\s*,\s*l\s*=\s*fb\(q\s*\+\s*s\.xz/, 'desktop cloud lighting avoids a second FBM sample');
+assert.match(shader, /cloudCoverage|cloudAmount|cloudMask/, 'low-quality clouds are actually blended into the sky');
+assert.match(shader, /coverage\s*=\s*clamp\(cv/, 'weather cloud coverage is read from the weather uniform');
+assert.match(shader, /cloudThreshold\s*=\s*mix\([^;]*coverage/, 'cloud threshold changes with cloud coverage');
+assert.match(shader, /cloudThreshold\s*=\s*mix\(0\.76,\s*0\.28,\s*coverage\)/, 'touch sky keeps a more visible baseline cloud density');
+assert.match(shader, /float threshold = mix\(0\.74,\s*0\.27,\s*coverage\)/, 'desktop sky uses denser cloud coverage thresholds');
+assert.match(raft, /n:'Cerah',cv:\s*\.28[\s\S]*n:'Berawan',cv:\s*\.78[\s\S]*n:'Hujan',cv:\s*\.92/, 'fair and cloudy weather profiles provide visible clouds');
+assert.match(shader, /rain\s*=\s*clamp\(rn/, 'rain intensity is read from weather uniform');
+assert.match(shader, /rainShade\s*=\s*smoothstep\([^;]*rain/, 'rain changes the storm cloud shade');
+assert.match(shader, /fog\s*=\s*clamp\(fg/, 'fog intensity is read from weather uniform');
+assert.match(shader, /lit\s*=\s*mix\([^;]*fog/, 'fog changes the cloud haze');
+assert.match(shader, /wind\s*=\s*clamp\(ws/, 'cloud wind speed is clamped');
+assert.match(shader, /t\s*\*\s*0\.009\s*\*\s*wind/, 'touch cloud drift responds to wind speed');
+assert.match(shader, /t\s*\*\s*0\.012\s*\*\s*wind/, 'desktop cloud drift responds to wind speed');
+assert.match(raft, /U\.rn\.value\s*=\s*wea\.rn\s*;/, 'rain reaches sky shader');
+assert.match(raft, /U\.fg\.value\s*=\s*wea\.fg\s*;/, 'fog reaches sky shader');
+assert.match(raft, /U\.ws\.value\s*=\s*wea\.ws\s*;/, 'wind reaches sky shader');
+assert.doesNotMatch(shader, /\$\{/, 'GLSL source remains free of JS interpolation');
+assert.match(raft, /n:\s*'Cerah'[\s\S]*n:\s*'Berawan'[\s\S]*n:\s*'Hujan'[\s\S]*n:\s*'Badai'[\s\S]*n:\s*'Berkabut'/, 'all existing weather profiles remain');
+console.log('raft-weather-clouds: lulus 21 pemeriksaan');

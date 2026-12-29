@@ -315,9 +315,8 @@ if (!world.fauna) { world.fauna = FaunaPopulation.snapshot(mons, faunaClock); sa
 
 // ===== WebSocket manual =====
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
-let nid = 1, nextWorldProposal = 1;
+let nid = 1;
 const cl = new Map();
-const pendingWorldProposals = new Map();
 let shuttingDown = false;
 function shutdown() {
   if (shuttingDown) return;
@@ -367,7 +366,6 @@ server.on('upgrade', (req, s) => {
   cl.set(c.id, c); s.setNoDelay(true);
   s.on('data', d => onData(c, d)); s.on('error', () => {});
   s.on('close', () => { cl.delete(c.id); if (c.j) {
-    for (const [token, proposal] of pendingWorldProposals) if (proposal.hostId === c.id) { pendingWorldProposals.delete(token); const sender = cl.get(proposal.from); if (sender && sender.j) sendWorldCorrection(sender, 'Host terputus; permintaan rakit dibatalkan.'); }
     bc({ t: 'q', id: c.id }); bc({ t: 'c', n: 'Server', m: c.n + ' keluar.' }); const host = getHost(); bc({ t: 'H', id: host ? host.id : 0 });
   } });
 });
@@ -411,16 +409,14 @@ function join(c, m) {
 
 function getHost() { return [...cl.values()].find(o => o.j) || null; }
 function sendWorldCorrection(c, note = 'Snapshot rakit tertinggal; dunia disinkronkan ulang.') {
-  tx(c, { t: 'WR', rev: world.rev, w: world.w, m: note });
-}
-function expireWorldProposals(now = Date.now()) {
-  for (const [token, proposal] of pendingWorldProposals) {
-    if (now - proposal.createdAt > 30000 || !cl.has(proposal.hostId)) {
-      pendingWorldProposals.delete(token);
-      const sender = cl.get(proposal.from);
-      if (sender && sender.j) sendWorldCorrection(sender, 'Permintaan perubahan rakit kedaluwarsa; dunia disinkronkan ulang.');
-    }
-  }
+  const profile = players[c.uid];
+  const ledger = profile && profile.me && isPlayerState(profile.me) ? inventoryLedger(c.uid, profile) : null;
+  tx(c, { t: 'WR', rev: world.rev, w: world.w, m: note,
+    inventoryState: ledger ? ledger.state : null,
+    inventory: ledger ? profile.me.inventory : undefined,
+    durability: ledger ? profile.me.durability : undefined,
+    gear: ledger ? profile.me.gear : undefined,
+    revision: ledger ? ledger.state.revision : undefined });
 }
 function acceptWorld(c, snapshot, payerUid = c.uid) {
   if (!world.w) {
@@ -594,7 +590,8 @@ function msg(c, t) {
     // Pemain baru hanya dapat mulai dari pulau awal; setelah server punya jarak pelayaran,
     // pulau yang dilaporkan harus berada dekat posisi rakit yang disetujui host.
     if (c.lastIsland === -1 && !world.s && i !== 0) return;
-    if (world.s && !MPSEC.validIslandTravelDistance(i, world.s.D)) return;
+    const alreadyDiscovered = Array.isArray(world.s?.r) && world.s.r[i] === 1;
+    if (world.s && !alreadyDiscovered && !MPSEC.validIslandTravelDistance(i, world.s.D)) return;
     if (c.lastIsland !== -1 && c.lastIsland !== i) {
       if (!MPSEC.validIslandTransition(c.lastIsland, i) || now - c.lastIslandAt < 5000) return;
       c.lastIsland = i; c.lastIslandAt = now;
@@ -783,33 +780,12 @@ function msg(c, t) {
   } else if (m.t === 'V') {                            // voice chat: relay sinyal WebRTC antar pemain
     const o = cl.get(m.to | 0);
     if (o && o.j && o.vc && m.d && JSON.stringify(m.d).length < 8000) tx(o, { t: 'V', from: c.id, d: m.d });
-  } else if (m.t === 'W') {                            // hanya host yang mengesahkan snapshot rakit
-    expireWorldProposals(now);
-    if (!okRaft(m.w)) return;
+  } else if (m.t === 'W') {                            // server memvalidasi dan mengesahkan perubahan rakit langsung
+    if (!okRaft(m.w)) return sendWorldCorrection(c, 'Snapshot rakit tidak valid; dunia disinkronkan ulang.');
     if (m.base !== world.rev) return sendWorldCorrection(c);
-    const host = getHost();
-    if (host === c) {
-      let payerUid = c.uid;
-      if (m.proposal !== undefined) {
-        const proposal = pendingWorldProposals.get(m.proposal);
-        if (!proposal || proposal.hostId !== c.id || proposal.base !== world.rev) return sendWorldCorrection(c, 'Persetujuan perubahan rakit tidak valid.');
-        payerUid = proposal.fromUid || [...cl.values()].find(client => client.id === proposal.from)?.uid || c.uid;
-        pendingWorldProposals.delete(m.proposal);
-      }
-      acceptWorld(c, m.w, payerUid);
-    } else if (host) {
-      const token = nextWorldProposal++;
-      pendingWorldProposals.set(token, { from: c.id, fromUid: c.uid, hostId: host.id, base: world.rev, createdAt: now });
-      tx(host, { t: 'WP', proposal: token, from: c.id, base: world.rev, w: m.w });
-    }
-  } else if (m.t === 'WD') {                            // host menolak proposal snapshot dari pemain lain
-    expireWorldProposals(now);
-    const proposal = pendingWorldProposals.get(m.proposal);
-    if (getHost() === c && proposal && proposal.hostId === c.id) {
-      pendingWorldProposals.delete(m.proposal);
-      const sender = cl.get(proposal.from);
-      if (sender && sender.j) sendWorldCorrection(sender, 'Host menolak perubahan rakit yang diajukan.');
-    }
+    // Persetujuan pemain/host tidak diperlukan. Server tetap memeriksa delta,
+    // material, riset, batas struktur, dan refund berdasarkan inventaris pemilik aksi.
+    acceptWorld(c, m.w, c.uid);
   } else if (m.t === 'S') {                            // host mengatur pelayaran; semua pemain boleh melaporkan penemuan di pulau yang sedang diinjak
     const host = getHost();
     if (!validStory(m.s)) return;
@@ -852,6 +828,7 @@ function msg(c, t) {
 
 // ===== simulasi fauna (10x/detik): AI sesuai jadwal, reproduksi dan batas populasi =====
 let faunaSaveAt = Date.now(), faunaBreedCheckAt = Date.now() + 5000;
+const faunaSyncAt = new Array(mons.length).fill(0);
 setInterval(() => {
   const now = Date.now(), dt = .1;
   const previousTod = faunaClock.tod;
@@ -859,13 +836,16 @@ setInterval(() => {
   if (faunaClock.tod < previousTod) faunaClock.day++;
   mons.forEach((L, i) => {
     const near = [...cl.values()].filter(c => c.j && c.il && c.il.i === i && now - c.il.t < 3000);
+    // Fauna on unvisited islands is dormant; resume full AI when a player streams that island.
+    // This keeps the larger archipelago from simulating every habitat on every server tick.
+    if (!near.length) return;
     const localTod = near.find(c => Number.isFinite(c.tod))?.tod ?? faunaClock.tod;
     const newBorns = [];
     for (const m of L.slice()) {
       const T = MT[m.ty];
       if (!T) continue;
       m.ageMs = Math.min(31536000000, (m.ageMs || 0) + 100);
-      if (m.hp <= 0) { FaunaPopulation.respawnMob(m, T, now); continue; }
+      if (m.hp <= 0) { FaunaPopulation.respawnMob(m, T, now, i); continue; }
       if (m.cd > 0) m.cd -= dt;
       let tg = null, bd = 1e9;
       for (const c of near) { const d = Math.hypot(c.il.x - m.x, c.il.z - m.z); if (d < bd) { bd = d; tg = c; } }
@@ -888,15 +868,17 @@ setInterval(() => {
       }
       const d = Math.hypot(dx, dz);
       if (d > .2 && sp) { m.x += dx / d * sp * dt; m.z += dz / d * sp * dt; m.ry = Math.atan2(dx, dz); }
-      const rr = Math.hypot(m.x, m.z), lim = ISR[i] * .5;
+      const habitat = Fauna.getSpecies(m.ty)?.habitat, rr = Math.hypot(m.x, m.z);
+      const lim = ISR[i] * (habitat === 'land' ? .84 : habitat === 'air' ? .76 : .995);
       if (rr > lim) { m.x *= lim / rr; m.z *= lim / rr; }
+      if (d > .2 && sp && (habitat === 'land' || habitat === 'shore')) m.y = IslandWorld.terrainHeight(i, m.x, m.z);
       if (now >= faunaBreedCheckAt && T.breedable && L.length + newBorns.length < FaunaPopulation.MAX_PER_ISLAND) {
-        const baby = FaunaPopulation.tryBreed(L, m, now, Math.random, mid);
+        const baby = FaunaPopulation.tryBreed(L, m, now, Math.random, mid, i);
         if (baby) { newBorns.push(baby); mid++; }
       }
     }
     if (newBorns.length) L.push(...newBorns);
-    if (near.length) { const pk = { t: 'M', i, m: L.map(m => [m.id, m.ty, +m.x.toFixed(2), +m.z.toFixed(2), m.hp, +m.ry.toFixed(2), +m.y.toFixed(2)]) }; near.forEach(c => tx(c, pk)); }
+    if (near.length && now - faunaSyncAt[i] >= 200) { faunaSyncAt[i] = now; const pk = { t: 'M', i, m: L.map(m => [m.id, m.ty, +m.x.toFixed(2), +m.z.toFixed(2), m.hp, +m.ry.toFixed(2), +m.y.toFixed(2)]) }; near.forEach(c => tx(c, pk)); }
   });
   if (now >= faunaBreedCheckAt) faunaBreedCheckAt = now + 5000;
   if (now - faunaSaveAt >= 5000) { faunaSaveAt = now; world.fauna = FaunaPopulation.snapshot(mons, faunaClock); save(); }
@@ -904,7 +886,7 @@ setInterval(() => {
 
 let worldTickAt = Date.now(), worldProcessAt = worldTickAt, sharkSyncAt = 0, nextOceanLootAt = Date.now() + 9000, itemDropSyncAt = 0;
 let sharkVelocity = { x: 0, z: 0 }, sharkTargetUid = null, oceanMotionSaveAt = 0;
-const MAX_OCEAN_DROPS = 18;
+const MAX_OCEAN_DROPS = 36;
 setInterval(() => {
   const now = Date.now();
   const dt = Math.max(.05, Math.min(1.5, (now - worldTickAt) / 1000)); worldTickAt = now;
@@ -962,9 +944,9 @@ setInterval(() => {
   }
   const floatingCount = world.itemDrops.reduce((count, drop) => count + (drop.floating === true ? 1 : 0), 0);
   if (now >= nextOceanLootAt && active.length && floatingCount < MAX_OCEAN_DROPS && world.itemDrops.length < ItemDrops.MAX_DROPS - 8) {
-    nextOceanLootAt = now + 8000 + Math.floor(Math.random() * 3500);
+    nextOceanLootAt = now + 4500 + Math.floor(Math.random() * 2000);
     const player = active[Math.floor(Math.random() * active.length)];
-    const loot = ItemSystem.rollEnvironment('ocean', Math.random, { draws: 1 });
+    const loot = ItemSystem.rollEnvironment('ocean', Math.random, { draws: 2 });
     let added = 0;
     for (const [itemId, quantity] of Object.entries(loot)) {
       if (!ItemInventory.isId(itemId) || !Number.isSafeInteger(quantity) || quantity <= 0 || floatingCount + added >= MAX_OCEAN_DROPS) continue;
