@@ -1,0 +1,125 @@
+{
+ "name": "pisang_v4_muda",
+ "species": "pisang",
+ "latinName": "Musa x paradisiaca",
+ "category": "tropical",
+ "variant": 4,
+ "variantName": "muda",
+ "seed": 2026,
+ "generatorVersion": "1.0.0",
+ "file": "trees/tropical/pisang_v4_muda.glb",
+ "fileBytes": 299384,
+ "units": "meter",
+ "upAxis": "Y",
+ "pivot": [
+  0,
+  0,
+  0
+ ],
+ "texturesEmbedded": true,
+ "size": {
+  "width": 2.92,
+  "height": 3.03,
+  "depth": 2.96
+ },
+ "bbox": {
+  "min": [
+   -1.412,
+   0.0,
+   -1.378
+  ],
+  "max": [
+   1.51,
+   3.031,
+   1.582
+  ]
+ },
+ "lods": [
+  {
+   "level": 0,
+   "node": "pisang_v4_muda_LOD0",
+   "minDistance": 0,
+   "triangles": 1542,
+   "vertices": 1070,
+   "drawCalls": 3
+  },
+  {
+   "level": 1,
+   "node": "pisang_v4_muda_LOD1",
+   "minDistance": 25,
+   "triangles": 322,
+   "vertices": 267,
+   "drawCalls": 3
+  },
+  {
+   "level": 2,
+   "node": "pisang_v4_muda_LOD2",
+   "minDistance": 60,
+   "triangles": 62,
+   "vertices": 72,
+   "drawCalls": 2
+  }
+ ],
+ "materials": [
+  {
+   "name": "bark_pisang",
+   "roughness": 1.0,
+   "metallic": 0,
+   "doubleSided": false,
+   "alphaMode": "OPAQUE",
+   "textures": [
+    "bark_pisang_albedo.png",
+    "bark_pisang_normal.png",
+    "bark_pisang_orm.png"
+   ]
+  },
+  {
+   "name": "foliage_pisang",
+   "roughness": 0.68,
+   "metallic": 0,
+   "doubleSided": true,
+   "alphaMode": "MASK",
+   "textures": [
+    "foliage_pisang.png"
+   ]
+  },
+  {
+   "name": "plain",
+   "roughness": 0.62,
+   "metallic": 0,
+   "doubleSided": false,
+   "alphaMode": "OPAQUE",
+   "textures": []
+  }
+ ],
+ "collision": [
+  {
+   "type": "capsule",
+   "a": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "b": [
+    0.0,
+    0.706,
+    0.0
+   ],
+   "radius": 0.076
+  },
+  {
+   "type": "capsule",
+   "a": [
+    0.0,
+    0.706,
+    0.0
+   ],
+   "b": [
+    0.0,
+    1.284,
+    0.0
+   ],
+   "radius": 0.045
+  }
+ ]
+}

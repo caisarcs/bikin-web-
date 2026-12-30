@@ -97,5 +97,5 @@ for (const [biome, definition] of Object.entries(I.BIOMES)) {
 }
 const html = fs.readFileSync(require.resolve('../game/raft/index.html'), 'utf8');
 const startup = fs.readFileSync(require.resolve('../game/raft/js/startup-auth.js'), 'utf8');
-assert.ok(startup.indexOf("'./js/island-world-core.js?v=f1150-modular-open-world'") < startup.indexOf("'./js/island-collision-core.js'") && startup.indexOf("'./js/island-collision-core.js'") < startup.indexOf("'./js/islands.js'") && startup.indexOf("'./js/islands.js'") < startup.indexOf("'./js/raft.js?v=f1150-modular-open-world'"), 'world dan collision core dimuat sesuai urutan setelah autentikasi');
+assert.ok(startup.indexOf("'./js/island-world-core.js?v=f1150-modular-open-world'") < startup.indexOf("'./js/island-collision-core.js'") && startup.indexOf("'./js/island-collision-core.js'") < startup.indexOf("'./js/islands.js'") && startup.indexOf("'./js/islands.js'") < startup.indexOf("'./js/raft.js?v=f1154-layered-forest-ecosystem-visuals'"), 'world dan collision core dimuat sesuai urutan setelah autentikasi');
 console.log('island-world-core: PASS (jarak antarpulau 60% lebih renggang, 16-entry katalog legacy + grid procedural, migrasi save, gunung, air terjun, desa, hutan dan 48 peti)');

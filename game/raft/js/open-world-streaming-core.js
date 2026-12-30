@@ -19,10 +19,10 @@
       if (root.console && typeof root.console.error === 'function') root.console.error('[RAFT open-world stream]', id, error);
     };
     const intervalMs = Number.isFinite(options.intervalMs) ? Math.max(100, options.intervalMs) : 850;
-    const rangeX = Number.isFinite(options.rangeX) ? Math.max(0, options.rangeX) : 2600;
-    const rangeD = Number.isFinite(options.rangeD) ? Math.max(0, options.rangeD) : 3000;
-    const maxKeepDistance = Number.isFinite(options.maxKeepDistance) ? Math.max(100, options.maxKeepDistance) : 5200;
-    const maxLoaded = Number.isFinite(options.maxLoaded) ? Math.max(1, Math.floor(options.maxLoaded)) : 32;
+    const rangeX = Number.isFinite(options.rangeX) ? Math.max(0, options.rangeX) : 5200;
+    const rangeD = Number.isFinite(options.rangeD) ? Math.max(0, options.rangeD) : 5800;
+    const maxKeepDistance = Number.isFinite(options.maxKeepDistance) ? Math.max(100, options.maxKeepDistance) : 9000;
+    const maxLoaded = Number.isFinite(options.maxLoaded) ? Math.max(1, Math.floor(options.maxLoaded)) : 40;
     const maxAddPerTick = Number.isFinite(options.maxAddPerTick) ? Math.max(1, Math.floor(options.maxAddPerTick)) : 1;
     const seed = Number.isSafeInteger(options.seed) ? options.seed : world.DEFAULT_SEED;
     let lastTick = -Infinity;

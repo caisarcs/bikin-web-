@@ -21,7 +21,10 @@ for (let index = 0; index < 16; index++) {
   const scatter = Foliage.groundScatter(index, radius, true);
   assert.ok(scatter.grass.length > 250 && scatter.beachGrass.length > 10, `ground cover pulau ${index} mengikuti area`);
 }
-assert.equal(Security.MAX_TREE_CUTS, World.totalTreeCount(16), 'server menerima jumlah pohon dinamis dunia penuh');
+assert.equal(Security.MAX_TREE_CUTS, World.MAX_STORED_TREE_CUTS, 'server membatasi save dengan kapasitas finite untuk world procedural');
+const remoteIsland = World.getIsland(100000);
+assert.ok(remoteIsland && remoteIsland.infinite, 'remote island can be generated from deterministic cell ID');
+assert.ok(Security.validStory({ D: 10, i: 2, r: [], cut: ['100000:0'] }), 'harvested tree state on generated island is accepted');
 assert.match(raft, /IWC\.coastRadius\(index,a\)\*\.985/, 'mesh terrain dibangun mengikuti pantai procedural');
 assert.doesNotMatch(raft, /loader\.load\('\.\/assets\/islands\//, 'runtime tidak lagi menimpa pulau dengan model GLB statis');
 console.log('raft-procedural-islands: PASS (16 formula islands, generated shorelines, terrain, trees, flora, rocks, vegetation and dynamic harvest limits)');

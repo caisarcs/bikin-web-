@@ -30,8 +30,8 @@ assert.match(raft, /rockLayout/, 'setiap pulau mendapat sebaran batu procedural'
 assert.match(raft, /function makeIslandTerrain\(index,R\)/, 'pulau dibuat dari mesh terrain procedural');
 assert.match(raft, /IWC\.terrainHeight\(index,x,z\)/, 'mesh memakai heightfield deterministik yang sama dengan gameplay');
 assert.match(raft, /edgeR=IWC\.coastRadius\(index,a\)\*\.985/, 'tepi pulau mengikuti coastline formula yang tidak melingkar');
-assert.match(raft, /shrubGeo=\[/, 'semak memiliki beberapa siluet instanced');
-assert.ok(startup.indexOf("'./js/foliage-core.js?v=f1144-glb-worldspace-tree-pbr-atmo-gpu-particles'") < startup.indexOf("'./js/raft.js?v=f1150-modular-open-world'"), 'foliage core dimuat sebelum scene utama dan cache-nya diperbarui');
+assert.match(raft, /shrubGeo=\[0,1,2,3\]\.map\(makeShrubGeometry\)/, 'semak memiliki empat siluet instanced yang lebih penuh');
+assert.ok(startup.indexOf("'./js/foliage-core.js?v=f1151-dense-ground-cover'") < startup.indexOf("'./js/raft.js?v=f1154-layered-forest-ecosystem-visuals'"), 'foliage core dimuat sebelum scene utama dan cache-nya diperbarui');
 assert.match(startup, /island-world-core\.js\?v=f1150-modular-open-world/, 'height sampler terdeformasi memakai cache noise baru');
 assert.doesNotMatch(startup, /island-model-loader\.js/, 'loader GLB legacy tidak dimuat karena terrain runtime seluruhnya procedural');
 assert.doesNotMatch(startup, /island-model-heightmaps\.js/, 'heightmap GLB legacy tidak dimuat agar tidak membebani startup');
@@ -58,7 +58,7 @@ const scatterA = foliage.groundScatter(2, 38);
 const scatterB = foliage.groundScatter(2, 38);
 assert.ok(scatterA.grass.length >= 90, 'setiap pulau menerima rumpun rumput dekoratif');
 assert.ok(scatterA.shrubs.length >= 20, 'setiap pulau menerima semak dekoratif yang lebih rapat');
-assert.ok(scatterA.shrubs.every(p => p.variant >= 0 && p.variant <= 2 && p.scale >= .55 && Number.isFinite(p.y)), 'semak bervariasi bentuk dan ukurannya');
+assert.ok(scatterA.shrubs.every(p => p.variant >= 0 && p.variant <= 3 && p.scale >= .55 && Number.isFinite(p.y)), 'semak bervariasi bentuk dan ukurannya');
 assert.deepEqual(scatterA, scatterB, 'scatter vegetasi deterministik dan stabil antara klien');
 assert.ok(scatterA.grass.every(p => Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z) && p.scale > 0), 'posisi dan skala rumput valid');
 

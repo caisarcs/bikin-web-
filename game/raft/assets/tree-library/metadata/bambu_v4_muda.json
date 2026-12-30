@@ -1,0 +1,111 @@
+{
+ "name": "bambu_v4_muda",
+ "species": "bambu",
+ "latinName": "Bambusa vulgaris",
+ "category": "tropical",
+ "variant": 4,
+ "variantName": "muda",
+ "seed": 2026,
+ "generatorVersion": "1.0.0",
+ "file": "trees/tropical/bambu_v4_muda.glb",
+ "fileBytes": 423036,
+ "units": "meter",
+ "upAxis": "Y",
+ "pivot": [
+  0,
+  0,
+  0
+ ],
+ "texturesEmbedded": true,
+ "size": {
+  "width": 2.84,
+  "height": 4.24,
+  "depth": 2.85
+ },
+ "bbox": {
+  "min": [
+   -1.35,
+   0.0,
+   -1.537
+  ],
+  "max": [
+   1.491,
+   4.235,
+   1.317
+  ]
+ },
+ "lods": [
+  {
+   "level": 0,
+   "node": "bambu_v4_muda_LOD0",
+   "minDistance": 0,
+   "triangles": 5481,
+   "vertices": 4245,
+   "drawCalls": 3
+  },
+  {
+   "level": 1,
+   "node": "bambu_v4_muda_LOD1",
+   "minDistance": 25,
+   "triangles": 468,
+   "vertices": 459,
+   "drawCalls": 2
+  },
+  {
+   "level": 2,
+   "node": "bambu_v4_muda_LOD2",
+   "minDistance": 60,
+   "triangles": 169,
+   "vertices": 185,
+   "drawCalls": 2
+  }
+ ],
+ "materials": [
+  {
+   "name": "bark_bambu",
+   "roughness": 1.0,
+   "metallic": 0,
+   "doubleSided": false,
+   "alphaMode": "OPAQUE",
+   "textures": [
+    "bark_bambu_albedo.png",
+    "bark_bambu_normal.png",
+    "bark_bambu_orm.png"
+   ]
+  },
+  {
+   "name": "foliage_bambu",
+   "roughness": 0.68,
+   "metallic": 0,
+   "doubleSided": true,
+   "alphaMode": "MASK",
+   "textures": [
+    "foliage_bambu.png"
+   ]
+  },
+  {
+   "name": "plain",
+   "roughness": 0.62,
+   "metallic": 0,
+   "doubleSided": false,
+   "alphaMode": "OPAQUE",
+   "textures": []
+  }
+ ],
+ "collision": [
+  {
+   "type": "capsule",
+   "a": [
+    0,
+    0,
+    0
+   ],
+   "b": [
+    0,
+    2.4,
+    0
+   ],
+   "radius": 0.336
+  }
+ ]
+}

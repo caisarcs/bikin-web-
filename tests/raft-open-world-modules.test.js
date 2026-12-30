@@ -22,9 +22,12 @@ assert.equal(IslandWorld, globalThis.RAFT_OPEN_WORLD_GENERATOR, 'Node/server cal
 const sampleGeneratedId = IslandWorld.nearbyInfiniteIslands(0, 18 * IslandWorld.INFINITE_CELL_SIZE, 30000, 30000)[0];
 assert.ok(sampleGeneratedId > 15 && IslandWorld.getIsland(sampleGeneratedId)?.infinite, 'compatibility facade resolves generated islands');
 assert.match(streamingSource, /function create\(options = \{\}\)/);
-assert.ok(startup.indexOf("'./js/open-world-generator-core.js?v=f1150-modular-open-world'") < startup.indexOf("'./js/island-world-core.js?v=f1150-modular-open-world'"), 'generator loads before the compatibility facade');
-assert.ok(startup.indexOf("'./js/open-world-streaming-core.js?v=f1150-modular-open-world'") < startup.indexOf("'./js/raft.js?v=f1150-modular-open-world'"), 'streaming manager loads before gameplay');
-assert.match(html, /startup-auth\.js\?v=f1150-modular-open-world/, 'auth loader cache key is bumped');
+assert.match(streamingSource, /rangeX = Number\.isFinite\(options\.rangeX\) \? Math\.max\(0, options\.rangeX\) : 5200/);
+assert.match(streamingSource, /rangeD = Number\.isFinite\(options\.rangeD\) \? Math\.max\(0, options\.rangeD\) : 5800/);
+assert.match(streamingSource, /maxKeepDistance = Number\.isFinite\(options\.maxKeepDistance\) \? Math\.max\(100, options\.maxKeepDistance\) : 9000/);
+assert.ok(startup.indexOf("'./js/open-world-generator-core.js?v=f1151-dense-forest-slots'") < startup.indexOf("'./js/island-world-core.js?v=f1150-modular-open-world'"), 'generator loads before the compatibility facade');
+assert.ok(startup.indexOf("'./js/open-world-streaming-core.js?v=f1153-openworld-4800'") < startup.indexOf("'./js/raft.js?v=f1154-layered-forest-ecosystem-visuals'"), 'streaming manager loads before gameplay');
+assert.match(html, /startup-auth\.js\?v=f1154-layered-forest-ecosystem/, 'auth loader cache key is bumped');
 assert.match(raftSource, /openWorldStreaming=window\.RAFT_OPEN_WORLD_STREAMING\?\.create/);
 assert.match(raftSource, /const ensureInfiniteIslands=\(\)=>openWorldStreaming\.update\(performance\.now\(\)\)/);
 const prewarm = raftSource.split('window.RAFT_VISUAL_ASSETS=Object.freeze(')[1]?.split('});')[0] || '';

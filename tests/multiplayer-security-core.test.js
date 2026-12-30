@@ -1,6 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const S = require('../game/raft/js/multiplayer-security-core.js');
+const World = require('../game/raft/js/island-world-core.js');
 
 assert.equal(S.plainObject({ a: 1 }), true);
 assert.equal(S.plainObject([]), false);
@@ -48,10 +49,16 @@ assert.equal(S.validStory({ D: S.MAX_WORLD_DISTANCE + 1, i: 2, r: [1, 0] }), fal
 assert.equal(S.validStory({ D: -1, i: 2, r: [] }), false);
 assert.equal(S.validStory({ D: 1, i: 2, r: [], admin: true }), false, 'field tambahan story ditolak');
 assert.equal(S.validStory({ D: 10, i: 2, r: Array(16).fill(1), cut: ['0:0', '0:'+(S.ISLAND_TREE_COUNTS[0]-1), '1:'+(S.ISLAND_TREE_COUNTS[1]-1), '15:12'] }), true, 'slot pohon tiga digit dan pohon dari semua pulau diterima');
-assert.equal(S.validStory({ D: 10, i: 2, r: [], cut: ['16:0'] }), false, 'pulau di luar peta ditolak');
+assert.equal(S.validStory({ D: 10, i: 2, r: [], cut: ['16:0'] }), false, 'indeks kosong di luar pulau katalog dan grid ditolak');
+const infiniteIsland = World.getIsland(100000);
+assert.ok(infiniteIsland && infiniteIsland.infinite, 'pulau procedural deterministik dapat dihasilkan');
+assert.equal(S.validStory({ D: 10, i: 2, r: [], cut: ['100000:0'] }), true, 'hasil tebang pulau procedural tak terbatas diterima');
+assert.equal(S.validStory({ D: 10, i: 2, r: [], cut: [`100000:${World.treeCount(100000)}`] }), false, 'slot pohon procedural di luar populasi ditolak');
+assert.equal(S.validStory({ D: 10, i: 2, r: [], cut: ['9999999999999999:0'] }), false, 'ID pulau di luar domain generator ditolak');
 assert.equal(S.validStory({ D: 10, i: 2, r: [], cut: ['0:'+S.ISLAND_TREE_COUNTS[0]] }), false, 'nomor pohon di luar pulau ditolak');
 const allTreeKeys=[];for(let island=0;island<16;island++)for(let slot=0;slot<S.ISLAND_TREE_COUNTS[island];slot++)allTreeKeys.push(`${island}:${slot}`);
 assert.equal(S.validStory({ D: 10, i: 2, r: [], cut: allTreeKeys.slice(0,S.MAX_TREE_CUTS) }), true, 'seluruh slot pohon procedural dapat disimpan');
-assert.equal(S.validStory({ D: 10, i: 2, r: [], cut: allTreeKeys.slice(0,S.MAX_TREE_CUTS).concat(allTreeKeys[0]) }), false, 'payload tree cut tetap dibatasi sesuai total slot procedural');
+assert.equal(S.validStory({ D: 10, i: 2, r: [], cut: allTreeKeys.slice(0,S.MAX_TREE_CUTS).concat(allTreeKeys[0]) }), false, 'payload tree cut duplikat ditolak walau batas simpan mendukung dunia procedural');
 assert.equal(S.validStory({ D: 10, i: 2, r: [], cut: Array(129).fill('0:0') }), false, 'slot duplikat tetap ditolak');
+assert.equal(S.validStory({ D: 10, i: 2, r: [], cut: Array(S.MAX_TREE_CUTS + 1).fill('100000:0') }), false, 'batas ukuran save tree cut tetap diberlakukan');
 console.log('multiplayer-security-core: PASS');

@@ -10,21 +10,22 @@ assert.equal(Optimization.baseTierForGraphics({ profile: 'auto', preset: 'high' 
 assert.equal(Optimization.baseTierForGraphics({ profile: 'auto', preset: 'medium' }), 'balanced');
 
 {
-  const engine = Optimization.create({ coarse: true, renderDistance: 280 });
+  const engine = Optimization.create({ coarse: true, renderDistance: 520 });
   const initial = engine.state();
   assert.equal(initial.engine, 'ROE');
   assert.equal(initial.tier, 'balanced', 'perangkat sentuh mulai dari tier seimbang');
-  assert.equal(engine.distance('island'), 280, 'pulau mengikuti jarak render HP');
+  assert.equal(engine.distance('island'), 520, 'pulau mengikuti jarak render HP');
   assert.equal(engine.distance('loot'), 58, 'loot HP tetap punya radius hemat');
-  assert.equal(engine.distance('remotePlayer'), 280, 'pemain lain mengikuti jarak render');
+  assert.equal(engine.distance('remotePlayer'), 520, 'pemain lain mengikuti jarak render');
   assert.equal(initial.distanceCulling, true, 'ROE menggabungkan jarak dan frustum');
-  const desktop = Optimization.create({ coarse: false, renderDistance: 420 });
+  const desktop = Optimization.create({ coarse: false, renderDistance: 900 });
   desktop.sample(10, 16, { profile: 'manual', preset: 'medium', fps: 60 });
   assert.equal(desktop.distance('loot'), 82, 'loot desktop tier seimbang dibatasi 82 unit');
-  assert.equal(desktop.distance('island'), 420, 'desktop memakai jarak render bawaan');
+  assert.equal(desktop.distance('island'), 900, 'desktop memakai jarak render bawaan');
   assert.equal(desktop.state().renderPolicy, 'distance+frustum');
   desktop.setRenderDistance(560); assert.equal(desktop.distance('island'), 560); assert.equal(desktop.distance('remotePlayer'), 560);
-  assert.equal(desktop.setRenderDistance(999), 600, 'jarak render dibatasi sampai 600');
+  assert.equal(desktop.setRenderDistance(3500), 3500, 'jarak render dapat melewati batas lama 3200');
+  assert.equal(desktop.setRenderDistance(5100), 4800, 'jarak render maksimum 4800 unit');
   assert.equal(engine.interval('itemCull'), 100);
   assert.equal(engine.interval('remoteAnimation'), 66);
   assert.equal(engine.intervalForDistance('vendor', 10), 50);
@@ -69,7 +70,7 @@ assert.equal(Optimization.baseTierForGraphics({ profile: 'auto', preset: 'medium
   const game = fs.readFileSync(root + '/game/raft/js/raft.js', 'utf8');
   const shake = fs.readFileSync(root + '/game/raft/js/tree-shake-core.js', 'utf8');
   const scripts = ['./js/raft-optimization-core.js', './js/raft.js'];
-  assert.ok(startup.indexOf("'./js/raft-optimization-core.js'") >= 0 && startup.indexOf("'./js/raft.js?v=f1150-modular-open-world'") > startup.indexOf("'./js/raft-optimization-core.js'"), 'ROE dimuat sebelum runtime utama');
+  assert.ok(startup.indexOf("'./js/raft-optimization-core.js?v=f1154-layered-forest-ecosystem'") >= 0 && startup.indexOf("'./js/raft.js?v=f1154-layered-forest-ecosystem-visuals'") > startup.indexOf("'./js/raft-optimization-core.js?v=f1154-layered-forest-ecosystem'"), 'ROE dimuat sebelum runtime utama');
   assert.match(game, /ROE\?\.sample\(now,dt\*1000,GFX\.state\?\.\(\)\)/, 'Auto memantau frame time dan profil grafis');
   assert.match(game, /ROE\?\.distance\('island'\)/, 'pulau memakai jarak render sebelum frustum culling');
   assert.match(game, /ROE\?\.distance\('loot'\)/, 'loot memakai radius jarak dan frustum');

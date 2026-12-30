@@ -56,7 +56,7 @@ function makeTree(sh = .35) {
   const startup = fs.readFileSync(path.join(root, 'game/raft/js/startup-auth.js'), 'utf8');
   const raft = fs.readFileSync(path.join(root, 'game/raft/js/raft.js'), 'utf8');
   const coreScript = startup.indexOf("'./js/tree-shake-core.js'");
-  const raftScript = startup.indexOf("'./js/raft.js?v=f1150-modular-open-world'");
+  const raftScript = startup.indexOf("'./js/raft.js?v=f1154-layered-forest-ecosystem-visuals'");
   assert.ok(coreScript >= 0 && raftScript > coreScript, 'tree-shake core loads before the main game script');
   assert.match(raft, /RAFT_TREE_SHAKE_UPDATE\(dt\)/, 'main simulation loop updates tree shake with elapsed time');
   assert.match(raft, /ACTIVE_TREE_SHAKES\.size\)return 0/, 'idle frames skip the full tree collection');

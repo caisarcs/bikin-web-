@@ -59,7 +59,7 @@
     let scheduledRuns = 0;
     let scheduledSkips = 0;
     let lastCleanup = 0;
-    let renderDistance = clamp(isFiniteNumber(config.renderDistance) ? config.renderDistance : (coarse ? 280 : 420), 100, 600);
+    let renderDistance = clamp(isFiniteNumber(config.renderDistance) ? config.renderDistance : (coarse ? 1000 : 2000), 100, 4800);
     renderDistance = Math.round(renderDistance / 20) * 20;
 
     function chooseTier(now, frameMs, graphics) {
@@ -164,7 +164,7 @@
       return false;
     }
     function release(key) { return schedules.delete(String(key)); }
-    function setRenderDistance(value) { if (!isFiniteNumber(Number(value))) return renderDistance; renderDistance = clamp(Math.round(Number(value) / 20) * 20, 100, 600); return renderDistance; }
+    function setRenderDistance(value) { if (!isFiniteNumber(Number(value))) return renderDistance; renderDistance = clamp(Math.round(Number(value) / 20) * 20, 100, 4800); return renderDistance; }
     function state() {
       return {
         engine: 'ROE', version: 1, tier, coarse,

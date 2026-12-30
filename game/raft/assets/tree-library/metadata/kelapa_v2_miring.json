@@ -1,0 +1,153 @@
+{
+ "name": "kelapa_v2_miring",
+ "species": "kelapa",
+ "latinName": "Cocos nucifera",
+ "category": "tropical",
+ "variant": 2,
+ "variantName": "miring",
+ "seed": 2026,
+ "generatorVersion": "1.0.0",
+ "file": "trees/tropical/kelapa_v2_miring.glb",
+ "fileBytes": 500768,
+ "units": "meter",
+ "upAxis": "Y",
+ "pivot": [
+  0,
+  0,
+  0
+ ],
+ "texturesEmbedded": true,
+ "size": {
+  "width": 6.57,
+  "height": 11.11,
+  "depth": 6.54
+ },
+ "bbox": {
+  "min": [
+   -1.799,
+   0.0,
+   -0.705
+  ],
+  "max": [
+   4.768,
+   11.114,
+   5.832
+  ]
+ },
+ "lods": [
+  {
+   "level": 0,
+   "node": "kelapa_v2_miring_LOD0",
+   "minDistance": 0,
+   "triangles": 4885,
+   "vertices": 3386,
+   "drawCalls": 3
+  },
+  {
+   "level": 1,
+   "node": "kelapa_v2_miring_LOD1",
+   "minDistance": 25,
+   "triangles": 751,
+   "vertices": 661,
+   "drawCalls": 3
+  },
+  {
+   "level": 2,
+   "node": "kelapa_v2_miring_LOD2",
+   "minDistance": 60,
+   "triangles": 176,
+   "vertices": 202,
+   "drawCalls": 3
+  }
+ ],
+ "materials": [
+  {
+   "name": "bark_kelapa",
+   "roughness": 1.0,
+   "metallic": 0,
+   "doubleSided": false,
+   "alphaMode": "OPAQUE",
+   "textures": [
+    "bark_kelapa_albedo.png",
+    "bark_kelapa_normal.png",
+    "bark_kelapa_orm.png"
+   ]
+  },
+  {
+   "name": "foliage_kelapa",
+   "roughness": 0.68,
+   "metallic": 0,
+   "doubleSided": true,
+   "alphaMode": "MASK",
+   "textures": [
+    "foliage_kelapa.png"
+   ]
+  },
+  {
+   "name": "plain",
+   "roughness": 0.62,
+   "metallic": 0,
+   "doubleSided": false,
+   "alphaMode": "OPAQUE",
+   "textures": []
+  }
+ ],
+ "collision": [
+  {
+   "type": "capsule",
+   "a": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "b": [
+    0.172,
+    2.105,
+    0.394
+   ],
+   "radius": 0.225
+  },
+  {
+   "type": "capsule",
+   "a": [
+    0.172,
+    2.105,
+    0.394
+   ],
+   "b": [
+    0.599,
+    4.211,
+    0.977
+   ],
+   "radius": 0.15
+  },
+  {
+   "type": "capsule",
+   "a": [
+    0.599,
+    4.211,
+    0.977
+   ],
+   "b": [
+    0.995,
+    5.895,
+    1.65
+   ],
+   "radius": 0.132
+  },
+  {
+   "type": "capsule",
+   "a": [
+    0.995,
+    5.895,
+    1.65
+   ],
+   "b": [
+    1.505,
+    8.0,
+    2.595
+   ],
+   "radius": 0.123
+  }
+ ]
+}

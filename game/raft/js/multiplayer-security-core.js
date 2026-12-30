@@ -4,7 +4,24 @@
 const ISLAND_WORLD = require('./island-world-core.js');
 const ISLAND_RADII = Object.freeze(ISLAND_WORLD.radii());
 const ISLAND_TREE_COUNTS = Object.freeze(ISLAND_RADII.map((_, index) => ISLAND_WORLD.treeCount(index)));
-const MAX_TREE_CUTS = ISLAND_WORLD.totalTreeCount(ISLAND_RADII.length);
+const MAX_TREE_CUTS = ISLAND_WORLD.MAX_STORED_TREE_CUTS || 65536;
+const TREE_COUNT_CACHE = new Map();
+function treeSlotLimitForIsland(index) {
+  if (TREE_COUNT_CACHE.has(index)) return TREE_COUNT_CACHE.get(index);
+  const island = ISLAND_WORLD.getIsland(index);
+  const count = island ? ISLAND_WORLD.treeCount(index) : 0;
+  if (TREE_COUNT_CACHE.size >= 4096) TREE_COUNT_CACHE.clear();
+  TREE_COUNT_CACHE.set(index, count);
+  return count;
+}
+function validTreeCutKey(key) {
+  if (typeof key !== 'string' || !/^(?:0|[1-9]\d{0,15}):(?:0|[1-9]\d{0,4})$/.test(key)) return false;
+  const separator = key.indexOf(':');
+  const island = Number(key.slice(0, separator));
+  const tree = Number(key.slice(separator + 1));
+  if (!Number.isSafeInteger(island) || !Number.isSafeInteger(tree)) return false;
+  return tree < treeSlotLimitForIsland(island);
+}
 const WEAPONS = Object.freeze({
   tangan: Object.freeze({ damage: 8, range: 2.8, cooldown: 600 }),
   parang: Object.freeze({ damage: 14, range: 3.4, cooldown: 450 }),
@@ -87,11 +104,7 @@ function validStory(value) {
     && Array.isArray(value.r) && value.r.length <= 16
     && value.r.every(flag => flag === 0 || flag === 1 || flag === true || flag === false)
     && (value.cut === undefined || (Array.isArray(value.cut) && value.cut.length <= MAX_TREE_CUTS && new Set(value.cut).size === value.cut.length
-      && value.cut.every(key => {
-        if (typeof key !== 'string' || !/^(?:[0-9]|1[0-5]):[0-9]{1,3}$/.test(key)) return false;
-        const [island, tree] = key.split(':').map(Number);
-        return island < ISLAND_RADII.length && tree < ISLAND_TREE_COUNTS[island];
-      })));
+      && value.cut.every(validTreeCutKey)));
 }
 function sameOrigin(origin, host, allowedOrigins = []) {
   if (origin == null || origin === '') return true; // CLI/native clients may omit Origin.

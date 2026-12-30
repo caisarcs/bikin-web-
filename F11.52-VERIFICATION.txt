@@ -1,0 +1,81 @@
+RAFT SURVIVAL F11.52 — VERIFICATION REPORT
+=========================================
+
+BASELINE
+--------
+raft-survival-F11.50-modular-open-world-generator-shader-fix-threejs-full.zip
+Tree source: user-uploaded raft-tree-assets.zip
+Renderer: Three.js r128
+
+IMPLEMENTED
+-----------
+- 25 user-provided GLB tree models (5 species x 5 variants).
+- Three LOD tiers per model and embedded PBR/foliage textures.
+- All 25 models included in deterministic biome selection pools.
+- Per-instance dimensions retain procedural anchor scale (not forced to one uniform scale).
+- Instanced mesh batching by model/material/LOD; no GLTFLoader, Babylon runtime or new npm dependency.
+- Dense deterministic forest clustering on lush, tropical, mangrove and oasis biome islands.
+- Denser grass, shrubs and coastal ground cover.
+- Existing tree anchor/cut keys/harvest authority retained; dynamic island cut keys validated by generated island tree-slot counts.
+- Save tree-cut entries bounded to 65,536.
+- Reduced atmospheric/weather fog; underwater fog remains intentionally strong.
+- Render distance 100–3200; defaults 1600 desktop / 900 coarse.
+- Infinite island streaming search 3600 lateral / 4200 sailing axis, keep distance 7200, max 32 loaded island scenes.
+
+ASSET VALIDATION
+----------------
+- tree-library files: 75
+- GLB files: 25
+- PNG source textures: 20
+- JSON metadata/catalog files: 26
+- Species: kelapa, pisang, mangga, beringin, bambu (5 variants each)
+- Every GLB has LOD0, LOD1, LOD2 and embedded images.
+- All 25 model names appear in the runtime biome pools.
+- `node tests/raft-tree-asset-forest.test.js`: PASS.
+
+DETERMINISTIC POPULATION SAMPLES
+--------------------------------
+Island 2 lush:      327 -> 1212 trees; 7644 grass; 845 shrubs
+Island 3 mangrove:  325 -> 1353 trees; 8527 grass; 953 shrubs
+Island 7 oasis:     326 -> 1231 trees; 10011 grass; 1124 shrubs
+Island 8 tropical:  265 -> 1061 trees; 7430 grass; 829 shrubs
+Island 10 mangrove: 352 -> 1466 trees; 9236 grass; 1027 shrubs
+
+TESTS
+-----
+90/90 test scripts passed individually after fixes, executed in three groups:
+- tests 1–30: 30/30 PASS
+- tests 31–60: 30/30 PASS (device-profiles test passed on final rerun after updating the expected new desktop default)
+- tests 61–90: 30/30 PASS
+- `tests/server-integration.test.js`: PASS standalone within group 31–60.
+- `tests/raft-tree-asset-forest.test.js`: PASS after final transform-scale / slot-map changes.
+- `tests/raft-shader-preloader.test.js`: 30 checks PASS.
+- Graphics core test: 131 checks PASS.
+
+SYNTAX
+------
+`node --check` passed for changed JavaScript modules (raft.js, graphics.js,
+graphics-core.js, raft-optimization-core.js, open-world-generator-core.js,
+open-world-streaming-core.js, foliage-core.js, tree-asset-forest.js,
+multiplayer-security-core.js, startup-auth.js and index.js).
+
+ARCHIVE PRESERVATION
+--------------------
+- F11.50 baseline: 1,185 ZIP entries (972 files).
+- F11.52 release: 1,273 ZIP entries (1,052 files), including additive files and directory entries.
+- All 1,185 baseline ZIP entries remain present; 0 baseline paths were removed.
+- 39 existing files changed for integration, runtime settings, server validation and regression updates.
+- ZIP CRC validation: PASS. Final SHA-256 sidecar verification: PASS.
+- `node_modules/`: 566 files, byte-for-byte unchanged.
+- `data/`: 4 files, byte-for-byte unchanged.
+- `backup/`: 115 files, byte-for-byte unchanged.
+- `public/`: 12 files, byte-for-byte unchanged.
+- New source tree library, loader, tests and release documentation are additive.
+
+LIMITATIONS
+-----------
+- No real-browser WebGL screenshot/shader compile was performed.
+- No physical Android Mali-G615 MC2 / PC GPU FPS, thermal, memory or battery benchmark was performed.
+- The 25 GLB models and embedded texture data were structurally inspected and integrated, but the final in-game appearance still needs visual QA on target hardware.
+- Tree population values are deterministic generated slots/instances, not per-frame visible object counts.
+- Larger render distance / denser forest can raise GPU load; performance must be measured on actual devices.

@@ -1,0 +1,153 @@
+{
+ "name": "pisang_v3_berbuah",
+ "species": "pisang",
+ "latinName": "Musa x paradisiaca",
+ "category": "tropical",
+ "variant": 3,
+ "variantName": "berbuah",
+ "seed": 2026,
+ "generatorVersion": "1.0.0",
+ "file": "trees/tropical/pisang_v3_berbuah.glb",
+ "fileBytes": 467764,
+ "units": "meter",
+ "upAxis": "Y",
+ "pivot": [
+  0,
+  0,
+  0
+ ],
+ "texturesEmbedded": true,
+ "size": {
+  "width": 4.18,
+  "height": 5.31,
+  "depth": 4.65
+ },
+ "bbox": {
+  "min": [
+   -2.222,
+   0.0,
+   -2.428
+  ],
+  "max": [
+   1.958,
+   5.313,
+   2.224
+  ]
+ },
+ "lods": [
+  {
+   "level": 0,
+   "node": "pisang_v3_berbuah_LOD0",
+   "minDistance": 0,
+   "triangles": 5555,
+   "vertices": 3968,
+   "drawCalls": 3
+  },
+  {
+   "level": 1,
+   "node": "pisang_v3_berbuah_LOD1",
+   "minDistance": 25,
+   "triangles": 1128,
+   "vertices": 981,
+   "drawCalls": 3
+  },
+  {
+   "level": 2,
+   "node": "pisang_v3_berbuah_LOD2",
+   "minDistance": 60,
+   "triangles": 212,
+   "vertices": 283,
+   "drawCalls": 3
+  }
+ ],
+ "materials": [
+  {
+   "name": "bark_pisang",
+   "roughness": 1.0,
+   "metallic": 0,
+   "doubleSided": false,
+   "alphaMode": "OPAQUE",
+   "textures": [
+    "bark_pisang_albedo.png",
+    "bark_pisang_normal.png",
+    "bark_pisang_orm.png"
+   ]
+  },
+  {
+   "name": "foliage_pisang",
+   "roughness": 0.68,
+   "metallic": 0,
+   "doubleSided": true,
+   "alphaMode": "MASK",
+   "textures": [
+    "foliage_pisang.png"
+   ]
+  },
+  {
+   "name": "plain",
+   "roughness": 0.62,
+   "metallic": 0,
+   "doubleSided": false,
+   "alphaMode": "OPAQUE",
+   "textures": []
+  }
+ ],
+ "collision": [
+  {
+   "type": "capsule",
+   "a": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "b": [
+    0.0,
+    1.676,
+    0.0
+   ],
+   "radius": 0.181
+  },
+  {
+   "type": "capsule",
+   "a": [
+    0.0,
+    1.676,
+    0.0
+   ],
+   "b": [
+    0.0,
+    3.048,
+    0.0
+   ],
+   "radius": 0.108
+  },
+  {
+   "type": "capsule",
+   "a": [
+    -0.491,
+    0.0,
+    0.446
+   ],
+   "b": [
+    -0.527,
+    1.206,
+    0.479
+   ],
+   "radius": 0.125
+  },
+  {
+   "type": "capsule",
+   "a": [
+    -0.527,
+    1.206,
+    0.479
+   ],
+   "b": [
+    -0.637,
+    2.192,
+    0.579
+   ],
+   "radius": 0.074
+  }
+ ]
+}

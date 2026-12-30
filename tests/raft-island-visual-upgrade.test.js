@@ -28,9 +28,10 @@ assert.match(raft, /new T\.InstancedMesh\(grassGeo,grassMat,scatter\.grass\.leng
 assert.match(raft, /structureColliders/);
 assert.match(raft, /resolveCircleAgainstObb\(lx,lz,box/);
 assert.match(raft, /new T\.CylinderGeometry\(radius\*\.84,radius,b\.height,9/);
-assert.match(world, /densityByBiome/);
+assert.match(world, /TREE_BASE_DENSITY/);
+assert.match(world, /TREE_TARGET_DENSITY/);
 assert.match(world, /landAreaEstimate/);
 assert.match(world, /landAreaEstimate\(index, seed\) \* 0\.00056/);
-assert.ok(startup.indexOf("'./js/foliage-core.js?v=f1144-glb-worldspace-tree-pbr-atmo-gpu-particles'") < startup.indexOf("'./js/raft.js?v=f1150-modular-open-world'"));
-assert.ok(startup.indexOf("'./js/island-collision-core.js'") < startup.indexOf("'./js/raft.js?v=f1150-modular-open-world'"));
+assert.ok(startup.indexOf("'./js/foliage-core.js?v=f1151-dense-ground-cover'") < startup.indexOf("'./js/raft.js?v=f1154-layered-forest-ecosystem-visuals'"));
+assert.ok(startup.indexOf("'./js/island-collision-core.js'") < startup.indexOf("'./js/raft.js?v=f1154-layered-forest-ecosystem-visuals'"));
 console.log('raft-island-visual-upgrade: PASS (PBR terrain/ocean, beach blend, instanced grass, organic structures and collision wiring)');

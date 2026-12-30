@@ -61,7 +61,7 @@ assert.match(loader, /namespace \|\| doc\.asset/, 'cache tekstur dibedakan per f
 assert.ok(fs.existsSync(path.join(assetDir, 'tropical-island-with-palm-trees.glb')) && fs.existsSync(path.join(assetDir, 'crescent-shaped-island.glb')), 'GLB lama tetap dipertahankan sebagai aset legacy');
 assert.doesNotMatch(startup, /island-model-loader\.js|island-model-heightmaps\.js/, 'loader dan heightmap GLB tidak ikut diunduh pada runtime procedural');
 assert.ok(startup.indexOf("'./js/procedural-noise-core.js?v=f1145-advanced-procedural-noise'") < startup.indexOf("'./js/island-world-core.js?v=f1150-modular-open-world'"), 'procedural noise dimuat sebelum core dunia');
-assert.ok(startup.indexOf("'./js/island-world-core.js?v=f1150-modular-open-world'") < startup.indexOf("'./js/raft.js?v=f1150-modular-open-world'"), 'world core dimuat sebelum gameplay');
+assert.ok(startup.indexOf("'./js/island-world-core.js?v=f1150-modular-open-world'") < startup.indexOf("'./js/raft.js?v=f1154-layered-forest-ecosystem-visuals'"), 'world core dimuat sebelum gameplay');
 assert.match(raft, /RAFT_ISLAND_MODELS_READY=Promise\.resolve\(IS\.map\(island=>\(\{index:island\.index,loaded:false,procedural:true/,'runtime island geometry is generated procedurally');
 assert.match(raft, /raftFallbackTerrain/, 'procedural terrain remains the primary terrain mesh');
 assert.match(raft, /await window\.RAFT_ISLAND_MODELS_READY/, 'prewarm waits for deterministic procedural island setup');

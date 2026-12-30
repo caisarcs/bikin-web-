@@ -217,41 +217,45 @@
     return { positions, indices, sides, levels: levels.length };
   }
 
-  function groundScatter(index, radius, coarse = false) {
-    const islandIndex = Number.isInteger(index) && index >= 0 ? index : 0;
+  function groundScatter(index, radius, coarse = false, biomeOverride) {
+    const islandIndex = Number.isSafeInteger(index) && index >= 0 ? index : 0;
     const maxRadius = Number.isFinite(radius) ? Math.max(5, radius) : 24;
+    const island = IslandWorld?.getIsland ? IslandWorld.getIsland(islandIndex) : null;
+    const biome = biomeOverride || island?.biome || 'tropical';
+    const forestBiome = biome === 'lush' || biome === 'tropical' || biome === 'mangrove' || biome === 'oasis';
     const scatterSeed = IslandWorld?.deriveIslandSeed ? IslandWorld.deriveIslandSeed(0x71A5EED, islandIndex, 0x27D4EB2D) : (0x71A5EED ^ Math.imul(islandIndex + 1, 0x27D4EB2D)) >>> 0;
     const random = makeRng(scatterSeed);
-    // Understory is deliberately instanced by the renderer: denser forests do not
-    // become hundreds of additional draw calls on mobile GPUs. Every point is
-    // checked against the same land mask used by harvestable trees/resources.
+    // Forest floors deliberately use dense, overlapping vegetation clusters.
+    // Instance batches keep the larger population inexpensive for draw calls.
     const area = IslandWorld?.landAreaEstimate ? IslandWorld.landAreaEstimate(islandIndex) : Math.PI * maxRadius * maxRadius * .68;
-    const clumps = Math.max(96, Math.round(area * (coarse ? 0.00092 : 0.00142))); 
+    const clumps = Math.max(forestBiome ? 180 : 96, Math.round(area * (forestBiome ? (coarse ? .0032 : .0050) : (coarse ? .00115 : .00175))));
     const surfaceY = (x, z) => IslandWorld?.terrainHeight ? IslandWorld.terrainHeight(islandIndex, x, z) : 1.62;
     const onGround = (x, z, minimumY = 1.6) => {
       if (IslandWorld?.isLand && !IslandWorld.isLand(islandIndex, x, z)) return false;
       return surfaceY(x, z) >= minimumY;
     };
     const grass = [], shrubs = [], beachGrass = [];
-    for (let attempt = 0; grass.length < clumps * 6 && attempt < clumps * 10; attempt++) {
+    for (let attempt = 0; grass.length < clumps * 6 && attempt < clumps * 12; attempt++) {
       const angle = random() * Math.PI * 2;
       const coast = IslandWorld?.coastRadius ? IslandWorld.coastRadius(islandIndex, angle) : maxRadius;
-      const radial = 2.8 + Math.sqrt(random()) * Math.max(2, coast * .76 - 2.8);
+      const radial = 2.8 + Math.sqrt(random()) * Math.max(2, coast * (forestBiome ? .84 : .76) - 2.8);
       const cx = Math.cos(angle) * radial, cz = Math.sin(angle) * radial;
       if (!onGround(cx, cz, 1.6)) continue;
-      const blades = 5 + (random() * 4 | 0);
+      const blades = (forestBiome ? 7 : 5) + (random() * (forestBiome ? 5 : 4) | 0);
       for (let j = 0; j < blades; j++) {
         const yaw = random() * Math.PI * 2;
-        const x = cx + (random() - .5) * .48, z = cz + (random() - .5) * .48;
+        const spread = forestBiome ? .72 : .48;
+        const x = cx + (random() - .5) * spread, z = cz + (random() - .5) * spread;
         if (!onGround(x, z, 1.6)) continue;
         grass.push({ x, y: surfaceY(x, z) + .12, z,
-          scale: .62 + random() * 1.08, yaw, lean: (random() - .5) * .62 });
+          scale: (forestBiome ? .78 : .62) + random() * (forestBiome ? 1.28 : 1.08), yaw, lean: (random() - .5) * .62 });
       }
-      if (attempt % 2 === 0) shrubs.push({ x: cx, y: surfaceY(cx, cz) + .12, z: cz,
-        scale: .62 + random() * 1.28, yaw: random() * Math.PI * 2, variant: attempt % 3 });
+      if (attempt % (forestBiome ? 1 : 2) === 0) shrubs.push({ x: cx, y: surfaceY(cx, cz) + .12, z: cz,
+        scale: (forestBiome ? .92 : .62) + random() * (forestBiome ? 1.48 : 1.28), yaw: random() * Math.PI * 2, variant: random() * 4 | 0,
+        shade: .84 + random() * .28 });
     }
     // Beach grass stays above the shoreline and never appears in the lake or sea.
-    const duneCount = Math.max(18, Math.round(maxRadius * .075));
+    const duneCount = Math.max(18, Math.round(maxRadius * (forestBiome ? .12 : .075)));
     for (let attempt = 0; beachGrass.length < duneCount && attempt < duneCount * 12; attempt++) {
       const angle = random() * Math.PI * 2;
       const coast = IslandWorld?.coastRadius ? IslandWorld.coastRadius(islandIndex, angle) : maxRadius;
@@ -261,7 +265,7 @@
       beachGrass.push({ x, y: surfaceY(x, z) + .12, z, scale: .38 + random() * .5,
         yaw: angle + (random() - .5) * .9, lean: (random() - .5) * .35 });
     }
-    return { grass, shrubs, beachGrass };
+    return { grass, shrubs, beachGrass, biome, forestBiome };
   }
 
   // Deterministic spatial buckets for trees. Trees keep their original slot identity

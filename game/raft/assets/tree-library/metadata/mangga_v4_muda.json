@@ -1,0 +1,117 @@
+{
+ "name": "mangga_v4_muda",
+ "species": "mangga",
+ "latinName": "Mangifera indica",
+ "category": "tropical",
+ "variant": 4,
+ "variantName": "muda",
+ "seed": 2026,
+ "generatorVersion": "1.0.0",
+ "file": "trees/tropical/mangga_v4_muda.glb",
+ "fileBytes": 508612,
+ "units": "meter",
+ "upAxis": "Y",
+ "pivot": [
+  0,
+  0,
+  0
+ ],
+ "texturesEmbedded": true,
+ "size": {
+  "width": 3.42,
+  "height": 3.72,
+  "depth": 3.39
+ },
+ "bbox": {
+  "min": [
+   -1.748,
+   0.0,
+   -1.567
+  ],
+  "max": [
+   1.674,
+   3.721,
+   1.824
+  ]
+ },
+ "lods": [
+  {
+   "level": 0,
+   "node": "mangga_v4_muda_LOD0",
+   "minDistance": 0,
+   "triangles": 3027,
+   "vertices": 2562,
+   "drawCalls": 2
+  },
+  {
+   "level": 1,
+   "node": "mangga_v4_muda_LOD1",
+   "minDistance": 25,
+   "triangles": 823,
+   "vertices": 786,
+   "drawCalls": 2
+  },
+  {
+   "level": 2,
+   "node": "mangga_v4_muda_LOD2",
+   "minDistance": 60,
+   "triangles": 162,
+   "vertices": 208,
+   "drawCalls": 2
+  }
+ ],
+ "materials": [
+  {
+   "name": "bark_mangga",
+   "roughness": 1.0,
+   "metallic": 0,
+   "doubleSided": false,
+   "alphaMode": "OPAQUE",
+   "textures": [
+    "bark_mangga_albedo.png",
+    "bark_mangga_normal.png",
+    "bark_mangga_orm.png"
+   ]
+  },
+  {
+   "name": "foliage_mangga",
+   "roughness": 0.68,
+   "metallic": 0,
+   "doubleSided": true,
+   "alphaMode": "MASK",
+   "textures": [
+    "foliage_mangga.png"
+   ]
+  }
+ ],
+ "collision": [
+  {
+   "type": "capsule",
+   "a": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "b": [
+    0.015,
+    0.605,
+    -0.017
+   ],
+   "radius": 0.109
+  },
+  {
+   "type": "capsule",
+   "a": [
+    0.015,
+    0.605,
+    -0.017
+   ],
+   "b": [
+    0.089,
+    1.1,
+    0.069
+   ],
+   "radius": 0.082
+  }
+ ]
+}

@@ -1,0 +1,243 @@
+{
+ "name": "beringin_v5_tua_banyak_batang",
+ "species": "beringin",
+ "latinName": "Ficus benjamina",
+ "category": "tropical",
+ "variant": 5,
+ "variantName": "tua_banyak_batang",
+ "seed": 2026,
+ "generatorVersion": "1.0.0",
+ "file": "trees/tropical/beringin_v5_tua_banyak_batang.glb",
+ "fileBytes": 847728,
+ "units": "meter",
+ "upAxis": "Y",
+ "pivot": [
+  0,
+  0,
+  0
+ ],
+ "texturesEmbedded": true,
+ "size": {
+  "width": 18.74,
+  "height": 12.97,
+  "depth": 19.67
+ },
+ "bbox": {
+  "min": [
+   -9.35,
+   0.0,
+   -10.248
+  ],
+  "max": [
+   9.395,
+   12.974,
+   9.426
+  ]
+ },
+ "lods": [
+  {
+   "level": 0,
+   "node": "beringin_v5_tua_banyak_batang_LOD0",
+   "minDistance": 0,
+   "triangles": 10114,
+   "vertices": 9332,
+   "drawCalls": 2
+  },
+  {
+   "level": 1,
+   "node": "beringin_v5_tua_banyak_batang_LOD1",
+   "minDistance": 25,
+   "triangles": 2657,
+   "vertices": 2909,
+   "drawCalls": 2
+  },
+  {
+   "level": 2,
+   "node": "beringin_v5_tua_banyak_batang_LOD2",
+   "minDistance": 60,
+   "triangles": 642,
+   "vertices": 862,
+   "drawCalls": 2
+  }
+ ],
+ "materials": [
+  {
+   "name": "bark_beringin",
+   "roughness": 1.0,
+   "metallic": 0,
+   "doubleSided": false,
+   "alphaMode": "OPAQUE",
+   "textures": [
+    "bark_beringin_albedo.png",
+    "bark_beringin_normal.png",
+    "bark_beringin_orm.png"
+   ]
+  },
+  {
+   "name": "foliage_beringin",
+   "roughness": 0.68,
+   "metallic": 0,
+   "doubleSided": true,
+   "alphaMode": "MASK",
+   "textures": [
+    "foliage_beringin.png"
+   ]
+  }
+ ],
+ "collision": [
+  {
+   "type": "capsule",
+   "a": [
+    0,
+    0,
+    0
+   ],
+   "b": [
+    0.17,
+    4.57,
+    -0.067
+   ],
+   "radius": 1.235
+  },
+  {
+   "type": "capsule",
+   "a": [
+    1.764,
+    0.0,
+    -0.545
+   ],
+   "b": [
+    1.975,
+    6.236,
+    -0.483
+   ],
+   "radius": 0.132
+  },
+  {
+   "type": "capsule",
+   "a": [
+    1.837,
+    0.0,
+    1.717
+   ],
+   "b": [
+    1.768,
+    6.383,
+    1.698
+   ],
+   "radius": 0.142
+  },
+  {
+   "type": "capsule",
+   "a": [
+    -0.464,
+    0.0,
+    1.934
+   ],
+   "b": [
+    -0.398,
+    6.005,
+    2.015
+   ],
+   "radius": 0.189
+  },
+  {
+   "type": "capsule",
+   "a": [
+    -3.132,
+    0.0,
+    2.364
+   ],
+   "b": [
+    -2.941,
+    7.391,
+    2.364
+   ],
+   "radius": 0.132
+  },
+  {
+   "type": "capsule",
+   "a": [
+    -2.288,
+    0.0,
+    0.207
+   ],
+   "b": [
+    -2.138,
+    6.294,
+    0.077
+   ],
+   "radius": 0.112
+  },
+  {
+   "type": "capsule",
+   "a": [
+    -2.436,
+    0.0,
+    -1.551
+   ],
+   "b": [
+    -2.468,
+    6.828,
+    -1.769
+   ],
+   "radius": 0.191
+  },
+  {
+   "type": "capsule",
+   "a": [
+    0.79,
+    0.0,
+    -3.348
+   ],
+   "b": [
+    0.659,
+    7.438,
+    -3.56
+   ],
+   "radius": 0.197
+  },
+  {
+   "type": "capsule",
+   "a": [
+    2.607,
+    0.0,
+    -2.853
+   ],
+   "b": [
+    2.629,
+    6.741,
+    -2.78
+   ],
+   "radius": 0.126
+  },
+  {
+   "type": "capsule",
+   "a": [
+    3.282,
+    0.0,
+    -0.837
+   ],
+   "b": [
+    3.439,
+    7.414,
+    -0.841
+   ],
+   "radius": 0.199
+  },
+  {
+   "type": "capsule",
+   "a": [
+    2.212,
+    0.0,
+    1.944
+   ],
+   "b": [
+    2.082,
+    6.802,
+    2.021
+   ],
+   "radius": 0.18
+  }
+ ]
+}

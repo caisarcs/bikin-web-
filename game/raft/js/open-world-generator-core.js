@@ -14,6 +14,8 @@
   const SHAPE_CACHE = new Map();
   const TREE_LAYOUT_CACHE = new Map();
   const INFINITE_CELL_SIZE = 1450;
+  // Persistent harvested-tree keys are bounded so multiplayer saves remain finite even in an unlimited world.
+  const MAX_STORED_TREE_CUTS = 65536;
   const INFINITE_ID_BASE = 16;
   const INFINITE_START_CELL = 18;
   const INFINITE_OCCUPANCY = 0.76;
@@ -167,7 +169,7 @@
     const cell = unpairCell(index);
     return cell ? infiniteIslandForCell(cell.cellX, cell.cellD, seed) : null;
   }
-  function nearbyInfiniteIslands(centerX, centerDistance, rangeX = 2600, rangeD = 3200, seed = DEFAULT_SEED) {
+  function nearbyInfiniteIslands(centerX, centerDistance, rangeX = 5200, rangeD = 5800, seed = DEFAULT_SEED) {
     const x = Number(centerX), d = Number(centerDistance), rx = Number(rangeX), rd = Number(rangeD);
     if (![x, d, rx, rd].every(Number.isFinite) || rx < 0 || rd < 0) return [];
     const minX = Math.max(-1000000, Math.floor((x - rx) / INFINITE_CELL_SIZE));
@@ -560,13 +562,32 @@
     urban: Object.freeze(['broadleaf', 'hardwood']),
     oasis: Object.freeze(['palm', 'palm', 'broadleaf'])
   });
+  // Model selections are deterministic and capped to a small per-biome pool so
+  // each island shows several real tree species without exploding draw calls.
+  const TREE_ASSET_POOLS = Object.freeze({
+    tropical: Object.freeze(['kelapa_v1_tegak','kelapa_v2_miring','kelapa_v3_melengkung_pantai','kelapa_v5_tua_tinggi','mangga_v2_menyebar','mangga_v3_tegak','pisang_v1_tunggal','pisang_v2_rumpun','pisang_v3_berbuah','beringin_v3_lebar_rendah','beringin_v4_muda']),
+    lush: Object.freeze(['beringin_v1_klasik','beringin_v2_akar_gantung_lebat','beringin_v3_lebar_rendah','beringin_v4_muda','beringin_v5_tua_banyak_batang','mangga_v1_bulat','mangga_v2_menyebar','mangga_v5_tua_berbuah','pisang_v5_rumpun_lebat','bambu_v2_rapat_tinggi','bambu_v5_betung_besar']),
+    mangrove: Object.freeze(['beringin_v2_akar_gantung_lebat','beringin_v5_tua_banyak_batang','bambu_v2_rapat_tinggi','bambu_v3_menyebar_melengkung','bambu_v5_betung_besar','kelapa_v3_melengkung_pantai','pisang_v1_tunggal','pisang_v2_rumpun','pisang_v5_rumpun_lebat','mangga_v2_menyebar']),
+    oasis: Object.freeze(['kelapa_v1_tegak','kelapa_v2_miring','kelapa_v3_melengkung_pantai','kelapa_v5_tua_tinggi','mangga_v1_bulat','mangga_v3_tegak','mangga_v5_tua_berbuah','pisang_v2_rumpun','bambu_v4_muda']),
+    coral: Object.freeze(['kelapa_v2_miring','kelapa_v3_melengkung_pantai','kelapa_v5_tua_tinggi','bambu_v4_muda','mangga_v4_muda','pisang_v4_muda']),
+    rocky: Object.freeze(['kelapa_v3_melengkung_pantai','kelapa_v4_muda','bambu_v4_muda','mangga_v4_muda']),
+    wreck: Object.freeze(['kelapa_v4_muda','kelapa_v5_tua_tinggi','mangga_v4_muda','pisang_v4_muda']),
+    urban: Object.freeze(['bambu_v1_rumpun_sedang','bambu_v2_rapat_tinggi','mangga_v4_muda','kelapa_v4_muda']),
+    cold: Object.freeze([])
+  });
+  const TREE_BASE_DENSITY = Object.freeze({ tropical: 0.00090, rocky: 0.00072, mangrove: 0.00096, coral: 0.00068,
+    lush: 0.00108, cold: 0.00074, wreck: 0.00076, urban: 0.00064, oasis: 0.00082 });
+  const TREE_TARGET_DENSITY = Object.freeze({ tropical: 0.00415, rocky: 0.00092, mangrove: 0.00465, coral: 0.00092,
+    lush: 0.00465, cold: 0.00092, wreck: 0.00094, urban: 0.00080, oasis: 0.00370 });
+  function baseTreeCount(index, seed = DEFAULT_SEED) {
+    const island = getIsland(index, seed);
+    if (!island) return 0;
+    return Math.max(24, Math.round(landAreaEstimate(index, seed) * (TREE_BASE_DENSITY[island.biome] || 0.00062)));
+  }
   function treeCount(index, seed = DEFAULT_SEED) {
     const island = getIsland(index, seed);
     if (!island) return 0;
-    const densityByBiome = { tropical: 0.00090, rocky: 0.00072, mangrove: 0.00096, coral: 0.00068,
-      lush: 0.00108, cold: 0.00074, wreck: 0.00076, urban: 0.00064, oasis: 0.00082 };
-    const area = landAreaEstimate(index, seed);
-    return Math.max(24, Math.round(area * (densityByBiome[island.biome] || 0.00062)));
+    return Math.max(24, Math.round(landAreaEstimate(index, seed) * (TREE_TARGET_DENSITY[island.biome] || 0.00062)));
   }
   function treeLayout(index, seed = DEFAULT_SEED) {
     const island = getIsland(index, seed);
@@ -574,8 +595,17 @@
     const cacheKey = `${Number(seed) >>> 0}:${index}`;
     if (TREE_LAYOUT_CACHE.has(cacheKey)) return TREE_LAYOUT_CACHE.get(cacheKey);
     const random = rng(deriveIslandSeed(seed, index, 0x27d4eb2d));
-    const count = treeCount(index, seed), pool = TREES_BY_BIOME[island.biome] || TREES_BY_BIOME.tropical, rows = [];
-    for (let attempt = 0; rows.length < count && attempt < count * 96; attempt++) {
+    const baseCount = baseTreeCount(index, seed), targetCount = treeCount(index, seed), extraCount = Math.max(0, targetCount - baseCount),
+      pool = TREES_BY_BIOME[island.biome] || TREES_BY_BIOME.tropical,
+      assetPool = TREE_ASSET_POOLS[island.biome] || [], rows = [];
+    const assetForSlot = slot => {
+      if (!assetPool.length) return null;
+      const selection = deriveIslandSeed(seed, index, (0xA5537 + Math.imul(slot + 1, 0x9e3779b1)) >>> 0) >>> 0;
+      return assetPool[selection % assetPool.length];
+    };
+    // Keep every F11.50 tree slot at the exact same position and species.
+    // New dense-forest slots are appended separately, so existing harvested IDs do not shift.
+    for (let attempt = 0; rows.length < baseCount && attempt < baseCount * 96; attempt++) {
       const angle = random() * Math.PI * 2;
       const radius = coastRadius(index, angle, seed) * (0.18 + Math.sqrt(random()) * 0.66);
       const x = Math.cos(angle) * radius, z = Math.sin(angle) * radius;
@@ -585,10 +615,54 @@
       const groundY = terrainHeight(index, x, z, seed);
       if (groundY < 2.4 || (habitat && habitat.slope > .86)) continue;
       const treeHeight = 6.4 + random() * 7.4, treeScale = 0.78 + random() * 0.92;
+      const slot = rows.length;
       rows.push(Object.freeze({ angle: Number(angle.toFixed(6)), radius: Number(radius.toFixed(4)), groundY: Number(groundY.toFixed(4)),
         normalX: 0, normalY: 1, normalZ: 0,
         height: Number(treeHeight.toFixed(4)), scale: Number(treeScale.toFixed(4)),
-        species: pool[Math.floor(random() * pool.length)] }));
+        species: pool[Math.floor(random() * pool.length)], assetName: assetForSlot(slot) }));
+    }
+    if (extraCount > 0) {
+      const extraRandom = rng(deriveIslandSeed(seed, index, 0xF07E57A1));
+      const forestBiome = island.biome === 'lush' || island.biome === 'tropical' || island.biome === 'mangrove' || island.biome === 'oasis';
+      const centers = [];
+      if (forestBiome) {
+        const desiredCenters = Math.max(8, Math.min(22, Math.round(island.radius / 36)));
+        for (let attempt = 0; centers.length < desiredCenters && attempt < desiredCenters * 36; attempt++) {
+          const a = extraRandom() * Math.PI * 2;
+          const r = coastRadius(index, a, seed) * (0.22 + Math.sqrt(extraRandom()) * 0.57);
+          const x = Math.cos(a) * r, z = Math.sin(a) * r;
+          if (!isLand(index, x, z, seed)) continue;
+          const y = terrainHeight(index, x, z, seed);
+          const h = NOISE && NOISE.sample ? NOISE.sample(x, z, deriveIslandSeed(seed, index, 0xF07E57A1), island.biome) : null;
+          if (y < 1.85 || (h && h.slope > .9)) continue;
+          centers.push({ x, z, radius: Math.max(54, Math.min(156, island.radius * (0.17 + extraRandom() * 0.11))) });
+        }
+      }
+      for (let attempt = 0; rows.length < targetCount && attempt < extraCount * 140; attempt++) {
+        let x, z, angle, radius;
+        if (forestBiome && centers.length && extraRandom() < .88) {
+          const center = centers[Math.floor(extraRandom() * centers.length)];
+          const theta = extraRandom() * Math.PI * 2, spread = Math.sqrt(extraRandom()) * center.radius;
+          x = center.x + Math.cos(theta) * spread;
+          z = center.z + Math.sin(theta) * spread;
+          radius = Math.hypot(x, z); angle = Math.atan2(z, x);
+        } else {
+          angle = extraRandom() * Math.PI * 2;
+          radius = coastRadius(index, angle, seed) * (0.18 + Math.sqrt(extraRandom()) * 0.66);
+          x = Math.cos(angle) * radius; z = Math.sin(angle) * radius;
+        }
+        if (!isLand(index, x, z, seed)) continue;
+        const habitat = NOISE && NOISE.sample ? NOISE.sample(x, z, deriveIslandSeed(seed, index, 0xF07E57A1), island.biome) : null;
+        if (habitat && extraRandom() > (forestBiome ? 0.78 + habitat.density * 0.18 : 0.67 + habitat.density * 0.25)) continue;
+        const groundY = terrainHeight(index, x, z, seed);
+        if (groundY < (forestBiome ? 1.85 : 2.4) || (habitat && habitat.slope > (forestBiome ? .9 : .86))) continue;
+        const treeHeight = 6.4 + extraRandom() * 7.4, treeScale = 0.78 + extraRandom() * 0.92;
+        const slot = rows.length;
+        rows.push(Object.freeze({ angle: Number(angle.toFixed(6)), radius: Number(radius.toFixed(4)), groundY: Number(groundY.toFixed(4)),
+          normalX: 0, normalY: 1, normalZ: 0,
+          height: Number(treeHeight.toFixed(4)), scale: Number(treeScale.toFixed(4)),
+          species: pool[Math.floor(extraRandom() * pool.length)], assetName: assetForSlot(slot) }));
+      }
     }
     const result = Object.freeze(rows);
     return cacheSet(TREE_LAYOUT_CACHE, cacheKey, result, 96);
@@ -657,7 +731,7 @@
     return !!island && Number.isFinite(distance) && Number.isFinite(margin) && margin >= 0
       && Math.abs(distance - island.distance) <= island.radius + margin;
   }
-  const api = Object.freeze({ DEFAULT_SEED, LAND_FORMS, WORLD_DISTANCE_SCALE, ROUTE_SPACING_SCALE, ISLAND_RADIUS_SCALE, ACTIVE_ISLAND_COUNT, BASE_STORY, STORY, BIOMES, LAKES, EXTRA_DISTANCE, EXTRA_NAMES, EXTRA_BIOMES, TREES_BY_BIOME,
+  const api = Object.freeze({ DEFAULT_SEED, LAND_FORMS, MAX_STORED_TREE_CUTS, WORLD_DISTANCE_SCALE, ROUTE_SPACING_SCALE, ISLAND_RADIUS_SCALE, ACTIVE_ISLAND_COUNT, BASE_STORY, STORY, BIOMES, LAKES, EXTRA_DISTANCE, EXTRA_NAMES, EXTRA_BIOMES, TREES_BY_BIOME, TREE_ASSET_POOLS, baseTreeCount,
     INFINITE_CELL_SIZE, INFINITE_ID_BASE, INFINITE_START_CELL, INFINITE_OCCUPANCY, INFINITE_MAX_CELL, INFINITE_WORLD_LIMIT, generateExtras, allIslands, getIsland, pairCell, unpairCell, infiniteIslandForCell, nearbyInfiniteIslands, radii, islandShape, coastRadius, landAreaEstimate, totalTreeCount, dockClearance, dockingProgress, migrateStory, legacyRadii, landscapeLayout, lakeInfo, isLake, terrainHeight, sampleModelHeight, isLand, cacheOffsets, cacheReward, treeCount, treeLayout, rockLayout, floraLayout, FLORA_BY_BIOME, routeOrder, adjacentIslands, withinTravelWindow, hashSeed, deriveIslandSeed, modelShapeFactors, deformModelPoint });
   root.RAFT_OPEN_WORLD_GENERATOR = api;
   if (typeof module === 'object' && module.exports) module.exports = api;

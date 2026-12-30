@@ -66,7 +66,7 @@ assert.match(graphics, /refreshPbr: applyPbrMaterials/);
 assert.match(raft, /refreshPbr\?\.\(\)/);
 assert.match(graphics, /const pbrSummary = applyPbrMaterials\(\)/);
 assert.ok(startup.indexOf("'./js/procedural-noise-core.js?v=f1145-advanced-procedural-noise'") < startup.indexOf("./js/pbr-core.js?v=f1147-advanced-bump-mapping"), 'Noise core dimuat sebelum PBR height generator');
-assert.ok(startup.indexOf("'./js/pbr-core.js?v=f1147-advanced-bump-mapping'") < startup.indexOf("./js/graphics.js?v=f1147-advanced-bump-mapping"), 'PBR core dimuat sebelum graphics bridge');
+assert.ok(startup.indexOf("'./js/pbr-core.js?v=f1147-advanced-bump-mapping'") < startup.indexOf("./js/graphics.js?v=f1153-soft-fog-4800"), 'PBR core dimuat sebelum graphics bridge');
 assert.ok(startup.indexOf('softbox-key-light.js') < startup.indexOf('./js/graphics.js'), 'Softbox rig dimuat sebelum graphics bridge');
 assert.match(raft, /new T\.MeshPhysicalMaterial/);
 assert.match(raft, /raft-ocean-water-'\+channel/);

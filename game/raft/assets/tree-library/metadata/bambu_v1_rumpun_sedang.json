@@ -1,0 +1,111 @@
+{
+ "name": "bambu_v1_rumpun_sedang",
+ "species": "bambu",
+ "latinName": "Bambusa vulgaris",
+ "category": "tropical",
+ "variant": 1,
+ "variantName": "rumpun_sedang",
+ "seed": 2026,
+ "generatorVersion": "1.0.0",
+ "file": "trees/tropical/bambu_v1_rumpun_sedang.glb",
+ "fileBytes": 661792,
+ "units": "meter",
+ "upAxis": "Y",
+ "pivot": [
+  0,
+  0,
+  0
+ ],
+ "texturesEmbedded": true,
+ "size": {
+  "width": 4.57,
+  "height": 8.24,
+  "depth": 4.5
+ },
+ "bbox": {
+  "min": [
+   -2.188,
+   0.0,
+   -2.481
+  ],
+  "max": [
+   2.379,
+   8.236,
+   2.024
+  ]
+ },
+ "lods": [
+  {
+   "level": 0,
+   "node": "bambu_v1_rumpun_sedang_LOD0",
+   "minDistance": 0,
+   "triangles": 11746,
+   "vertices": 8871,
+   "drawCalls": 3
+  },
+  {
+   "level": 1,
+   "node": "bambu_v1_rumpun_sedang_LOD1",
+   "minDistance": 25,
+   "triangles": 1046,
+   "vertices": 1015,
+   "drawCalls": 2
+  },
+  {
+   "level": 2,
+   "node": "bambu_v1_rumpun_sedang_LOD2",
+   "minDistance": 60,
+   "triangles": 428,
+   "vertices": 450,
+   "drawCalls": 2
+  }
+ ],
+ "materials": [
+  {
+   "name": "bark_bambu",
+   "roughness": 1.0,
+   "metallic": 0,
+   "doubleSided": false,
+   "alphaMode": "OPAQUE",
+   "textures": [
+    "bark_bambu_albedo.png",
+    "bark_bambu_normal.png",
+    "bark_bambu_orm.png"
+   ]
+  },
+  {
+   "name": "foliage_bambu",
+   "roughness": 0.68,
+   "metallic": 0,
+   "doubleSided": true,
+   "alphaMode": "MASK",
+   "textures": [
+    "foliage_bambu.png"
+   ]
+  },
+  {
+   "name": "plain",
+   "roughness": 0.62,
+   "metallic": 0,
+   "doubleSided": false,
+   "alphaMode": "OPAQUE",
+   "textures": []
+  }
+ ],
+ "collision": [
+  {
+   "type": "capsule",
+   "a": [
+    0,
+    0,
+    0
+   ],
+   "b": [
+    0,
+    4.68,
+    0
+   ],
+   "radius": 0.6
+  }
+ ]
+}

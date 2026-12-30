@@ -1,0 +1,187 @@
+{
+ "name": "beringin_v3_lebar_rendah",
+ "species": "beringin",
+ "latinName": "Ficus benjamina",
+ "category": "tropical",
+ "variant": 3,
+ "variantName": "lebar_rendah",
+ "seed": 2026,
+ "generatorVersion": "1.0.0",
+ "file": "trees/tropical/beringin_v3_lebar_rendah.glb",
+ "fileBytes": 813488,
+ "units": "meter",
+ "upAxis": "Y",
+ "pivot": [
+  0,
+  0,
+  0
+ ],
+ "texturesEmbedded": true,
+ "size": {
+  "width": 20.12,
+  "height": 9.43,
+  "depth": 20.12
+ },
+ "bbox": {
+  "min": [
+   -10.493,
+   0.0,
+   -10.142
+  ],
+  "max": [
+   9.623,
+   9.429,
+   9.975
+  ]
+ },
+ "lods": [
+  {
+   "level": 0,
+   "node": "beringin_v3_lebar_rendah_LOD0",
+   "minDistance": 0,
+   "triangles": 9429,
+   "vertices": 8743,
+   "drawCalls": 2
+  },
+  {
+   "level": 1,
+   "node": "beringin_v3_lebar_rendah_LOD1",
+   "minDistance": 25,
+   "triangles": 2543,
+   "vertices": 2779,
+   "drawCalls": 2
+  },
+  {
+   "level": 2,
+   "node": "beringin_v3_lebar_rendah_LOD2",
+   "minDistance": 60,
+   "triangles": 573,
+   "vertices": 775,
+   "drawCalls": 2
+  }
+ ],
+ "materials": [
+  {
+   "name": "bark_beringin",
+   "roughness": 1.0,
+   "metallic": 0,
+   "doubleSided": false,
+   "alphaMode": "OPAQUE",
+   "textures": [
+    "bark_beringin_albedo.png",
+    "bark_beringin_normal.png",
+    "bark_beringin_orm.png"
+   ]
+  },
+  {
+   "name": "foliage_beringin",
+   "roughness": 0.68,
+   "metallic": 0,
+   "doubleSided": true,
+   "alphaMode": "MASK",
+   "textures": [
+    "foliage_beringin.png"
+   ]
+  }
+ ],
+ "collision": [
+  {
+   "type": "capsule",
+   "a": [
+    0,
+    0,
+    0
+   ],
+   "b": [
+    -0.179,
+    3.199,
+    0.167
+   ],
+   "radius": 0.95
+  },
+  {
+   "type": "capsule",
+   "a": [
+    3.877,
+    0.0,
+    -0.688
+   ],
+   "b": [
+    3.772,
+    5.031,
+    -0.801
+   ],
+   "radius": 0.08
+  },
+  {
+   "type": "capsule",
+   "a": [
+    1.792,
+    0.0,
+    1.273
+   ],
+   "b": [
+    1.678,
+    4.169,
+    1.374
+   ],
+   "radius": 0.095
+  },
+  {
+   "type": "capsule",
+   "a": [
+    0.399,
+    0.0,
+    2.6
+   ],
+   "b": [
+    0.255,
+    4.449,
+    2.323
+   ],
+   "radius": 0.131
+  },
+  {
+   "type": "capsule",
+   "a": [
+    -0.929,
+    0.0,
+    2.034
+   ],
+   "b": [
+    -0.98,
+    4.347,
+    2.076
+   ],
+   "radius": 0.149
+  },
+  {
+   "type": "capsule",
+   "a": [
+    -2.53,
+    0.0,
+    0.039
+   ],
+   "b": [
+    -2.265,
+    4.216,
+    0.214
+   ],
+   "radius": 0.159
+  },
+  {
+   "type": "capsule",
+   "a": [
+    -2.45,
+    0.0,
+    -1.302
+   ],
+   "b": [
+    -2.629,
+    4.511,
+    -1.107
+   ],
+   "radius": 0.096
+  }
+ ]
+}

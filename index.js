@@ -962,6 +962,7 @@ function msg(c, t) {
       if (m.s.r[islandIndex] && !next.r[islandIndex]) { next.r[islandIndex] = 1; changed = true; }
       const prefix = islandIndex + ':';
       for (const key of (m.s.cut || [])) {
+        if (next.cut.length >= MPSEC.MAX_TREE_CUTS) break;
         if (key.startsWith(prefix) && !next.cut.includes(key)) { next.cut.push(key); changed = true; }
       }
       if (changed) { world.s = next; save(); bc({ t: 'S', s: next }, c); clearAdminDockIfDiscovered(next); }

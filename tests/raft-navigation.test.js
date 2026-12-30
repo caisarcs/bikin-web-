@@ -11,14 +11,14 @@ const validator = require('../game/raft/js/server-validation-core.js');
 
 assert.match(html, /startup-auth\.js/, 'bootstrap auth menjadi gerbang pemuatan modul');
 const moduleOrder = Array.from(startup.matchAll(/[\"'](\.\/js\/[^\"']+|\.\/assets\/vendor\/[^\"']+|\.\/shaders\/[^\"']+)[\"']/g), m => m[1]);
-assert.ok(moduleOrder.indexOf('./js/navigation-core.js?v=f1150-modular-open-world') < moduleOrder.indexOf('./js/raft.js?v=f1150-modular-open-world'), 'navigation core dimuat sebelum raft');
+assert.ok(moduleOrder.indexOf('./js/navigation-core.js?v=f1150-modular-open-world') < moduleOrder.indexOf('./js/raft.js?v=f1154-layered-forest-ecosystem-visuals'), 'navigation core dimuat sebelum raft');
 assert.match(raft, /j===0\?[\s\S]*PETA NAVIGASI DIPEROLEH/, 'peta diberikan saat pulau cerita pertama ditemukan');
 assert.match(raft, /publishStory\(\);saveGame\(true\);if\(j===0\)refreshMapAccess/, 'hadiah peta dan penemuan pulau langsung disimpan');
 assert.match(raft, /id='raftMapButton'/, 'tombol peta tersedia di UI');
 assert.match(raft, /getElementById\('tp'\)\?\.appendChild\(mapButton\)/, 'tombol peta menjadi anak toolbar utama');
 assert.match(css, /#tp #raftMapButton\{[^}]*grid-row:4/, 'tombol peta berada di baris keempat dan tidak menimpa ikon toolbar');
 assert.match(raft, /e\.code==='KeyM'[\s\S]*openMap\(\)/, 'peta dapat dibuka dengan M');
-assert.match(raft, /maxD=centerD\+5200/, 'peta menampilkan radius lokal yang mengikuti posisi pemain');
+assert.match(raft, /maxD=centerD\+6200/, 'peta menampilkan radius lokal yang mengikuti posisi pemain');
 assert.match(raft, /const setCourse=x=>[\s\S]*publishStory\(\)/, 'perubahan haluan disimpan dan disinkronkan');
 assert.match(raft, /Belok kiri[\s\S]*Belok kanan[\s\S]*Haluan tengah/, 'panel roda kemudi punya kontrol arah');
 assert.match(raft, /Perahu Kecil[\s\S]*once:true/, 'perahu hanya dapat dibangun sekali');

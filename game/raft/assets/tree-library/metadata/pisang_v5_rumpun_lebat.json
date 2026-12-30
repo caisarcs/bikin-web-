@@ -1,0 +1,237 @@
+{
+ "name": "pisang_v5_rumpun_lebat",
+ "species": "pisang",
+ "latinName": "Musa x paradisiaca",
+ "category": "tropical",
+ "variant": 5,
+ "variantName": "rumpun_lebat",
+ "seed": 2026,
+ "generatorVersion": "1.0.0",
+ "file": "trees/tropical/pisang_v5_rumpun_lebat.glb",
+ "fileBytes": 648160,
+ "units": "meter",
+ "upAxis": "Y",
+ "pivot": [
+  0,
+  0,
+  0
+ ],
+ "texturesEmbedded": true,
+ "size": {
+  "width": 3.78,
+  "height": 5.25,
+  "depth": 4.14
+ },
+ "bbox": {
+  "min": [
+   -2.081,
+   0.0,
+   -2.125
+  ],
+  "max": [
+   1.703,
+   5.252,
+   2.017
+  ]
+ },
+ "lods": [
+  {
+   "level": 0,
+   "node": "pisang_v5_rumpun_lebat_LOD0",
+   "minDistance": 0,
+   "triangles": 10035,
+   "vertices": 7072,
+   "drawCalls": 3
+  },
+  {
+   "level": 1,
+   "node": "pisang_v5_rumpun_lebat_LOD1",
+   "minDistance": 25,
+   "triangles": 2054,
+   "vertices": 1748,
+   "drawCalls": 3
+  },
+  {
+   "level": 2,
+   "node": "pisang_v5_rumpun_lebat_LOD2",
+   "minDistance": 60,
+   "triangles": 392,
+   "vertices": 491,
+   "drawCalls": 3
+  }
+ ],
+ "materials": [
+  {
+   "name": "bark_pisang",
+   "roughness": 1.0,
+   "metallic": 0,
+   "doubleSided": false,
+   "alphaMode": "OPAQUE",
+   "textures": [
+    "bark_pisang_albedo.png",
+    "bark_pisang_normal.png",
+    "bark_pisang_orm.png"
+   ]
+  },
+  {
+   "name": "foliage_pisang",
+   "roughness": 0.68,
+   "metallic": 0,
+   "doubleSided": true,
+   "alphaMode": "MASK",
+   "textures": [
+    "foliage_pisang.png"
+   ]
+  },
+  {
+   "name": "plain",
+   "roughness": 0.62,
+   "metallic": 0,
+   "doubleSided": false,
+   "alphaMode": "OPAQUE",
+   "textures": []
+  }
+ ],
+ "collision": [
+  {
+   "type": "capsule",
+   "a": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "b": [
+    0.0,
+    1.505,
+    0.0
+   ],
+   "radius": 0.158
+  },
+  {
+   "type": "capsule",
+   "a": [
+    0.0,
+    1.505,
+    0.0
+   ],
+   "b": [
+    0.0,
+    2.737,
+    0.0
+   ],
+   "radius": 0.094
+  },
+  {
+   "type": "capsule",
+   "a": [
+    -0.39,
+    0.0,
+    0.582
+   ],
+   "b": [
+    -0.412,
+    1.01,
+    0.617
+   ],
+   "radius": 0.111
+  },
+  {
+   "type": "capsule",
+   "a": [
+    -0.412,
+    1.01,
+    0.617
+   ],
+   "b": [
+    -0.481,
+    1.837,
+    0.72
+   ],
+   "radius": 0.066
+  },
+  {
+   "type": "capsule",
+   "a": [
+    0.067,
+    0.0,
+    -0.444
+   ],
+   "b": [
+    0.074,
+    1.173,
+    -0.491
+   ],
+   "radius": 0.12
+  },
+  {
+   "type": "capsule",
+   "a": [
+    0.074,
+    1.173,
+    -0.491
+   ],
+   "b": [
+    0.096,
+    2.133,
+    -0.633
+   ],
+   "radius": 0.071
+  },
+  {
+   "type": "capsule",
+   "a": [
+    0.212,
+    0.0,
+    0.503
+   ],
+   "b": [
+    0.226,
+    0.902,
+    0.537
+   ],
+   "radius": 0.092
+  },
+  {
+   "type": "capsule",
+   "a": [
+    0.226,
+    0.902,
+    0.537
+   ],
+   "b": [
+    0.269,
+    1.641,
+    0.639
+   ],
+   "radius": 0.055
+  },
+  {
+   "type": "capsule",
+   "a": [
+    -0.638,
+    0.0,
+    -0.196
+   ],
+   "b": [
+    -0.674,
+    0.915,
+    -0.207
+   ],
+   "radius": 0.093
+  },
+  {
+   "type": "capsule",
+   "a": [
+    -0.674,
+    0.915,
+    -0.207
+   ],
+   "b": [
+    -0.781,
+    1.663,
+    -0.24
+   ],
+   "radius": 0.055
+  }
+ ]
+}

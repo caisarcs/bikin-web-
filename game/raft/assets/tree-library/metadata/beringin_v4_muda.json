@@ -1,0 +1,103 @@
+{
+ "name": "beringin_v4_muda",
+ "species": "beringin",
+ "latinName": "Ficus benjamina",
+ "category": "tropical",
+ "variant": 4,
+ "variantName": "muda",
+ "seed": 2026,
+ "generatorVersion": "1.0.0",
+ "file": "trees/tropical/beringin_v4_muda.glb",
+ "fileBytes": 515428,
+ "units": "meter",
+ "upAxis": "Y",
+ "pivot": [
+  0,
+  0,
+  0
+ ],
+ "texturesEmbedded": true,
+ "size": {
+  "width": 6.51,
+  "height": 5.16,
+  "depth": 6.42
+ },
+ "bbox": {
+  "min": [
+   -3.293,
+   0.0,
+   -3.116
+  ],
+  "max": [
+   3.213,
+   5.16,
+   3.303
+  ]
+ },
+ "lods": [
+  {
+   "level": 0,
+   "node": "beringin_v4_muda_LOD0",
+   "minDistance": 0,
+   "triangles": 4465,
+   "vertices": 3579,
+   "drawCalls": 2
+  },
+  {
+   "level": 1,
+   "node": "beringin_v4_muda_LOD1",
+   "minDistance": 25,
+   "triangles": 1341,
+   "vertices": 1229,
+   "drawCalls": 2
+  },
+  {
+   "level": 2,
+   "node": "beringin_v4_muda_LOD2",
+   "minDistance": 60,
+   "triangles": 247,
+   "vertices": 293,
+   "drawCalls": 2
+  }
+ ],
+ "materials": [
+  {
+   "name": "bark_beringin",
+   "roughness": 1.0,
+   "metallic": 0,
+   "doubleSided": false,
+   "alphaMode": "OPAQUE",
+   "textures": [
+    "bark_beringin_albedo.png",
+    "bark_beringin_normal.png",
+    "bark_beringin_orm.png"
+   ]
+  },
+  {
+   "name": "foliage_beringin",
+   "roughness": 0.68,
+   "metallic": 0,
+   "doubleSided": true,
+   "alphaMode": "MASK",
+   "textures": [
+    "foliage_beringin.png"
+   ]
+  }
+ ],
+ "collision": [
+  {
+   "type": "capsule",
+   "a": [
+    0,
+    0,
+    0
+   ],
+   "b": [
+    -0.032,
+    1.904,
+    0.137
+   ],
+   "radius": 0.285
+  }
+ ]
+}

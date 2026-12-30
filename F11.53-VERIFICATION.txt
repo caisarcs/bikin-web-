@@ -1,0 +1,54 @@
+RAFT SURVIVAL F11.53 — VERIFICATION REPORT
+=========================================
+
+BASELINE
+--------
+raft-survival-F11.52-lush-forest-tree-library-long-distance-threejs-full.zip
+Renderer: Three.js r128
+Original tree source: raft-tree-assets.zip (25 GLB models)
+
+IMPLEMENTATION VERIFIED
+-----------------------
+- Foliage-only GLB material lift and deterministic per-instance color multipliers.
+- Procedural fallback foliage and shrubs receive subtle green bounce; shrub instance tint is no longer a dark green HSL multiplier.
+- Target tree density increased for lush/tropical/mangrove/oasis.
+- Forest cluster coverage expanded to 8–22 deterministic centers where island size permits.
+- Fine/coarse forest-floor clump density increased while keeping instancing.
+- Fog curve reduced above water; underwater fog is unchanged.
+- Render-distance setting now supports 100–4,800 units; defaults 2,000 desktop / 1,000 coarse.
+- Tree asset LOD supports up to 4,848 effective distance at max setting; detailed LOD ranges extended.
+- Runtime streaming corrected to 5,200 lateral / 5,800 sailing axis; 9,000 keep distance; up to 40 attached scenes; one staged island add per tick.
+- Navigation map range updated to match the expanded streaming region.
+
+DETERMINISTIC POPULATION SAMPLES
+--------------------------------
+Island 2 lush:      1,409 trees; 9,095 grass; 1,007 shrubs
+Island 3 mangrove:  1,573 trees; 10,156 grass; 1,136 shrubs
+Island 7 oasis:     1,469 trees; 11,917 grass; 1,333 shrubs
+Island 8 tropical:  1,223 trees; 8,845 grass; 986 shrubs
+Island 10 mangrove: 1,704 trees; 11,005 grass; 1,224 shrubs
+
+TESTS
+-----
+- All 90 scripts listed by package.json passed when executed in smaller groups / individually.
+- `tests/server-integration.test.js`: PASS standalone.
+- `tests/graphics-core.test.js`: 131 checks PASS.
+- `tests/raft-shader-preloader.test.js`: 30 checks PASS.
+- `tests/raft-tree-asset-forest.test.js`: PASS (25 tree assets, biome pools, LOD, density, ground cover, tint and streaming bounds).
+- `tests/render-lod-core.test.js`: PASS.
+- `tests/raft-open-world-modules.test.js`: PASS.
+- `node --check` passed for all changed runtime JavaScript modules.
+- The single monolithic `npm test` command was not used as the release pass criterion; it exceeded the available execution window during the combined batch attempt. Every listed test was then completed in smaller groups, and the sole map-bound assertion mismatch was updated to the new 6,200-unit map edge and rerun successfully.
+
+ARCHIVE / DATA PRESERVATION
+---------------------------
+- All F11.52 archive paths remain present; no original file path was removed.
+- Existing `node_modules/`, `data/`, `backup/`, and `public/` trees are byte-for-byte unchanged.
+- The original 25 GLB assets and embedded PBR/foliage maps remain in the project.
+- ZIP CRC validation and SHA-256 sidecar verification are performed after packaging.
+
+LIMITATIONS
+-----------
+- No live production-browser WebGL screenshot or in-game visual capture was obtained.
+- No physical PC GPU or Android Mali-G615 MC2 FPS / memory / thermal / battery benchmark was performed.
+- Automated tests validate logic, determinism, wiring, parser, settings and asset structure; they do not prove final rendered pixels or hardware performance.

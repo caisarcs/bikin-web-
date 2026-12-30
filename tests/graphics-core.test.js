@@ -36,14 +36,14 @@ t('anisotropy NaN / nol / ceiling tidak valid fallback aman', core.maxAnisotropy
 
 // 3. normalizeConfig
 const D = core.defaultConfig(false), DM = core.defaultConfig(true);
-t('default desktop = Auto/High fallback, HP = Auto/Medium fallback, fps 0', D.profile === 'auto' && DM.profile === 'auto' && D.preset === 'high' && DM.preset === 'medium' && D.fps === 0 && DM.fps === 60 && D.v === 5 && eq(D.custom, core.PRESETS.high));
+t('default desktop = Auto/High fallback, HP = Auto/Medium fallback, fps 0', D.profile === 'auto' && DM.profile === 'auto' && D.preset === 'high' && DM.preset === 'medium' && D.fps === 0 && DM.fps === 60 && D.v === 6 && eq(D.custom, core.PRESETS.high));
 for (const bad1 of [null, undefined, 5, 'x', [], true]) t('normalize sampah ' + J(bad1) + ' -> default', eq(core.normalizeConfig(bad1, false), D));
 t('normalize preset tak valid -> default perangkat', core.normalizeConfig({ preset: 'ultra' }, true).preset === 'medium');
 t('F11.6 default Auto/Medium 45 FPS naik ke 60 tanpa mengubah custom yang diedit', core.normalizeConfig({ v: 3, profile: 'auto', preset: 'medium', fps: 45, custom: core.defaultCustom() }, true).fps === 60 && core.normalizeConfig({ v: 3, profile: 'auto', preset: 'medium', fps: 45, custom: Object.assign({}, core.defaultCustom(), { resolution: 2 }) }, true).fps === 45);
 t('normalize fps tak valid -> 0; valid dipertahankan', core.normalizeConfig({ fps: 77 }, false).fps === 0 && core.normalizeConfig({ fps: 45 }, false).fps === 45 && core.normalizeConfig({ fps: '60' }, false).fps === 60);
-t('konfigurasi v5 memulihkan jarak render HP/desktop', core.defaultConfig(true).v === 5 && core.defaultConfig(true).renderDistance === 280 && core.defaultConfig(false).renderDistance === 420 && core.normalizeConfig({ v: 3, renderDistance: 500 }, false).renderDistance === 500);
-t('jarak render divalidasi 100–600 dan dibulatkan kelipatan 20', core.clampRenderDistance(99) === 100 && core.clampRenderDistance(601) === 600 && core.clampRenderDistance('437') === 440 && core.clampRenderDistance('x', 320) === 320);
-t('konfigurasi F11.32 v4 tanpa jarak render dimigrasikan ke default perangkat', core.normalizeConfig({ v: 4, preset: 'medium', fps: 45 }, true).v === 5 && core.normalizeConfig({ v: 4, preset: 'medium', fps: 45 }, true).renderDistance === 280);
+t('konfigurasi v5 memulihkan jarak render HP/desktop', core.defaultConfig(true).v === 6 && core.defaultConfig(true).renderDistance === 1000 && core.defaultConfig(false).renderDistance === 2000 && core.normalizeConfig({ v: 3, renderDistance: 500 }, false).renderDistance === 500);
+t('jarak render divalidasi 100–4800 dan dibulatkan kelipatan 20', core.clampRenderDistance(99) === 100 && core.clampRenderDistance(4801) === 4800 && core.clampRenderDistance('437') === 440 && core.clampRenderDistance('x', 320) === 320);
+t('konfigurasi F11.32 v4 tanpa jarak render dimigrasikan ke default perangkat', core.normalizeConfig({ v: 4, preset: 'medium', fps: 45 }, true).v === 6 && core.normalizeConfig({ v: 4, preset: 'medium', fps: 45 }, true).renderDistance === 1000);
 t('normalize custom sebagian rusak', eq(core.normalizeConfig({ preset: 'custom', custom: { resolution: 99, shadowQuality: 'x', bloom: 2, junk: 1 } }, false).custom, Object.assign({}, core.PRESETS.high, { resolution: 2.5, bloom: 2 })));
 
 // 4. migrasi
@@ -66,7 +66,7 @@ m = core.migrate(mk({ rakit_gfx2: '{rusak', rakit_gfx: '4' }), false); t('v2 rus
 m = core.migrate(mk({ rakit_gfx2: J({ v: 1, preset: 'low' }), rakit_gfx: '1' }), false); t('v bukan 2 -> dianggap bukan v2', m.source === 'legacy' && m.cfg.preset === 'low');
 m = core.migrate(() => { throw new Error('storage ditolak'); }, true); t('storage melempar -> default, tidak crash', m.cfg.preset === 'medium' && m.source === 'default');
 const again = core.migrate(mk({ rakit_gfx2: J(core.migrate(mk({ rakit_gfx: '5', rakit_k2: J(K) }), false).cfg) }), false);
-t('migrasi idempoten (hasil disimpan lalu dibaca = sama)', again.source === 'v5' && eq(again.cfg, core.migrate(mk({ rakit_gfx: '5', rakit_k2: J(K) }), false).cfg));
+t('migrasi idempoten (hasil disimpan lalu dibaca = sama)', again.source === 'v6' && eq(again.cfg, core.migrate(mk({ rakit_gfx: '5', rakit_k2: J(K) }), false).cfg));
 
 // 5. resolve + pixel ratio
 const cfg = p => ({ v: 2, preset: p, fps: 0, custom: core.defaultCustom() });
@@ -91,7 +91,8 @@ t('capture refleksi tetap jalan saat gameplay aktif dan kompatibel tanpa callbac
   t('shader air memproyeksikan refleksi dan permukaan prosedural', /Core\.patchWaterReflectionShader\(shader, reflectionUniforms\)/.test(graphics) && /Core\.patchWaterSurfaceShader\(shader, waterUniforms\)/.test(graphics) && typeof core.patchWaterSurfaceShader === 'function');
   t('refleksi tidak memantulkan mesh air sendiri dan memulihkan target/viewport', /water\.visible = false/.test(graphics) && /R\.setRenderTarget\(previousTarget \|\| null\)/.test(graphics) && /R\.setViewport\(previousViewport\)/.test(graphics));
   t('scheduler refleksi berjalan berkala dan hanya saat gameplay aktif', /if \(FX\.rf \|\| pending\) fxTick\(\)/.test(graphics) && /coarse\(\) \? 2600 : 1500/.test(graphics) && !/setInterval\(fxTick/.test(graphics));
-  t('UI grafis menyediakan resolusi persen dan slider jarak render', /Resolusi render/.test(graphics) && /Core\.resolutionPercent/.test(graphics) && /Core\.resolutionScale\(t\.value\)/.test(graphics) && /Jarak render dunia/.test(graphics) && /setRenderDistance/.test(graphics) && /RNG\('renderDistance'/.test(graphics));
+  t('F11.53 menaikkan batas jarak render tanpa menimpa nilai manual lama', core.clampRenderDistance(4800) === 4800 && core.normalizeConfig({ v: 5, renderDistance: 900 }, false).renderDistance === 2000 && core.normalizeConfig({ v: 5, renderDistance: 520 }, true).renderDistance === 1000 && core.normalizeConfig({ v: 5, renderDistance: 640 }, true).renderDistance === 640);
+t('UI grafis menyediakan resolusi persen dan slider jarak render', /Resolusi render/.test(graphics) && /Core\.resolutionPercent/.test(graphics) && /Core\.resolutionScale\(t\.value\)/.test(graphics) && /Jarak render dunia/.test(graphics) && /setRenderDistance/.test(graphics) && /RNG\('renderDistance'/.test(graphics));
 }
 
 // 6. pembatas FPS (simulasi rAF)

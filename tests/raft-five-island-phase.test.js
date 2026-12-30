@@ -9,7 +9,7 @@ const active = Islands.allIslands().slice(0, Islands.ACTIVE_ISLAND_COUNT);
 assert.equal(Islands.ACTIVE_ISLAND_COUNT, 8, 'delapan pulau story menjadi jalur campaign');
 assert.equal(active.length, 8);
 assert.deepEqual(active.map(row => row.biome), ['rocky','wreck','lush','mangrove','urban','coral','cold','oasis']);
-assert.match(game, /const ACTIVE_ISLAND_COUNT=IWC\.ACTIVE_ISLAND_COUNT\|\|5,MAX_TREE_CUTS=IWC\.totalTreeCount[\s\S]*ST\.splice\(ACTIVE_ISLAND_COUNT\)/, 'runtime menyiapkan delapan pulau campaign dan memisahkan eksplorasi procedural');
+assert.match(game, /const ACTIVE_ISLAND_COUNT=IWC\.ACTIVE_ISLAND_COUNT\|\|5,MAX_TREE_CUTS=IWC\.MAX_STORED_TREE_CUTS\|\|IWC\.totalTreeCount[\s\S]*ST\.splice\(ACTIVE_ISLAND_COUNT\)/, 'runtime menyiapkan delapan pulau campaign dan memisahkan eksplorasi procedural');
 assert.match(game, /window\.RAFT_ACTIVE_ISLAND_COUNT=ACTIVE_ISLAND_COUNT/);
 assert.equal(Islands.allIslands().length, 16, '16 entri katalog legacy dipertahankan demi kompatibilitas save');
 const firstInfinite = Islands.infiniteIslandForCell(-8, 18);

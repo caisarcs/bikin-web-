@@ -56,8 +56,8 @@
   }
   const defaultPreset = coarse => coarse ? 'medium' : 'high';
   const defaultCustom = () => sanitizeValues(PRESETS.high);
-  const clampRenderDistance = (raw, fallback = 360) => { const n = (typeof raw === 'string' && raw.trim() !== '') ? Number(raw) : raw; return isNum(n) ? Math.round(Math.min(600, Math.max(100, n)) / 20) * 20 : fallback; };
-  const defaultConfig = coarse => ({ v: 5, profile: 'auto', preset: defaultPreset(coarse), fps: coarse ? 60 : 0, renderDistance: coarse ? 280 : 420, custom: defaultCustom() });
+  const clampRenderDistance = (raw, fallback = 360) => { const n = (typeof raw === 'string' && raw.trim() !== '') ? Number(raw) : raw; return isNum(n) ? Math.round(Math.min(4800, Math.max(100, n)) / 20) * 20 : fallback; };
+  const defaultConfig = coarse => ({ v: 6, profile: 'auto', preset: defaultPreset(coarse), fps: coarse ? 60 : 0, renderDistance: coarse ? 1000 : 2000, custom: defaultCustom() });
   function normalizeConfig(raw, coarse) {
     const d = defaultConfig(coarse);
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return d;
@@ -66,10 +66,12 @@
     // A v2 record already contains explicit user settings, so migrate it to Manual.
     const profile = raw.v === 2 ? 'manual' : (PROFILE_IDS.indexOf(raw.profile) >= 0 ? raw.profile : 'manual');
     const custom = sanitizeValues(raw.custom);
-    const renderDistance = clampRenderDistance(raw.renderDistance, d.renderDistance);
+    let renderDistance = clampRenderDistance(raw.renderDistance, d.renderDistance);
+    // F11.51 raises the untouched F11.50 defaults; preserve custom values and migrate only the old defaults.
+    if (raw.v === 5 && raw.renderDistance === (coarse ? 520 : 900)) renderDistance = d.renderDistance;
     // F11.6 mobile default was 45 FPS; lift that exact untouched default to 60 FPS in F11.7.
     if (coarse && raw.v === 3 && profile === 'auto' && preset === 'medium' && f === 45 && JSON.stringify(custom) === JSON.stringify(defaultCustom())) fps = 60;
-    return { v: 5, profile, preset, fps, renderDistance, custom };
+    return { v: 6, profile, preset, fps, renderDistance, custom };
   }
   const isPositive = v => isNum(v) && v > 0;
   // Capability probe aman untuk renderer yang belum siap / konteks WebGL terbatas.
@@ -123,7 +125,7 @@
     if (cur != null) {
       try {
         const o = JSON.parse(cur);
-        if (o && typeof o === 'object' && (o.v === 3 || o.v === 4 || o.v === 5)) return { cfg: normalizeConfig(o, coarse), source: 'v' + o.v };
+        if (o && typeof o === 'object' && (o.v === 3 || o.v === 4 || o.v === 5 || o.v === 6)) return { cfg: normalizeConfig(o, coarse), source: 'v' + o.v };
         if (o && typeof o === 'object' && o.v === 2) return { cfg: normalizeConfig(o, coarse), source: 'v2' };
       } catch (_) { }
     }

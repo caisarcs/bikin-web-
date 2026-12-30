@@ -438,7 +438,7 @@
     cur = Core.resolve(resolvedConfig()); ver++;
     if (softboxRig) softboxRig.setQuality(cur.shadowQuality);
     if (ctx.C) { ctx.C.far = cfg.renderDistance; ctx.C.updateProjectionMatrix(); }
-    if (ctx.S && ctx.S.fog && 'density' in ctx.S.fog) ctx.S.fog.density = Math.max(.002, 1.9 / cfg.renderDistance);
+    if (ctx.S && ctx.S.fog && 'density' in ctx.S.fog) ctx.S.fog.density = Math.max(.000055, .30 / cfg.renderDistance);
     try { window.RAFT_OPTIMIZATION?.setRenderDistance(cfg.renderDistance); } catch (_) {}
     cap = Core.devicePixelRatioCap(cur, window.devicePixelRatio || 1, coarse()); PR = cap;
     R.setPixelRatio(PR); R.setSize(innerWidth, innerHeight);
@@ -537,7 +537,7 @@
     h += '<div style="opacity:.65;font-size:12px;margin:2px 4px">Memilih preset grafis akan mengaktifkan Manual.</div>';
     const nativeDpr = window.devicePixelRatio || 1;
     h += '<div style="opacity:.65;font-size:12px;margin:2px 4px">Resolusi aktif ' + Math.round(PR / nativeDpr * 100) + '% dari native (' + PR.toFixed(2) + '× DPR).</div>';
-    h += '<div style="opacity:.8;font-size:13px;margin-top:8px">Jarak render dunia</div>' + ROW('Jarak maksimum', RNG('renderDistance', { min: 100, max: 600, step: 20 }, cfg.renderDistance)) + '<div style="opacity:.65;font-size:11px;margin:2px 4px">100–600 unit. Objek di luar jarak atau arah kamera tidak digambar; LOD, culling, dan animasi bertahap tetap aktif.</div>' + '<div style="opacity:.8;font-size:13px">Batas FPS</div>' + Core.FPS_OPTIONS.map(f => '<button data-f="' + f + '" style="' + BS + (cfg.fps === f ? ON : OFF) + ';padding:9px 11px">' + (f || 'Bebas') + '</button>').join('');
+    h += '<div style="opacity:.8;font-size:13px;margin-top:8px">Jarak render dunia</div>' + ROW('Jarak maksimum', RNG('renderDistance', { min: 100, max: 4800, step: 20 }, cfg.renderDistance)) + '<div style="opacity:.65;font-size:11px;margin:2px 4px">100–4800 unit. Objek di luar jarak atau arah kamera tidak digambar; LOD, culling, dan animasi bertahap tetap aktif.</div>' + '<div style="opacity:.8;font-size:13px">Batas FPS</div>' + Core.FPS_OPTIONS.map(f => '<button data-f="' + f + '" style="' + BS + (cfg.fps === f ? ON : OFF) + ';padding:9px 11px">' + (f || 'Bebas') + '</button>').join('');
     if (current === 'custom') {
       const c = cfg.custom;
       h += '<div style="margin:10px 3px 4px;padding-top:6px;border-top:1px solid rgba(255,255,255,.15)">' +

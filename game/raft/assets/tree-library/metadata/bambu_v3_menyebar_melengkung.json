@@ -1,0 +1,111 @@
+{
+ "name": "bambu_v3_menyebar_melengkung",
+ "species": "bambu",
+ "latinName": "Bambusa vulgaris",
+ "category": "tropical",
+ "variant": 3,
+ "variantName": "menyebar_melengkung",
+ "seed": 2026,
+ "generatorVersion": "1.0.0",
+ "file": "trees/tropical/bambu_v3_menyebar_melengkung.glb",
+ "fileBytes": 711928,
+ "units": "meter",
+ "upAxis": "Y",
+ "pivot": [
+  0,
+  0,
+  0
+ ],
+ "texturesEmbedded": true,
+ "size": {
+  "width": 8.06,
+  "height": 8.4,
+  "depth": 7.41
+ },
+ "bbox": {
+  "min": [
+   -4.103,
+   0.0,
+   -3.79
+  ],
+  "max": [
+   3.955,
+   8.396,
+   3.622
+  ]
+ },
+ "lods": [
+  {
+   "level": 0,
+   "node": "bambu_v3_menyebar_melengkung_LOD0",
+   "minDistance": 0,
+   "triangles": 13203,
+   "vertices": 9860,
+   "drawCalls": 3
+  },
+  {
+   "level": 1,
+   "node": "bambu_v3_menyebar_melengkung_LOD1",
+   "minDistance": 25,
+   "triangles": 1178,
+   "vertices": 1112,
+   "drawCalls": 2
+  },
+  {
+   "level": 2,
+   "node": "bambu_v3_menyebar_melengkung_LOD2",
+   "minDistance": 60,
+   "triangles": 477,
+   "vertices": 483,
+   "drawCalls": 2
+  }
+ ],
+ "materials": [
+  {
+   "name": "bark_bambu",
+   "roughness": 1.0,
+   "metallic": 0,
+   "doubleSided": false,
+   "alphaMode": "OPAQUE",
+   "textures": [
+    "bark_bambu_albedo.png",
+    "bark_bambu_normal.png",
+    "bark_bambu_orm.png"
+   ]
+  },
+  {
+   "name": "foliage_bambu",
+   "roughness": 0.68,
+   "metallic": 0,
+   "doubleSided": true,
+   "alphaMode": "MASK",
+   "textures": [
+    "foliage_bambu.png"
+   ]
+  },
+  {
+   "name": "plain",
+   "roughness": 0.62,
+   "metallic": 0,
+   "doubleSided": false,
+   "alphaMode": "OPAQUE",
+   "textures": []
+  }
+ ],
+ "collision": [
+  {
+   "type": "capsule",
+   "a": [
+    0,
+    0,
+    0
+   ],
+   "b": [
+    0,
+    5.0,
+    0
+   ],
+   "radius": 0.88
+  }
+ ]
+}
