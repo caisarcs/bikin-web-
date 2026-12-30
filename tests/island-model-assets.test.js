@@ -56,14 +56,14 @@ for (let index = 0; index < 5; index++) {
   assert.equal(world.rockLayout(index, radius).length, 52 + index % 17, `batu pulau ${index + 1} terisi sesuai denah`);
   assert.equal(world.floraLayout(index).length, 98 + index % 21, `flora pulau ${index + 1} terisi sesuai denah`);
 }
-assert.match(loader, /meshName === 'water'/, 'loader melewati bidang air GLB dan mempertahankan ocean Raft');
+assert.match(loader, /meshName !== 'water'/, 'loader melewati bidang air GLB dan mempertahankan ocean Raft');
 assert.match(loader, /namespace \|\| doc\.asset/, 'cache tekstur dibedakan per file GLB');
-assert.ok(startup.indexOf("'./assets/vendor/three.r128.min.js'") < startup.indexOf("'./js/island-model-loader.js?v=f1143-dense-instanced-hills-ground-fix'"), 'loader pulau dimuat setelah Three.js r128');
-assert.ok(startup.indexOf("'./js/island-model-heightmaps.js?v=f1143-dense-instanced-hills-ground-fix'") < startup.indexOf("'./js/island-world-core.js?v=f1143-dense-instanced-hills-ground-fix'"), 'heightmap dimuat sebelum core dunia');
-assert.ok(startup.indexOf("'./js/island-world-core.js?v=f1143-dense-instanced-hills-ground-fix'") < startup.indexOf("'./js/raft.js?v=f1143-dense-instanced-hills-ground-fix'"), 'world core dimuat sebelum gameplay');
+assert.ok(startup.indexOf("'./assets/vendor/three.r128.min.js'") < startup.indexOf("'./js/island-model-loader.js?v=f1144-glb-worldspace-tree-pbr-atmo-gpu-particles'"), 'loader pulau dimuat setelah Three.js r128');
+assert.ok(startup.indexOf("'./js/island-model-heightmaps.js?v=f1144-glb-worldspace-tree-pbr-atmo-gpu-particles'") < startup.indexOf("'./js/island-world-core.js?v=f1144-glb-worldspace-tree-pbr-atmo-gpu-particles'"), 'heightmap dimuat sebelum core dunia');
+assert.ok(startup.indexOf("'./js/island-world-core.js?v=f1144-glb-worldspace-tree-pbr-atmo-gpu-particles'") < startup.indexOf("'./js/raft.js?v=f1144-glb-worldspace-tree-pbr-atmo-gpu-particles'"), 'world core dimuat sebelum gameplay');
 assert.match(raft, /RAFT_ISLAND_MODELS_READY=Promise\.all\(IS\.slice\(0,5\)/, 'lima pulau pertama memuat model GLB');
 assert.match(raft, /raftFallbackTerrain/, 'terrain procedural tetap menjadi fallback');
 assert.match(raft, /await window\.RAFT_ISLAND_MODELS_READY/, 'prewarm menunggu model pulau sebelum warmup GPU');
-assert.match(loader, /meshName === 'plants'/, 'mesh tanaman statis diganti sistem foliage interaktif');
+assert.match(loader, /meshName !== 'plants'/, 'mesh tanaman statis diganti sistem foliage interaktif');
 assert.match(loader, /carveCentralLake\(geometry/, 'terrain GLB pulau 1 benar-benar dipotong untuk danau');
 console.log('island-model-assets: PASS (2 GLB CC0, lake center, 5 terrain variants, harvestable foliage replacement, water skip and fallback)');

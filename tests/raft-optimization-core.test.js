@@ -69,7 +69,7 @@ assert.equal(Optimization.baseTierForGraphics({ profile: 'auto', preset: 'medium
   const game = fs.readFileSync(root + '/game/raft/js/raft.js', 'utf8');
   const shake = fs.readFileSync(root + '/game/raft/js/tree-shake-core.js', 'utf8');
   const scripts = ['./js/raft-optimization-core.js', './js/raft.js'];
-  assert.ok(startup.indexOf("'./js/raft-optimization-core.js'") >= 0 && startup.indexOf("'./js/raft.js?v=f1143-dense-instanced-hills-ground-fix'") > startup.indexOf("'./js/raft-optimization-core.js'"), 'ROE dimuat sebelum runtime utama');
+  assert.ok(startup.indexOf("'./js/raft-optimization-core.js'") >= 0 && startup.indexOf("'./js/raft.js?v=f1144-glb-worldspace-tree-pbr-atmo-gpu-particles'") > startup.indexOf("'./js/raft-optimization-core.js'"), 'ROE dimuat sebelum runtime utama');
   assert.match(game, /ROE\?\.sample\(now,dt\*1000,GFX\.state\?\.\(\)\)/, 'Auto memantau frame time dan profil grafis');
   assert.match(game, /ROE\?\.distance\('island'\)/, 'pulau memakai jarak render sebelum frustum culling');
   assert.match(game, /ROE\?\.distance\('loot'\)/, 'loot memakai radius jarak dan frustum');

@@ -11,7 +11,7 @@ const validator = require('../game/raft/js/server-validation-core.js');
 
 assert.match(html, /startup-auth\.js/, 'bootstrap auth menjadi gerbang pemuatan modul');
 const moduleOrder = Array.from(startup.matchAll(/[\"'](\.\/js\/[^\"']+|\.\/assets\/vendor\/[^\"']+|\.\/shaders\/[^\"']+)[\"']/g), m => m[1]);
-assert.ok(moduleOrder.indexOf('./js/navigation-core.js') < moduleOrder.indexOf('./js/raft.js?v=f1143-dense-instanced-hills-ground-fix'), 'navigation core dimuat sebelum raft');
+assert.ok(moduleOrder.indexOf('./js/navigation-core.js') < moduleOrder.indexOf('./js/raft.js?v=f1144-glb-worldspace-tree-pbr-atmo-gpu-particles'), 'navigation core dimuat sebelum raft');
 assert.match(raft, /j===0\?[\s\S]*PETA NAVIGASI DIPEROLEH/, 'peta diberikan saat pulau cerita pertama ditemukan');
 assert.match(raft, /publishStory\(\);saveGame\(true\);if\(j===0\)refreshMapAccess/, 'hadiah peta dan penemuan pulau langsung disimpan');
 assert.match(raft, /id='raftMapButton'/, 'tombol peta tersedia di UI');

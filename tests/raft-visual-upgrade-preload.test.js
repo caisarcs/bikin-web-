@@ -31,9 +31,9 @@ assert.match(raft, /function makeIslandTerrain\(index,R\)/, 'pulau dibuat dari m
 assert.match(raft, /IWC\.terrainHeight\(index,x,z\)/, 'mesh memakai heightfield deterministik yang sama dengan gameplay');
 assert.match(raft, /edgeR=R\*\.985/, 'tepi pulau memakai lereng tebing pesisir procedural');
 assert.match(raft, /shrubGeo=\[/, 'semak memiliki beberapa siluet instanced');
-assert.ok(startup.indexOf("'./js/foliage-core.js?v=f1143-dense-instanced-hills-ground-fix'") < startup.indexOf("'./js/raft.js?v=f1143-dense-instanced-hills-ground-fix'"), 'foliage core dimuat sebelum scene utama dan cache-nya diperbarui');
-assert.match(startup, /island-world-core\.js\?v=f1143-dense-instanced-hills-ground-fix/, 'height sampler terdeformasi tidak memakai cache versi lama');
-assert.match(startup, /island-model-loader\.js\?v=f1143-dense-instanced-hills-ground-fix/, 'loader GLB dan cekungan danau memakai cache versi baru');
+assert.ok(startup.indexOf("'./js/foliage-core.js?v=f1144-glb-worldspace-tree-pbr-atmo-gpu-particles'") < startup.indexOf("'./js/raft.js?v=f1144-glb-worldspace-tree-pbr-atmo-gpu-particles'"), 'foliage core dimuat sebelum scene utama dan cache-nya diperbarui');
+assert.match(startup, /island-world-core\.js\?v=f1144-glb-worldspace-tree-pbr-atmo-gpu-particles/, 'height sampler terdeformasi tidak memakai cache versi lama');
+assert.match(startup, /island-model-loader\.js\?v=f1144-glb-worldspace-tree-pbr-atmo-gpu-particles/, 'loader GLB dan cekungan danau memakai cache versi baru');
 assert.match(preloader, /compileIncludingHidden/, 'shader preloader mengompilasi material objek tersembunyi');
 assert.match(preloader, /prepareSceneGeometry/, 'loading screen menyiapkan bounding geometry semua aset');
 assert.match(preloader, /prewarmAssets/, 'loading screen menjalankan hook pemanasan aset');

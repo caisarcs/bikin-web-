@@ -197,12 +197,10 @@
       for (let gz = 2; gz < grid - 2; gz += 2) for (let gx = 2; gx < grid - 2; gx += 2) {
         const raw = map.height[gz * grid + gx];
         if (!Number.isFinite(raw)) continue;
-        const sourceX = ((gx / (grid - 1)) * 2 - 1) * map.maxRadius;
-        const sourceZ = ((gz / (grid - 1)) * 2 - 1) * map.maxRadius;
-        const transformed = deformModelPoint(index, sourceX, raw, sourceZ, map.seaLevel);
-        const x = transformed.x * scale, z = transformed.z * scale;
-        // Use the same inverse-mapped sample used by collision and vegetation.
-        // This prevents texture mountain centres from drifting away from the mesh.
+        const transformedX = ((gx / (grid - 1)) * 2 - 1) * map.maxRadius;
+        const transformedZ = ((gz / (grid - 1)) * 2 - 1) * map.maxRadius;
+        const x = transformedX * scale, z = transformedZ * scale;
+        // The map and rendered GLB now share the same accumulated node transforms.
         const height = sampleModelHeight(index, x, z, seed);
         if (height === null || height < island.radius * .025 || Math.hypot(x, z) > island.radius * .78) continue;
         candidates.push({ x, z, height });
@@ -311,32 +309,23 @@
     if (!map || !island || !Array.isArray(map.height) || !Number.isFinite(map.maxRadius) || map.maxRadius <= 0) return null;
     const size = map.grid | 0;
     if (size < 2 || map.height.length !== size * size) return null;
+    // Heightmap is rasterized after the same deformation and accumulated glTF node
+    // transforms used by the runtime loader. Gameplay samples this shared island-local space.
     const worldScale = island.radius / map.maxRadius;
-    // Heightmaps describe the source GLB before its biome deformation. Invert the
-    // same X/Z transform used by island-model-loader so gameplay placement samples
-    // the exact visible terrain instead of the pre-deformed source coordinates.
-    let mx = x / worldScale, mz = z / worldScale, heightScale = 1;
-    // Solve the small angular warp iteratively; a few more iterations keep the
-    // sampled surface aligned with the actual GLB on asymmetric mountain slopes.
-    for (let iteration = 0; iteration < 12; iteration++) {
-      const factors = modelShapeFactors(index, Math.atan2(mz, mx));
-      heightScale = factors.heightScale;
-      mx = (x / worldScale) / factors.fx;
-      mz = (z / worldScale) / factors.fz;
-    }
-    heightScale = modelShapeFactors(index, Math.atan2(mz, mx)).heightScale;
+    const mx = x / worldScale, mz = z / worldScale;
     const gx = (mx + map.maxRadius) / (2 * map.maxRadius) * (size - 1);
     const gz = (mz + map.maxRadius) / (2 * map.maxRadius) * (size - 1);
     if (gx < 0 || gz < 0 || gx > size - 1 || gz > size - 1) return null;
     const x0 = Math.floor(gx), z0 = Math.floor(gz), x1 = Math.min(size - 1, x0 + 1), z1 = Math.min(size - 1, z0 + 1);
     const fx = gx - x0, fz = gz - z0;
     const samples = [map.height[z0 * size + x0], map.height[z0 * size + x1], map.height[z1 * size + x0], map.height[z1 * size + x1]];
+    const datum = Number.isFinite(map.seaLevel) ? map.seaLevel : 0;
     if (samples.every(Number.isFinite)) {
       const top = samples[0] * (1 - fx) + samples[1] * fx;
       const bottom = samples[2] * (1 - fx) + samples[3] * fx;
-      return Number(((top * (1 - fz) + bottom * fz - map.seaLevel) * worldScale * heightScale).toFixed(3));
+      return Number(((top * (1 - fz) + bottom * fz - datum) * worldScale).toFixed(3));
     }
-    // At the shoreline, use a nearby covered sample rather than inventing land over open water.
+    // Keep holes as holes; only bridge a tiny raster crack immediately next to covered terrain.
     let nearest = null, best = Infinity;
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
       const ix = x0 + dx, iz = z0 + dz;
@@ -346,7 +335,7 @@
       const d = (ix - gx) * (ix - gx) + (iz - gz) * (iz - gz);
       if (d < best) { best = d; nearest = value; }
     }
-    return nearest === null || best > 1.6 ? null : Number(((nearest - map.seaLevel) * worldScale * heightScale).toFixed(3));
+    return nearest === null || best > 1.6 ? null : Number(((nearest - datum) * worldScale).toFixed(3));
   }
   function isLand(index, x, z, seed = DEFAULT_SEED) {
     const island = allIslands(seed)[index];

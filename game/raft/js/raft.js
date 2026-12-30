@@ -38,6 +38,7 @@ const WX=[{n:'Cerah',cv:.28,rn:0,fg:0,ws:1},{n:'Berawan',cv:.78,rn:0,fg:.002,ws:
 let wtgt=WX[0],wtm=45,wea={cv:.28,rn:0,fg:0,ws:1},lg=0,tod=.3,dayN=1;
 const NR=COARSE?220:500,rg=new T.BufferGeometry(),rp=new Float32Array(NR*6),rx=new Float32Array(NR*3);for(let i=0;i<NR;i++){rx[i*3]=rnd(-14,14);rx[i*3+1]=rnd(-4,14);rx[i*3+2]=rnd(-14,14)}rg.setAttribute('position',new T.BufferAttribute(rp,3));
 const rain=new T.LineSegments(rg,new T.LineBasicMaterial({color:0xcfdbe8,transparent:true,opacity:.4}));rain.frustumCulled=false;rain.userData.raftAlwaysRender=true;rain.visible=false;S.add(rain);
+const gpuRain=window.RAFT_GPU_PARTICLES?.createRain?.(T,COARSE?128:256);if(gpuRain)S.add(gpuRain);
 const hemi=new T.HemisphereLight(0xcfe6ff,0x1d4a66,.75);hemi.groundColor.set(0x33495a);S.add(hemi);
 const sun=new T.DirectionalLight(0xfff0d0,1.6);sun.position.copy(sunD).multiplyScalar(40);sun.castShadow=true;sun.shadow.mapSize.set(COARSE?512:2048,COARSE?512:2048);
 Object.assign(sun.shadow.camera,{left:-48,right:48,top:48,bottom:-48,near:1,far:160});sun.shadow.bias=-.00008;sun.shadow.normalBias=.026;sun.shadow.radius=2.1;sun.shadow.camera.updateProjectionMatrix();S.add(sun);S.add(sun.target);sun.target.position.set(1.5,0,1.5);const moon=new T.DirectionalLight(0x8fa8e0,0);S.add(moon);
@@ -797,7 +798,7 @@ if(wtgt.n=='Badai'&&Math.random()<dt*.15)lg=1;lg*=Math.pow(.003,dt);
 const dK=cp((se+.12)/.37,0,1),nK=1-dK,dsk=Math.exp(-Math.pow(se/.2,2)),grc=wea.cv*.75,U=sky.material.uniforms;
 U.hz.value.copy(HZ.n).lerp(HZ.d,dK).lerp(HZ.s,dsk*(1-grc)*.9).lerp(HZ.g,grc*dK).addScalar(lg*.5);
 U.zn.value.copy(ZN.n).lerp(ZN.d,dK).lerp(ZN.s,dsk*(1-grc)*.9).lerp(ZN.g,grc*dK).addScalar(lg*.4);
-U.t.value=tm;U.cv.value=wea.cv;U.ng.value=nK;U.rn.value=wea.rn;U.fg.value=wea.fg;U.ws.value=wea.ws;
+U.t.value=tm;U.cv.value=wea.cv;U.ng.value=nK;U.rn.value=wea.rn;U.fg.value=wea.fg;U.ws.value=wea.ws;window.RAFT_TREE_RENDERER?.updateWind(tm,wea.ws,wea.cv);
 NG=nK*(1-.7*wea.cv);
 hemi.intensity=.12+.62*dK*(1-.32*wea.cv)+lg*.9;
 hemi.color.copy(U.hz.value).lerp(SUN_GOLD,.09*dK*(1-wea.cv));
@@ -806,7 +807,7 @@ sun.intensity=1.68*cp(se*3,0,1)*(1-.72*wea.cv);
 {const on=se>.03&&GFX.shadowsOn();if(sun.castShadow!==on)sun.castShadow=on}
 const sunWarm=cp(dsk*.78+(1-dK)*.14,0,1);sun.color.setRGB(1,.95-.22*sunWarm,.86-.36*sunWarm);
 sun.position.set(1.5+sunD.x*40,Math.max(sunD.y,.05)*40,1.5+sunD.z*40);moon.position.set(1.5-sunD.x*40,Math.max(-sunD.y,.2)*40,1.5-sunD.z*40);moon.intensity=.45*nK*(1-.6*wea.cv);
-rain.visible=wea.rn>.03&&!under;rain.material.opacity=.45*wea.rn;rain.position.copy(C.position);
+rain.visible=wea.rn>.03&&!under&&!gpuRain;rain.material.opacity=.45*wea.rn;rain.position.copy(C.position);if(gpuRain)window.RAFT_GPU_PARTICLES.updateRain(gpuRain,tm,C,wea.ws,wea.rn,under);
 if(rain.visible){for(let i=0;i<NR;i++){let y=rx[i*3+1]-26*dt;if(y<-4){y=14;rx[i*3]=rnd(-14,14);rx[i*3+2]=rnd(-14,14)}rx[i*3+1]=y;const x=rx[i*3],z=rx[i*3+2],o=i*6;rp[o]=x;rp[o+1]=y;rp[o+2]=z;rp[o+3]=x-.15;rp[o+4]=y-.65;rp[o+5]=z}rg.attributes.position.needsUpdate=true}
 if(under!==uwS){uwS=under;$('uw').style.display=under?'block':'none'}sky.visible=!under;if(under)S.fog.color.set(0x0a2a5e).multiplyScalar(.15+.85*dK);else S.fog.color.copy(U.hz.value);S.fog.density=under?(gear.kacamata?.03:.09):Math.max(.002,1.9/(GFX.state?.().renderDistance||420))+wea.fg;R.setClearColor(under?0x0a2a5e:U.hz.value);
 const sg=cp((wea.ws-1.3)/.7,0,1);W.material.color.setRGB(1-.3*sg,1-.25*sg,1-.2*sg);
@@ -1744,9 +1745,9 @@ tr(()=>{const ck=document.createElement('div');ck.style.cssText=BX+'top:10px;lef
  /* 2) Efek grafik: dipindah ke js/graphics.js (RAFT.graphics). Blok lama tidak pernah berjalan karena ReferenceError (drw di luar scope). */
 /* 3) Pohon pulau: forest batching, terrain-aligned roots, individual server-authoritative harvesting. */
 tr(()=>{
- const TRS=[],ACTIVE_TREE_SHAKES=new Set(),TREE_CHUNK_STATES=[],V=new T.Vector3(),UP=new T.Vector3(0,1,0),tm=new T.MeshStandardMaterial({color:0x76502f,roughness:.92}),FOLIAGE=window.RAFT_FOLIAGE_CORE;
- if(!FOLIAGE)throw new Error('foliage-core.js belum dimuat');
- const makeGeometry=(positions,indices,colors)=>{const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));if(colors)geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.setIndex(indices);geo.computeVertexNormals();geo.computeBoundingSphere();return geo};
+ const TRS=[],ACTIVE_TREE_SHAKES=new Set(),TREE_CHUNK_STATES=[],V=new T.Vector3(),UP=new T.Vector3(0,1,0),tm=new T.MeshStandardMaterial({color:0x76502f,roughness:.92}),FOLIAGE=window.RAFT_FOLIAGE_CORE,TREE_RENDERER=window.RAFT_TREE_RENDERER;
+ if(!FOLIAGE)throw new Error('foliage-core.js belum dimuat');if(!TREE_RENDERER)throw new Error('tree.js belum dimuat');
+ const makeGeometry=(positions,indices,colors,uvs)=>{const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));if(colors)geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));if(uvs&&uvs.length===positions.length/3*2)geo.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));geo.setIndex(indices);geo.computeVertexNormals();geo.computeBoundingSphere();return geo};
  const matCache=new Map(),foliageMaterial=(hex,vertexColors=false)=>{const key=hex+':'+(vertexColors?1:0);if(!matCache.has(key))matCache.set(key,new T.MeshStandardMaterial({color:hex,roughness:.86,side:T.DoubleSide,vertexColors}));return matCache.get(key)};
  const grassGeo=new T.ConeGeometry(.075,.52,4);grassGeo.translate(0,.24,0);
  const shrubGeo=[new T.DodecahedronGeometry(.34,0),new T.IcosahedronGeometry(.31,0),new T.ConeGeometry(.29,.62,5)];shrubGeo[0].translate(0,.24,0);shrubGeo[1].translate(0,.23,0);shrubGeo[2].translate(0,.31,0);
@@ -1754,9 +1755,9 @@ tr(()=>{
  const rockGeometries=[0,1,2].map(variant=>{const data=FOLIAGE.createRockGeometry(0x51A7+(variant*7919),8+variant);return makeGeometry(data.positions,data.indices)}),rockMaterials=[0x777d7a,0x817d70,0x626d70].map(color=>new T.MeshStandardMaterial({color,roughness:.96,flatShading:true}));
  const treeGeometryCache=new Map(),treeDummy=new T.Object3D(),zeroMatrix=new T.Matrix4().makeScale(0,0,0);
  function mergeParts(parts){
-  const positions=[],indices=[];let offset=0;
-  for(const part of parts){const geometry=part.geometry.clone();geometry.applyMatrix4(part.matrix);const attribute=geometry.getAttribute('position');for(let i=0;i<attribute.count;i++)positions.push(attribute.getX(i),attribute.getY(i),attribute.getZ(i));const index=geometry.index;if(index){for(let i=0;i<index.count;i++)indices.push(index.getX(i)+offset)}else{for(let i=0;i<attribute.count;i++)indices.push(i+offset)}offset+=attribute.count;geometry.dispose()}
-  return makeGeometry(positions,indices);
+  const positions=[],indices=[],uvs=[];let offset=0;
+  for(const part of parts){const geometry=part.geometry.clone();geometry.applyMatrix4(part.matrix);const attribute=geometry.getAttribute('position'),uv=geometry.getAttribute('uv');for(let i=0;i<attribute.count;i++){positions.push(attribute.getX(i),attribute.getY(i),attribute.getZ(i));if(uv)uvs.push(uv.getX(i),uv.getY(i));else uvs.push(0,0)}const index=geometry.index;if(index){for(let i=0;i<index.count;i++)indices.push(index.getX(i)+offset)}else{for(let i=0;i<attribute.count;i++)indices.push(i+offset)}offset+=attribute.count;geometry.dispose()}
+  return makeGeometry(positions,indices,null,uvs);
  }
  function lowCanopyGeometry(species){
   const parts=[];
@@ -1776,7 +1777,7 @@ tr(()=>{
   const height=9,seed=({palm:0x17a11,mangrove:0x6a9e,broadleaf:0x83d1,pine:0x519e,hardwood:0x91b7})[species]||0x7a31;
   const canopy=species==='palm'?FOLIAGE.createPalmCanopy(height,seed):FOLIAGE.createBranchingCanopy(height,seed,species==='hardwood'?'broadleaf':species);
   const trunkTop=species==='hardwood'?.17:(species==='mangrove'?.14:.105),trunkBase=species==='hardwood'?.34:(species==='mangrove'?.27:.205),trunk=new T.CylinderGeometry(trunkTop,trunkBase,height,species==='hardwood'?9:8);trunk.translate(0,height/2,0);
-  const out={trunk,branches:makeGeometry(canopy.branchPositions,canopy.branchIndices),leaves:makeGeometry(canopy.leafPositions,canopy.leafIndices,canopy.leafColors),low:lowCanopyGeometry(species)};
+  const out={trunk,branches:makeGeometry(canopy.branchPositions,canopy.branchIndices,null,canopy.branchUvs),leaves:makeGeometry(canopy.leafPositions,canopy.leafIndices,canopy.leafColors,canopy.leafUvs),low:lowCanopyGeometry(species)};
   treeGeometryCache.set(species,out);return out;
  }
  function createBatch(geometry,material,count,castShadow,label){
@@ -1795,7 +1796,7 @@ tr(()=>{
  }
  function setTreeAlive(tree,alive){tree.g.visible=!!alive;syncTreeVisual(tree)}
  islands.forEach((q,k)=>{
-  const layout=window.RAFT_ISLAND_WORLD.treeLayout(k),bi=window.RAFT_ISLAND_WORLD.BIOMES[q.biome]||window.RAFT_ISLAND_WORLD.BIOMES.tropical,lm=foliageMaterial(bi.leaf,true),branchMat=foliageMaterial(0x76502f,false),lowMat=foliageMaterial(bi.leaf,false);
+  const layout=window.RAFT_ISLAND_WORLD.treeLayout(k),bi=window.RAFT_ISLAND_WORLD.BIOMES[q.biome]||window.RAFT_ISLAND_WORLD.BIOMES.tropical,lmBase=foliageMaterial(bi.leaf,true),branchBase=foliageMaterial(0x76502f,false),lowBase=foliageMaterial(bi.leaf,false),lm=TREE_RENDERER.windMaterial(T,lmBase,{amplitude:.105,frequency:.82}),branchMat=TREE_RENDERER.windMaterial(T,branchBase,{amplitude:.045,frequency:.72}),lowMat=TREE_RENDERER.windMaterial(T,lowBase,{amplitude:.072,frequency:.68}),treeTrunkMat=TREE_RENDERER.windMaterial(T,tm,{amplitude:.018,frequency:.62});
   const chunkSpecs=FOLIAGE.createTreeChunks(layout,COARSE?128:112),chunkMap=new Map(),placementBySlot=new Map();
   for(const spec of chunkSpecs){const group=new T.Group();group.position.set(spec.x,0,spec.z);group.frustumCulled=false;group.userData.raftTreeChunk=true;q.g.add(group);const state={group,radius:spec.radius,trees:[],batchesBySpecies:new Map()};chunkMap.set(spec.key,state);TREE_CHUNK_STATES.push(state);for(const placement of spec.placements)placementBySlot.set(placement.slot,placement)}
   for(let i=0;i<layout.length;i++){
@@ -1809,7 +1810,7 @@ tr(()=>{
   }
   for(const chunk of chunkMap.values())for(const bucket of chunk.batchesBySpecies.values()){
    const geo=treeGeometries(bucket.species),count=bucket.trees.length;
-   const batch={trunk:createBatch(geo.trunk,tm,count,true,'high-trunk'),branches:createBatch(geo.branches,branchMat,count,true,'high-branches'),leaves:createBatch(geo.leaves,lm,count,true,'high-leaves'),lowTrunk:createBatch(geo.trunk,tm,count,false,'low-trunk'),lowCanopy:createBatch(geo.low,lowMat,count,false,'low-canopy')};
+   const batch={trunk:createBatch(geo.trunk,treeTrunkMat,count,true,'high-trunk'),branches:createBatch(geo.branches,branchMat,count,true,'high-branches'),leaves:createBatch(geo.leaves,lm,count,true,'high-leaves'),lowTrunk:createBatch(geo.trunk,treeTrunkMat,count,false,'low-trunk'),lowCanopy:createBatch(geo.low,lowMat,count,false,'low-canopy')};
    for(let i=0;i<count;i++){
     const tree=bucket.trees[i];tree.visual={batch,index:i};
     const shade=.88+((tree.slot*17+tree.island*11)%9)*.025;
@@ -1839,6 +1840,7 @@ tr(()=>{
   }
   const rockRows=window.RAFT_ISLAND_WORLD.rockLayout(k,q.R);for(let variant=0;variant<3;variant++){const rows=rockRows.filter(row=>row.variant===variant);if(!rows.length)continue;const rocks=new T.InstancedMesh(rockGeometries[variant],rockMaterials[variant],rows.length),dummy=new T.Object3D();rows.forEach((rock,index)=>{dummy.position.set(rock.x,rock.y,rock.z);dummy.rotation.set((rock.variant+1)*.08,rock.yaw,(rock.variant-1)*.06);dummy.scale.set(rock.scaleX,rock.scaleY,rock.scaleZ);dummy.updateMatrix();rocks.setMatrixAt(index,dummy.matrix)});rocks.instanceMatrix.needsUpdate=true;setInstancedFrustumBounds(rocks);rocks.castShadow=false;rocks.receiveShadow=true;rocks.userData.islandRocks=true;q.g.add(rocks)}
  });
+ try{window.RAFT?.graphics?.refreshPbr?.()}catch(error){console.warn('[RAFT] PBR vegetation refresh skipped',error)}
  window.RAFT_TREE_SYNC=Object.freeze({apply(){const cut=new Set(window.SGX?.cut||[]);for(const t of TRS)if(cut.has(t.key)){t.hp=0;setTreeAlive(t,false)}},hydrate(map={}){for(const t of TRS){const state=map[t.key];if(!state)continue;t.hp=Math.max(0,5-(Number(state.hits)||0));setTreeAlive(t,!state.cut&&t.hp>0)}},applyHit(island,slot,hits,cut){const t=TRS.find(row=>row.island===island&&row.slot===slot);if(!t)return;t.hp=Math.max(0,5-hits);t.sh=.35;ACTIVE_TREE_SHAKES.add(t);if(cut){setTreeAlive(t,false);const story=window.SGX;if(story&&!story.cut.includes(t.key)){story.cut.push(t.key);window.RAFT_EXPLORATION?.publishStory()}}saveGame(true)}});
  if(!window.RAFT?.treeShakeCore?.update)throw new Error('Modul tree-shake-core.js belum dimuat');
  window.RAFT_TREE_SHAKE_UPDATE=dt=>{if(!ACTIVE_TREE_SHAKES.size)return 0;for(const tree of ACTIVE_TREE_SHAKES){if(!window.RAFT.treeShakeCore.updateOne(tree,dt))ACTIVE_TREE_SHAKES.delete(tree);syncTreeVisual(tree)}return ACTIVE_TREE_SHAKES.size};

@@ -37,6 +37,7 @@
         const angle = side / sides * Math.PI * 2;
         const p = add(center, add(mul(u, Math.cos(angle) * radius), mul(v, Math.sin(angle) * radius)));
         out.positions.push(p[0], p[1], p[2]);
+        if (out.uvs) out.uvs.push(side / sides, end);
       }
     }
     for (let side = 0; side < sides; side++) {
@@ -58,6 +59,7 @@
       const right = sub(center, mul(side, half));
       const bend = Math.sin(t * Math.PI) * .022;
       out.positions.push(left[0], left[1] - bend, left[2], center[0], center[1] + bend, center[2], right[0], right[1] - bend, right[2]);
+      if (out.uvs) out.uvs.push(0, t, .5, t, 1, t);
       for (let j = 0; j < 3; j++) out.colors.push(shade * .82, shade, shade * .86);
     }
     for (let row = 0; row < 4; row++) {
@@ -69,8 +71,8 @@
   function createPalmCanopy(height, seed = 1) {
     const h = Number.isFinite(Number(height)) ? Math.max(2.4, Math.min(8, Number(height))) : 4.5;
     const random = makeRng(seed);
-    const leaves = { positions: [], colors: [], indices: [] };
-    const branches = { positions: [], indices: [] };
+    const leaves = { positions: [], colors: [], indices: [], uvs: [] };
+    const branches = { positions: [], indices: [], uvs: [] };
     const frondCount = 8;
     const offset = random() * Math.PI * 2;
     for (let frond = 0; frond < frondCount; frond++) {
@@ -100,16 +102,16 @@
     }
     return {
       leafPositions: leaves.positions, leafColors: leaves.colors, leafIndices: leaves.indices,
-      branchPositions: branches.positions, branchIndices: branches.indices,
-      frondCount, leafCount: leaves.positions.length / 45
+      branchPositions: branches.positions, branchIndices: branches.indices, branchUvs: branches.uvs,
+      leafUvs: leaves.uvs, frondCount, leafCount: leaves.positions.length / 45
     };
   }
 
   function createBranchingCanopy(height, seed = 1, species = 'broadleaf') {
     const h = Number.isFinite(Number(height)) ? Math.max(3, Math.min(9, Number(height))) : 5;
     const random = makeRng(seed);
-    const leaves = { positions: [], colors: [], indices: [] };
-    const branches = { positions: [], indices: [] };
+    const leaves = { positions: [], colors: [], indices: [], uvs: [] };
+    const branches = { positions: [], indices: [], uvs: [] };
     const pine = species === 'pine';
     const mangrove = species === 'mangrove';
     const hardwood = species === 'hardwood';
@@ -174,8 +176,8 @@
       }
     }
     return { leafPositions: leaves.positions, leafColors: leaves.colors, leafIndices: leaves.indices,
-      branchPositions: branches.positions, branchIndices: branches.indices,
-      branchCount, leafCount: leaves.positions.length / 15, species };
+      branchPositions: branches.positions, branchIndices: branches.indices, branchUvs: branches.uvs,
+      leafUvs: leaves.uvs, branchCount, leafCount: leaves.positions.length / 15, species };
   }
 
   function createRockGeometry(seed = 1, segments = 8) {

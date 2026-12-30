@@ -30,6 +30,6 @@ assert.match(raft, /resolveCircleAgainstObb\(lx,lz,box/);
 assert.match(raft, /new T\.CylinderGeometry\(radius\*\.84,radius,b\.height,9/);
 assert.match(world, /\(72 \+ index % 15\) \* 2/);
 assert.match(world, /98 \+ \(index % 21\)/);
-assert.ok(startup.indexOf("'./js/foliage-core.js?v=f1143-dense-instanced-hills-ground-fix'") < startup.indexOf("'./js/raft.js?v=f1143-dense-instanced-hills-ground-fix'"));
-assert.ok(startup.indexOf("'./js/island-collision-core.js'") < startup.indexOf("'./js/raft.js?v=f1143-dense-instanced-hills-ground-fix'"));
+assert.ok(startup.indexOf("'./js/foliage-core.js?v=f1144-glb-worldspace-tree-pbr-atmo-gpu-particles'") < startup.indexOf("'./js/raft.js?v=f1144-glb-worldspace-tree-pbr-atmo-gpu-particles'"));
+assert.ok(startup.indexOf("'./js/island-collision-core.js'") < startup.indexOf("'./js/raft.js?v=f1144-glb-worldspace-tree-pbr-atmo-gpu-particles'"));
 console.log('raft-island-visual-upgrade: PASS (PBR terrain/ocean, beach blend, instanced grass, organic structures and collision wiring)');

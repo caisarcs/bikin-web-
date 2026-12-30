@@ -49,5 +49,5 @@ assert.match(server, /allowDefaultAdmin\(process\.env\)/, 'kredensial default di
 assert.match(client, /Aktifkan Terbang \(U\)/);
 assert.match(client, /flightSpeed\(4\.2\)/);
 assert.match(client, /case 'D':if\(window\.RAFT_ADMIN_CORE/);
-assert.ok(startup.indexOf("'./js/raft-admin-core.js'") < startup.indexOf("'./js/raft.js?v=f1143-dense-instanced-hills-ground-fix'"), 'admin core loads before game code');
+assert.ok(startup.indexOf("'./js/raft-admin-core.js'") < startup.indexOf("'./js/raft.js?v=f1144-glb-worldspace-tree-pbr-atmo-gpu-particles'"), 'admin core loads before game code');
 console.log('raft-auth-admin-core: PASS (password hashing, sessions, admin role, mob immunity and 3x flight)');

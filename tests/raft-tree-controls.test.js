@@ -41,7 +41,7 @@ assert.match(css, /#bChop\s*\{/,
 
 
 assert.match(source, /function createBatch\(geometry,material,count,castShadow,label\)[\s\S]*?mesh\.castShadow=!!castShadow;mesh\.receiveShadow=!!castShadow/, 'batch InstancedMesh mengaktifkan bayangan pada geometri high LOD');
-assert.match(source, /trunk:createBatch\(geo\.trunk,tm,count,true,'high-trunk'\)/, 'batang high LOD menjadi shadow caster dan receiver');
+assert.match(source, /trunk:createBatch\(geo\.trunk,(?:tm|treeTrunkMat),count,true,'high-trunk'\)/, 'batang high LOD menjadi shadow caster dan receiver');
 assert.match(source, /branches:createBatch\(geo\.branches,branchMat,count,true,'high-branches'\)/, 'cabang high LOD menghasilkan dan menerima bayangan');
 assert.match(source, /leaves:createBatch\(geo\.leaves,lm,count,true,'high-leaves'\)/, 'kanopi daun high LOD menghasilkan dan menerima bayangan');
 assert.match(source, /lowCanopy:createBatch\(geo\.low,lowMat,count,false,'low-canopy'\)/, 'LOD pohon jauh mengurangi biaya shadow map');

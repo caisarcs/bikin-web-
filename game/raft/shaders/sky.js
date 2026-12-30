@@ -37,6 +37,17 @@ void main() {
   float fog = clamp(fg * 35.0, 0.0, 0.8);
   float wind = clamp(ws, 0.5, 2.2);
   vec3 c = mix(hz, zn, pow(y, 0.52));
+  float airDepth = min(4.0, 1.0 / max(0.12, y + 0.08));
+  float rayleighPhase = 0.75 * (1.0 + sd * sd);
+  float mieG = 0.76;
+  float miePhase = (1.0 - mieG * mieG) / (pow(max(1.0 + mieG * mieG - 2.0 * sd * mieG, 0.08), 1.5) * (2.0 + mieG * mieG));
+  vec3 betaR = vec3(0.0058, 0.0135, 0.0331);
+  vec3 betaM = vec3(0.0040, 0.0040, 0.0040);
+  vec3 transmittance = exp(-(betaR + betaM) * airDepth * 0.12);
+  float daylight = clamp(s.y * 2.0 + 0.2, 0.0, 1.0);
+  vec3 inScatter = (betaR * rayleighPhase * vec3(0.72, 0.86, 1.0)
+    + betaM * miePhase * vec3(1.0, 0.78, 0.58)) * airDepth * 1.7 * daylight;
+  c = c * mix(vec3(1.0), transmittance, 0.82) + inScatter;
   float low = 1.0 - smoothstep(-0.05, 0.45, s.y);
   c += vec3(1.0, 0.62, 0.38) * pow(1.0 - y, 5.0) * low * 0.38 * (1.0 - ng);
   c += vec3(1.0, 0.72, 0.48) * (pow(sd, 8.0) * 0.2 + pow(sd, 180.0) * 1.1);
@@ -72,6 +83,39 @@ float n(vec2 p) {
     f.y
   );
 }
+float cloudHash3(vec3 p) {
+  return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5);
+}
+float cloudNoise3(vec3 p) {
+  vec3 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = mix(cloudHash3(i), cloudHash3(i + vec3(1.0, 0.0, 0.0)), f.x);
+  float b = mix(cloudHash3(i + vec3(0.0, 1.0, 0.0)), cloudHash3(i + vec3(1.0, 1.0, 0.0)), f.x);
+  float c0 = mix(cloudHash3(i + vec3(0.0, 0.0, 1.0)), cloudHash3(i + vec3(1.0, 0.0, 1.0)), f.x);
+  float c1 = mix(cloudHash3(i + vec3(0.0, 1.0, 1.0)), cloudHash3(i + vec3(1.0, 1.0, 1.0)), f.x);
+  return mix(mix(a, b, f.y), mix(c0, c1, f.y), f.z);
+}
+float marchCloudVolume(vec3 direction, float coverage, float wind) {
+  float transmittance = 1.0, opacity = 0.0;
+  float threshold = mix(0.82, 0.47, coverage);
+  for (int i = 0; i < 5; i++) {
+    float depth = 2.0 + float(i) * 1.1;
+    vec3 samplePoint = direction * depth;
+    samplePoint.x += t * 0.012 * wind;
+    samplePoint.z += t * 0.005 * wind;
+    float layer = smoothstep(-0.06, 0.08, samplePoint.y)
+      * (1.0 - smoothstep(0.62, 0.98, samplePoint.y));
+    vec3 volumeUVW = samplePoint * vec3(0.52, 1.18, 0.52) + vec3(3.1, 0.0, 7.3);
+    float coarseDensity = cloudNoise3(volumeUVW);
+    float fineDensity = cloudNoise3(volumeUVW * 2.03 + vec3(1.7, 4.2, 2.8));
+    float density = smoothstep(threshold, min(0.98, threshold + 0.16), coarseDensity - fineDensity * 0.16) * layer;
+    float light = 0.58 + 0.42 * max(dot(normalize(s + vec3(0.0, 0.18, 0.0)), normalize(direction + vec3(0.0, 0.4, 0.0))), 0.0);
+    float contribution = transmittance * density * 0.24;
+    opacity += contribution * light;
+    transmittance *= 1.0 - density * 0.27;
+  }
+  return clamp(opacity, 0.0, 0.78);
+}
 float fb(vec2 p) {
   float a = 0.5, r = 0.0;
   for (int i = 0; i < FBN; i++) {
@@ -89,6 +133,17 @@ void main() {
   float fog = clamp(fg * 35.0, 0.0, 0.8);
   float wind = clamp(ws, 0.5, 2.2);
   vec3 c = mix(hz, zn, pow(y, 0.45));
+  float airDepth = min(4.0, 1.0 / max(0.12, y + 0.08));
+  float rayleighPhase = 0.75 * (1.0 + sd * sd);
+  float mieG = 0.76;
+  float miePhase = (1.0 - mieG * mieG) / (pow(max(1.0 + mieG * mieG - 2.0 * sd * mieG, 0.08), 1.5) * (2.0 + mieG * mieG));
+  vec3 betaR = vec3(0.0058, 0.0135, 0.0331);
+  vec3 betaM = vec3(0.0040, 0.0040, 0.0040);
+  vec3 transmittance = exp(-(betaR + betaM) * airDepth * 0.12);
+  float daylight = clamp(s.y * 2.0 + 0.2, 0.0, 1.0);
+  vec3 inScatter = (betaR * rayleighPhase * vec3(0.72, 0.86, 1.0)
+    + betaM * miePhase * vec3(1.0, 0.78, 0.58)) * airDepth * 1.7 * daylight;
+  c = c * mix(vec3(1.0), transmittance, 0.82) + inScatter;
   float low = 1.0 - smoothstep(-0.05, 0.45, s.y);
   vec2 sxz = normalize(s.xz + vec2(1e-4));
   float az = max(dot(d.xz, sxz) / max(length(d.xz), 0.001), 0.0);
@@ -135,6 +190,8 @@ void main() {
     float a = fb(q);
     float threshold = mix(0.74, 0.27, coverage);
     float cloudMask = smoothstep(threshold, min(0.995, threshold + 0.22), a) * smoothstep(0.0, 0.2, d.y);
+    float volumeMask = marchCloudVolume(d, coverage, wind);
+    cloudMask = max(cloudMask, volumeMask * mix(0.42, 0.92, coverage));
     float sh = clamp(0.5 + max(dot(d, s), 0.0) * 0.35 + (a - threshold) * 0.45, 0.0, 1.0);
     float rainShade = smoothstep(0.12, 0.95, rain);
     vec3 fairCloud = mix(vec3(0.64, 0.69, 0.77), vec3(1.0, 0.91, 0.8), low * 0.65);

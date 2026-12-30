@@ -50,6 +50,62 @@ def read_accessor(doc,blob,index):
     for i in range(a['count']): result.append(struct.unpack_from(fmt,blob,start+i*stride))
     return result
 
+
+def mat_mul(a,b):
+    out=[0.0]*16
+    for c in range(4):
+        for r in range(4):
+            out[c*4+r]=sum(a[k*4+r]*b[c*4+k] for k in range(4))
+    return out
+def node_matrix(node):
+    if 'matrix' in node:
+        return [float(v) for v in node['matrix']]
+    t=node.get('translation',[0,0,0]); q=node.get('rotation',[0,0,0,1]); s=node.get('scale',[1,1,1])
+    x,y,z,w=q
+    r=[
+      1-2*(y*y+z*z), 2*(x*y+w*z), 2*(x*z-w*y), 0,
+      2*(x*y-w*z), 1-2*(x*x+z*z), 2*(y*z+w*x), 0,
+      2*(x*z+w*y), 2*(y*z-w*x), 1-2*(x*x+y*y), 0,
+      float(t[0]),float(t[1]),float(t[2]),1
+    ]
+    # T * R * S: scale the rotation basis columns.
+    for c in range(3):
+        for row in range(3):
+            r[c*4+row] *= float(s[c])
+    return r
+def transform_point(p,m):
+    x,y,z=p
+    w=m[3]*x+m[7]*y+m[11]*z+m[15]
+    if abs(w)<1e-12: w=1.0
+    return ((m[0]*x+m[4]*y+m[8]*z+m[12])/w,
+            (m[1]*x+m[5]*y+m[9]*z+m[13])/w,
+            (m[2]*x+m[6]*y+m[10]*z+m[14])/w)
+def find_terrain_nodes(doc):
+    scenes=doc.get('scenes') or []
+    scene_index=doc.get('scene',0)
+    nodes=doc.get('nodes',[])
+    if scenes and 0 <= scene_index < len(scenes):
+        roots=scenes[scene_index].get('nodes',[])
+    else:
+        parented={child for node in nodes for child in node.get('children',[])}
+        roots=[index for index in range(len(nodes)) if index not in parented]
+    found=[]
+    def visit(index,parent,stack):
+        if index in stack: raise ValueError(f'GLB node cycle at {index}')
+        node=nodes[index]; world=mat_mul(parent,node_matrix(node))
+        if isinstance(node.get('mesh'),int):
+            mesh=doc['meshes'][node['mesh']]
+            if str(mesh.get('name',node.get('name',''))).lower()=='terrain':
+                found.append((node,mesh,world,index))
+        for child in node.get('children',[]): visit(child,world,stack|{index})
+    identity=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]
+    for root in roots: visit(root,identity,set())
+    if not found:
+        for mi,mesh in enumerate(doc.get('meshes',[])):
+            if mesh.get('name')=='Terrain':
+                found.append(({'mesh':mi},mesh,identity,-1))
+    return found
+
 def rasterize(points,indices,maxr):
     grid=[None]*(N*N); step=2*maxr/(N-1)
     for q in range(0,len(indices),3):
@@ -90,18 +146,48 @@ def rasterize(points,indices,maxr):
 maps=[]
 for kind,filename in CONFIGS:
     doc,blob=load_glb(ASSETS/filename)
-    terrain=next(m for m in doc['meshes'] if m.get('name')=='Terrain')
-    prim=terrain['primitives'][0]
-    pos=read_accessor(doc,blob,prim['attributes']['POSITION'])
-    inds=read_accessor(doc,blob,prim['indices'])
-    pts=[deform(kind,*p) for p in pos]
-    flat=[q[0] for q in pts]
-    maxr=max(math.hypot(p[0],p[2]) for p in pts)
-    maxr=max(maxr, max(abs(p[0]) for p in pts), max(abs(p[2]) for p in pts))
-    grid=rasterize(pts,[i[0] for i in inds],maxr)
+    terrains=find_terrain_nodes(doc)
+    if not terrains: raise ValueError(f'No Terrain node found in {filename}')
+    all_points=[]; all_indices=[]; base_values=[]
+    for node,mesh,node_world,node_index in terrains:
+        # Runtime loader deforms each source POSITION first, then applies the same accumulated
+        # glTF node matrix. Rasterize this final local-to-island space, not raw accessor space.
+        datum_origin=transform_point(deform(kind,0,SEA,0),node_world)
+        datum_x=transform_point(deform(kind,1,SEA,0),node_world)
+        datum_z=transform_point(deform(kind,0,SEA,1),node_world)
+        # Gameplay/ocean uses one horizontal water plane. Reject tilted GLB terrain roots
+        # instead of creating a heightmap whose shoreline cannot match the flat ocean.
+        if abs(datum_x[1]-datum_origin[1])>1e-4 or abs(datum_z[1]-datum_origin[1])>1e-4:
+            raise ValueError(f'Terrain node {node_index} in {filename} tilts the sea-level plane; apply tilt to mesh vertices before export or keep the terrain node upright')
+        base_values.append(datum_origin[1])
+        for prim in mesh.get('primitives',[]):
+            if prim.get('mode',4)!=4: continue
+            attrs=prim.get('attributes',{})
+            if 'POSITION' not in attrs: continue
+            source=read_accessor(doc,blob,attrs['POSITION'])
+            pts=[transform_point(deform(kind,*p),node_world) for p in source]
+            offset=len(all_points)
+            all_points.extend(pts)
+            if 'indices' in prim:
+                raw=read_accessor(doc,blob,prim['indices'])
+                all_indices.extend(offset+int(i[0]) for i in raw)
+            else:
+                all_indices.extend(range(offset,offset+len(pts)))
+    if not all_points or len(all_indices)<3: raise ValueError(f'Empty terrain mesh in {filename}')
+    # All terrain parts must share a horizontal datum: tilted terrain nodes cannot share a flat sea plane.
+    if max(base_values)-min(base_values)>1e-4:
+        raise ValueError(f'Terrain node transforms in {filename} use incompatible sea-level heights: {base_values}')
+    maxr=max(max(math.hypot(p[0],p[2]) for p in all_points),
+             max(abs(p[0]) for p in all_points),max(abs(p[2]) for p in all_points))
+    grid=rasterize(all_points,all_indices,maxr)
     missing=sum(v is None for v in grid)
-    maps.append({'id':kind,'source':filename,'grid':N,'maxRadius':round(maxr,8),'seaLevel':SEA,'height':[None if v is None else round(float(v),7) for v in grid]})
-    print(kind,filename,'maxRadius',round(maxr,5),'height range',round(min(v for v in grid if v is not None),4),round(max(v for v in grid if v is not None),4),'missing',missing)
+    sea_level=sum(base_values)/len(base_values)
+    maps.append({'id':kind,'source':filename,'grid':N,'maxRadius':round(maxr,8),
+                 'seaLevel':round(sea_level,8),'sourceSeaLevel':SEA,
+                 'transformSpace':'deformed-glTF-world','height':[None if v is None else round(float(v),7) for v in grid]})
+    valid=[v for v in grid if v is not None]
+    print(kind,filename,'maxRadius',round(maxr,5),'seaLevel',round(sea_level,6),
+          'height range',round(min(valid),4),round(max(valid),4),'missing',missing,'terrainNodes',len(terrains))
 js='''/* CC0-derived Mint island model height maps. Generated offline from the matching GLB Terrain meshes. */\n(function(root){'use strict';\n const data='''+json.dumps(maps,separators=(',',':'))+''';\n root.RAFT_ISLAND_MODEL_HEIGHTMAPS=data;\n if(typeof module==='object'&&module.exports)module.exports=data;\n})(typeof window!=='undefined'?window:globalThis);\n'''
 OUT.write_text(js,encoding='utf-8')
 print('wrote',OUT,'bytes',OUT.stat().st_size)

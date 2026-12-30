@@ -124,10 +124,23 @@
         const albedo = material.map || makePbrTexture(profile, 'albedo');
         const normal = material.normalMap || makePbrTexture(profile, 'normal');
         const roughness = material.roughnessMap || makePbrTexture(profile, 'roughness');
+        const ao = material.aoMap || makePbrTexture(profile, 'ao');
+        const height = material.bumpMap || makePbrTexture(profile, 'height');
         if (albedo && !material.map) material.map = albedo;
         if (normal && !material.normalMap) material.normalMap = normal;
         if (roughness && !material.roughnessMap) material.roughnessMap = roughness;
         if (profile === 'metal' && !material.metalnessMap) material.metalnessMap = makePbrTexture(profile, 'metalness');
+        if (ao && !material.aoMap) {
+          material.aoMap = ao;
+          if (!object.geometry.attributes.uv2 && object.geometry.attributes.uv) {
+            object.geometry.setAttribute('uv2', object.geometry.attributes.uv.clone());
+          }
+          material.aoMapIntensity = profile === 'foliage' ? .24 : .34;
+        }
+        if (height && !material.bumpMap) {
+          material.bumpMap = height;
+          material.bumpScale = profile === 'foliage' ? .012 : .022;
+        }
         if (normal && !hadNormalMap) material.normalScale = new T.Vector2(PBR.PROFILES[profile].normal, PBR.PROFILES[profile].normal);
         material.userData = material.userData || {};
         material.userData.raftPbrApplied = true;
@@ -498,7 +511,7 @@
     renderUI();
   }
 
-  const API = { attach, apply, prewarm, gate, frame, idle, shadowsOn, ui, setProfile, setPreset, setCustom, setFps, setRenderDistance, reset, state, stats, disposeTree, core: Core };
+  const API = { attach, apply, refreshPbr: applyPbrMaterials, prewarm, gate, frame, idle, shadowsOn, ui, setProfile, setPreset, setCustom, setFps, setRenderDistance, reset, state, stats, disposeTree, core: Core };
   window.RAFT.graphics = API;
   if (window.RAFT.register) window.RAFT.register('graphics', { version: 1, status: 'active' });
 })();

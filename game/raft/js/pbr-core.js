@@ -81,6 +81,12 @@
         r = g = b = Math.max(0, Math.min(255, (p.roughness + (h - .5) * .16 + (noise - .5) * .06) * 255));
       } else if (channel === 'metalness') {
         r = g = b = Math.max(0, Math.min(255, (p.metalness * (.94 + noise * .06)) * 255));
+      } else if (channel === 'height') {
+        const height = Math.max(0, Math.min(1, .5 + (h - .5) * 1.65 + (noise - .5) * .18));
+        r = g = b = Math.round(height * 255);
+      } else if (channel === 'ao') {
+        const cavity = Math.max(0, Math.min(1, .91 - Math.max(0, .5 - h) * .32 - noise * .045));
+        r = g = b = Math.round(cavity * 255);
       } else {
         const value = Math.max(218, Math.min(255, 245 + (h - .5) * 25 + (noise - .5) * 12));
         r = value; g = Math.min(255, value + (kind === 'wood' ? 1 : 0)); b = Math.max(210, value - (kind === 'wood' ? 2 : 0));

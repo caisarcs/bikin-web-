@@ -20,7 +20,7 @@ assert.equal(pbr.classifyProfile({ name: 'island-grass-meadow' }), 'grass');
 assert.equal(pbr.classifyProfile({ name: 'island-rock-cliff' }), 'rock');
 
 for (const profile of Object.keys(pbr.PROFILES)) {
-  for (const channel of ['albedo', 'normal', 'roughness', 'metalness']) {
+  for (const channel of ['albedo', 'normal', 'roughness', 'metalness', 'ao', 'height']) {
     const a = pbr.textureData(profile, channel, 64, 37);
     const b = pbr.textureData(profile, channel, 64, 37);
     assert.equal(a.length, 64 * 64 * 4, profile + ' ' + channel + ' data size');
@@ -53,6 +53,11 @@ assert.match(graphics, /new T\.DataTexture/);
 assert.match(graphics, /material\.normalMap = normal/);
 assert.match(graphics, /material\.roughnessMap = roughness/);
 assert.match(graphics, /material\.metalnessMap = makePbrTexture\(profile, 'metalness'\)/);
+assert.match(graphics, /material\.aoMap = ao/);
+assert.match(graphics, /material\.bumpMap = height/);
+assert.match(graphics, /uv2/);
+assert.match(graphics, /refreshPbr: applyPbrMaterials/);
+assert.match(raft, /refreshPbr\?\.\(\)/);
 assert.match(graphics, /const pbrSummary = applyPbrMaterials\(\)/);
 assert.ok(startup.indexOf("'./js/pbr-core.js'") < startup.indexOf("'./js/graphics.js'"), 'PBR core dimuat sebelum graphics bridge');
 assert.match(raft, /new T\.MeshPhysicalMaterial/);

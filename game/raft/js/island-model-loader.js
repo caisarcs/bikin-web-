@@ -174,6 +174,46 @@
     return { deformedVertices, innerRadius, outerRadius, floorY };
   }
 
+
+  // glTF node matrices are column-major and compose parent * local (T * R * S).
+  // Keep these helpers independent of THREE so the offline loader tests can exercise
+  // exact transform math without constructing a WebGL renderer.
+  function multiplyMatrices(a, b) {
+    const out = new Array(16).fill(0);
+    for (let col = 0; col < 4; col++) for (let row = 0; row < 4; row++) {
+      for (let k = 0; k < 4; k++) out[col * 4 + row] += a[k * 4 + row] * b[col * 4 + k];
+    }
+    return out;
+  }
+  function nodeLocalMatrix(node) {
+    if (Array.isArray(node && node.matrix) && node.matrix.length === 16) return node.matrix.slice();
+    const t = Array.isArray(node && node.translation) ? node.translation : [0, 0, 0];
+    const q = Array.isArray(node && node.rotation) ? node.rotation : [0, 0, 0, 1];
+    const s = Array.isArray(node && node.scale) ? node.scale : [1, 1, 1];
+    const x = q[0], y = q[1], z = q[2], w = q[3];
+    const x2 = x + x, y2 = y + y, z2 = z + z;
+    const xx = x * x2, xy = x * y2, xz = x * z2;
+    const yy = y * y2, yz = y * z2, zz = z * z2;
+    const wx = w * x2, wy = w * y2, wz = w * z2;
+    return [
+      (1 - (yy + zz)) * s[0], (xy + wz) * s[0], (xz - wy) * s[0], 0,
+      (xy - wz) * s[1], (1 - (xx + zz)) * s[1], (yz + wx) * s[1], 0,
+      (xz + wy) * s[2], (yz - wx) * s[2], (1 - (xx + yy)) * s[2], 0,
+      t[0], t[1], t[2], 1
+    ];
+  }
+  function transformPoint(point, matrix) {
+    const x = point[0], y = point[1], z = point[2];
+    const w = matrix[3] * x + matrix[7] * y + matrix[11] * z + matrix[15];
+    const invW = Math.abs(w) > 1e-12 ? 1 / w : 1;
+    return [
+      (matrix[0] * x + matrix[4] * y + matrix[8] * z + matrix[12]) * invW,
+      (matrix[1] * x + matrix[5] * y + matrix[9] * z + matrix[13]) * invW,
+      (matrix[2] * x + matrix[6] * y + matrix[10] * z + matrix[14]) * invW
+    ];
+  }
+
+
   async function load(url, shapeId, T, options = {}) {
     if (!T || !T.BufferGeometry || !T.MeshStandardMaterial) throw new Error('Three.js belum tersedia untuk GLB island loader.');
     const shape = SHAPES[shapeId];
@@ -182,66 +222,88 @@
     const group = new T.Group();
     group.name = 'RAFT_MINT_CC0_' + shapeId;
     const sceneDef = json.scenes?.[json.scene || 0] || json.scenes?.[0];
-    const nodes = (sceneDef?.nodes || json.nodes?.map((_, index) => index) || []);
-    const textures = new Map();
-    for (const nodeIndex of nodes) {
-      const node = json.nodes?.[nodeIndex];
-      if (!node || !Number.isInteger(node.mesh)) continue;
-      const meshDef = json.meshes?.[node.mesh];
-      if (!meshDef) continue;
-      // Raft owns the ocean shader/reflections; never import the static GLB water plane.
-      const meshName = String(meshDef.name || node.name || '').toLowerCase();
-      if (meshName === 'water') continue;
-      // Plants is a single merged, non-interactive GLB mesh. Runtime Raft foliage
-      // replaces it with individual harvestable trees and gatherable plants.
-      if (meshName === 'plants') continue;
-      const nodeGroup = new T.Group();
-      nodeGroup.name = node.name || meshDef.name || 'Island mesh';
-      if (Array.isArray(node.translation)) nodeGroup.position.fromArray(node.translation);
-      if (Array.isArray(node.rotation)) nodeGroup.quaternion.fromArray(node.rotation);
-      if (Array.isArray(node.scale)) nodeGroup.scale.fromArray(node.scale);
-      for (const primitive of (meshDef.primitives || [])) {
-        if (primitive.mode !== undefined && primitive.mode !== 4) continue;
-        const attributes = primitive.attributes || {};
-        const position = readAccessor(json, binary, attributes.POSITION);
-        const geometry = new T.BufferGeometry();
-        const positions = new Float32Array(position.values.length);
-        let maxRadius = 0;
-        for (let i = 0; i < position.values.length; i += 3) {
-          const point = deform(shapeId, position.values[i], position.values[i + 1], position.values[i + 2]);
-          positions[i] = point[0]; positions[i + 1] = point[1]; positions[i + 2] = point[2];
-          maxRadius = Math.max(maxRadius, Math.hypot(point[0], point[2]));
+    const allNodes = json.nodes || [];
+    const parentedNodes = new Set();
+    for (const node of allNodes) for (const child of (node.children || [])) parentedNodes.add(child);
+    const roots = sceneDef?.nodes || allNodes.map((_, index) => index).filter(index => !parentedNodes.has(index));
+    const visitedPath = new Set();
+    const baseY = Number.isFinite(options.baseY) ? options.baseY :
+      (Number.isFinite(options.lake?.baseY) ? options.lake.baseY :
+        (Number.isFinite(options.seaLevel) ? options.seaLevel : 0.095));
+    const modelScale = Number.isFinite(options.modelScale) && options.modelScale > 0 ? options.modelScale : 1;
+
+    async function addNode(nodeIndex, parentWorldMatrix) {
+      if (!Number.isInteger(nodeIndex) || nodeIndex < 0 || nodeIndex >= (json.nodes || []).length) return;
+      if (visitedPath.has(nodeIndex)) throw new Error('Hierarki node GLB mengandung siklus pada node ' + nodeIndex);
+      const node = json.nodes[nodeIndex];
+      if (!node) return;
+      const worldMatrix = multiplyMatrices(parentWorldMatrix, nodeLocalMatrix(node));
+      visitedPath.add(nodeIndex);
+
+      if (Number.isInteger(node.mesh)) {
+        const meshDef = json.meshes?.[node.mesh];
+        if (meshDef) {
+          // Raft owns ocean reflections; runtime trees replace the merged static plants mesh.
+          const meshName = String(meshDef.name || node.name || '').toLowerCase();
+          if (meshName !== 'water' && meshName !== 'plants') {
+            for (const primitive of (meshDef.primitives || [])) {
+              if (primitive.mode !== undefined && primitive.mode !== 4) continue;
+              const attributes = primitive.attributes || {};
+              if (attributes.POSITION === undefined) continue;
+              const source = readAccessor(json, binary, attributes.POSITION);
+              const positions = new Float32Array(source.values.length);
+              let maxRadius = 0;
+              for (let i = 0; i < source.values.length; i += 3) {
+                // Match renderer order exactly: source-local biome deformation, then glTF node hierarchy.
+                const deformed = deform(shapeId, source.values[i], source.values[i + 1], source.values[i + 2]);
+                const transformed = transformPoint(deformed, worldMatrix);
+                positions[i] = transformed[0]; positions[i + 1] = transformed[1]; positions[i + 2] = transformed[2];
+                maxRadius = Math.max(maxRadius, Math.hypot(transformed[0], transformed[2]));
+              }
+              const geometry = new T.BufferGeometry();
+              geometry.setAttribute('position', new T.BufferAttribute(positions, 3));
+              if (attributes.TEXCOORD_0 !== undefined) {
+                const uv = readAccessor(json, binary, attributes.TEXCOORD_0);
+                geometry.setAttribute('uv', new T.BufferAttribute(new Float32Array(uv.values), 2));
+              }
+              if (primitive.indices !== undefined) {
+                const indices = readAccessor(json, binary, primitive.indices);
+                const IndexArray = indices.componentType === 5125 ? Uint32Array : indices.componentType === 5121 ? Uint8Array : Uint16Array;
+                geometry.setIndex(new T.BufferAttribute(new IndexArray(indices.values), 1));
+              }
+              if (shapeId === 'radio-rocky' && meshName === 'terrain' && shape.lakeCutRadius) {
+                const lakeOptions = Object.assign({}, options.lake || options, {
+                  modelScale,
+                  seaLevel: baseY
+                });
+                const cut = carveCentralLake(geometry, shape.lakeCutRadius, T, lakeOptions);
+                geometry.userData = geometry.userData || {};
+                geometry.userData.raftLakeCut = cut;
+              }
+              geometry.computeVertexNormals();
+              geometry.computeBoundingBox();
+              geometry.computeBoundingSphere();
+              const material = await materialFor(json, binary, primitive.material, T, shape, url);
+              const mesh = new T.Mesh(geometry, material);
+              mesh.name = meshDef.name || node.name || 'Island surface';
+              mesh.castShadow = false;
+              mesh.receiveShadow = true;
+              mesh.frustumCulled = true;
+              mesh.userData.raftMintSource = 'CC0 1.0';
+              mesh.userData.raftModelMaxRadius = maxRadius;
+              mesh.userData.raftGLBNodeIndex = nodeIndex;
+              mesh.userData.raftGLBWorldMatrix = worldMatrix.slice();
+              group.add(mesh);
+            }
+          }
         }
-        geometry.setAttribute('position', new T.BufferAttribute(positions, 3));
-        if (attributes.TEXCOORD_0 !== undefined) {
-          const uv = readAccessor(json, binary, attributes.TEXCOORD_0);
-          geometry.setAttribute('uv', new T.BufferAttribute(new Float32Array(uv.values), 2));
-        }
-        if (primitive.indices !== undefined) {
-          const indices = readAccessor(json, binary, primitive.indices);
-          const IndexArray = indices.componentType === 5125 ? Uint32Array : indices.componentType === 5121 ? Uint8Array : Uint16Array;
-          geometry.setIndex(new T.BufferAttribute(new IndexArray(indices.values), 1));
-        }
-        if (shapeId === 'radio-rocky' && meshName === 'terrain' && shape.lakeCutRadius) {
-          const cut = carveCentralLake(geometry, shape.lakeCutRadius, T, options.lake || options);
-          geometry.userData = geometry.userData || {};
-          geometry.userData.raftLakeCut = cut;
-        }
-        geometry.computeVertexNormals();
-        geometry.computeBoundingBox();
-        geometry.computeBoundingSphere();
-        const material = await materialFor(json, binary, primitive.material, T, shape, url);
-        const mesh = new T.Mesh(geometry, material);
-        mesh.name = meshDef.name || node.name || 'Island surface';
-        mesh.castShadow = false;
-        mesh.receiveShadow = true;
-        mesh.frustumCulled = true;
-        mesh.userData.raftMintSource = 'CC0 1.0';
-        mesh.userData.raftModelMaxRadius = maxRadius;
-        nodeGroup.add(mesh);
       }
-      group.add(nodeGroup);
+      for (const childIndex of (node.children || [])) await addNode(childIndex, worldMatrix);
+      visitedPath.delete(nodeIndex);
     }
+
+    const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+    for (const nodeIndex of roots) await addNode(nodeIndex, identity);
     group.traverse(object => {
       if (object.isMesh) {
         object.castShadow = false;
@@ -249,7 +311,10 @@
       }
     });
     if (!group.children.length) throw new Error('GLB tidak memiliki mesh yang dapat dimuat: ' + url);
+    group.userData.raftGLBTransformBaked = true;
+    group.userData.raftGLBTransformOrder = 'parent*local; source-deform-then-node-world';
     return group;
   }
-  root.RAFT_GLTF_ISLAND_LOADER = Object.freeze({ load, deform, carveCentralLake, supportedShapeIds: Object.freeze(Object.keys(SHAPES)) });
+
+  root.RAFT_GLTF_ISLAND_LOADER = Object.freeze({ load, deform, carveCentralLake, multiplyMatrices, nodeLocalMatrix, transformPoint, supportedShapeIds: Object.freeze(Object.keys(SHAPES)) });
 })(typeof window !== 'undefined' ? window : globalThis);
