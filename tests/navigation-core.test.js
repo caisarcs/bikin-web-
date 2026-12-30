@@ -2,13 +2,15 @@
 const assert = require('node:assert/strict');
 const Nav = require('../game/raft/js/navigation-core.js');
 
-assert.equal(Nav.courseX(-999), -48, 'haluan dibatasi ke kiri');
-assert.equal(Nav.courseX(999), 48, 'haluan dibatasi ke kanan');
+assert.equal(Nav.courseX(-999), -999, 'haluan negatif didukung untuk grid open world');
+assert.equal(Nav.courseX(999), 999, 'haluan positif didukung untuk grid open world');
 assert.equal(Nav.courseX('invalid'), 0, 'haluan tidak valid kembali ke tengah');
+assert.equal(Nav.courseX(Nav.MAX_COURSE + 1), Nav.MAX_COURSE, 'domain numerik tetap dibatasi untuk keselamatan');
 assert.equal(Nav.steer(0, -1), -4, 'tombol kiri mengubah haluan');
 assert.equal(Nav.steer(0, 1), 4, 'tombol kanan mengubah haluan');
-assert.equal(Nav.steer(47, 1), 48, 'haluan tidak melewati batas');
-assert.equal(Nav.steer(-47, -1), -48, 'haluan tidak melewati batas kiri');
+assert.equal(Nav.steer(47, 1), 51, 'haluan tidak dibatasi pada lebar peta kecil lama');
+assert.equal(Nav.steer(Nav.MAX_COURSE - 1, 1), Nav.MAX_COURSE, 'steering tidak melewati domain dunia');
+assert.equal(Nav.steer(-Nav.MAX_COURSE + 1, -1), -Nav.MAX_COURSE, 'steering kiri tidak melewati domain dunia');
 assert.equal(Nav.courseForIsland(-14, 0), -14, 'kemudi dapat menyelaraskan pulau ke posisi rakit');
 assert.equal(Nav.islandLocalX(-14, -14), 0, 'pulau berpindah ke jalur lokal rakit');
 assert.deepEqual(Nav.mapPosition(150, 0, 0, -14), { x: -14, d: 150 }, 'marker peta memperhitungkan haluan dan jarak');
@@ -17,4 +19,4 @@ assert.deepEqual(Nav.worldOriginForRoute(1200, 14), { x: 14, y: 0, z: -1200 }, '
 const localIsland = Nav.islandLocalPosition(-14, 1500, 1200, -14);
 assert.deepEqual(localIsland, { x: 0, y: 0, z: -300 }, 'pulau ditempatkan relatif terhadap origin terapung');
 assert.deepEqual(Nav.anchoredWorldPosition(localIsland.x, localIsland.z, Nav.worldOriginForRoute(1200, -14)), { x: -14, z: -1500 }, 'koordinat dunia pulau tetap terkunci saat rakit bergerak');
-console.log('navigation-core: PASS (13 assertions)');
+console.log('navigation-core: PASS (15 assertions; open-world coordinate bounds)');

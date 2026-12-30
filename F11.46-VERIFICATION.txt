@@ -1,0 +1,10 @@
+F11.46 VERIFICATION
+
+Base archive: F11.45-advanced-procedural-noise-threejs-full.zip
+Engine: Three.js r128 (unchanged)
+Dependency changes: none
+Existing files removed: none
+New files: game/raft/js/softbox-key-light.js; tests/raft-softbox-key-light.test.js; docs/F11.46-softbox-key-light.md; F11.46-CHANGELOG.md
+Updated files: game/raft/index.html; game/raft/js/startup-auth.js; game/raft/js/graphics.js; tests/raft-pbr-materials.test.js; tests/raft-startup-auth-gate.test.js; tests/raft-shader-preloader.test.js; package.json
+
+Automated checks are recorded in the assistant response. Browser/GPU visual verification and FPS benchmark are not claimed.

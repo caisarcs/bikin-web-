@@ -11,5 +11,5 @@ assert.match(source, /const wy=wh\(P\.p\.x,P\.p\.z,tm\),inW=!adminFlying&&!drivi
 assert.match(source, /groundAtPlayer=ground\(P\.p\.x,P\.p\.z,P\.p\.y\)/);
 assert.match(source, /canSharkChase\?\.\(inW,groundAtPlayer!=null,sd,DF\.ch\)/);
 assert.doesNotMatch(source, /chase=inW&&!g2/);
-assert.ok(startup.indexOf("'./js/hazard-core.js'") < startup.indexOf("'./js/raft.js?v=f1144-glb-worldspace-tree-pbr-atmo-gpu-particles'"), 'hazard-core must load before the gameplay loop');
+assert.ok(startup.indexOf("'./js/hazard-core.js'") < startup.indexOf("'./js/raft.js?v=f1150-modular-open-world'"), 'hazard-core must load before the gameplay loop');
 console.log('raft-water-step-regression: scope air/tanah, kondisi hiu, dan urutan modul lulus');

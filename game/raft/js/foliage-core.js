@@ -220,11 +220,13 @@
   function groundScatter(index, radius, coarse = false) {
     const islandIndex = Number.isInteger(index) && index >= 0 ? index : 0;
     const maxRadius = Number.isFinite(radius) ? Math.max(5, radius) : 24;
-    const random = makeRng((0x71A5EED ^ Math.imul(islandIndex + 1, 0x27D4EB2D)) >>> 0);
+    const scatterSeed = IslandWorld?.deriveIslandSeed ? IslandWorld.deriveIslandSeed(0x71A5EED, islandIndex, 0x27D4EB2D) : (0x71A5EED ^ Math.imul(islandIndex + 1, 0x27D4EB2D)) >>> 0;
+    const random = makeRng(scatterSeed);
     // Understory is deliberately instanced by the renderer: denser forests do not
     // become hundreds of additional draw calls on mobile GPUs. Every point is
     // checked against the same land mask used by harvestable trees/resources.
-    const clumps = coarse ? 174 + islandIndex % 20 : 276 + islandIndex % 28;
+    const area = IslandWorld?.landAreaEstimate ? IslandWorld.landAreaEstimate(islandIndex) : Math.PI * maxRadius * maxRadius * .68;
+    const clumps = Math.max(96, Math.round(area * (coarse ? 0.00092 : 0.00142))); 
     const surfaceY = (x, z) => IslandWorld?.terrainHeight ? IslandWorld.terrainHeight(islandIndex, x, z) : 1.62;
     const onGround = (x, z, minimumY = 1.6) => {
       if (IslandWorld?.isLand && !IslandWorld.isLand(islandIndex, x, z)) return false;
@@ -233,7 +235,8 @@
     const grass = [], shrubs = [], beachGrass = [];
     for (let attempt = 0; grass.length < clumps * 6 && attempt < clumps * 10; attempt++) {
       const angle = random() * Math.PI * 2;
-      const radial = 2.8 + Math.sqrt(random()) * Math.max(2, maxRadius * .76 - 2.8);
+      const coast = IslandWorld?.coastRadius ? IslandWorld.coastRadius(islandIndex, angle) : maxRadius;
+      const radial = 2.8 + Math.sqrt(random()) * Math.max(2, coast * .76 - 2.8);
       const cx = Math.cos(angle) * radial, cz = Math.sin(angle) * radial;
       if (!onGround(cx, cz, 1.6)) continue;
       const blades = 5 + (random() * 4 | 0);
@@ -248,10 +251,11 @@
         scale: .62 + random() * 1.28, yaw: random() * Math.PI * 2, variant: attempt % 3 });
     }
     // Beach grass stays above the shoreline and never appears in the lake or sea.
-    const duneCount = 22 + islandIndex % 11;
+    const duneCount = Math.max(18, Math.round(maxRadius * .075));
     for (let attempt = 0; beachGrass.length < duneCount && attempt < duneCount * 12; attempt++) {
       const angle = random() * Math.PI * 2;
-      const radial = maxRadius * (.79 + random() * .115);
+      const coast = IslandWorld?.coastRadius ? IslandWorld.coastRadius(islandIndex, angle) : maxRadius;
+      const radial = coast * (.80 + random() * .105);
       const x = Math.cos(angle) * radial, z = Math.sin(angle) * radial;
       if (!onGround(x, z, .45)) continue;
       beachGrass.push({ x, y: surfaceY(x, z) + .12, z, scale: .38 + random() * .5,

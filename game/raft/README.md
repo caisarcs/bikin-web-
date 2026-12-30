@@ -65,7 +65,7 @@ game/raft/
 
 ### F11.32 — Jangkauan dunia tanpa slider dan optimalisasi LOD
 - Pengaturan/API `renderDistance` dihapus. Konfigurasi `rakit_gfx2` sekarang v4; data v2/v3 dimigrasikan dan field jarak lama diabaikan.
-- Kamera memakai far plane 10.000 unit (seluruh kepulauan cerita dan pulau tambahan berada di dalam jangkauan ini). Frustum kamera menjadi batas visual utama; pulau, pemain jauh, loot lokal, dan fauna tidak dipotong oleh cutoff jarak render.
+- Kamera memakai far plane dan jarak render yang dikendalikan profil grafis. Kepulauan eksplorasi dihasilkan dari grid koordinat + seed dan di-stream hanya di sekitar rakit; island LOD/frustum culling mengendalikan objek yang digambar.
 - Jarak masih dipakai untuk menurunkan detail pohon, memperjarang animasi objek jauh, dan menghemat shadow map. Objek jauh tetap hadir dengan detail/efek yang lebih ringan.
 - Sinkronisasi item-drop server tetap memakai interest radius 82 unit dan maksimal 48 drop per snapshot. Ini batas replikasi jaringan, bukan render distance GPU; mengirim semua drop global ke semua klien akan menambah beban jaringan.
 - Frustum helper memperbarui matriks kamera berkala, sementara `getWorldPosition()` Three.js r128 memperbarui rantai transform objek yang diperlukan. Tidak ada traversal matriks global tambahan pada setiap pemeriksaan culling.
@@ -94,7 +94,7 @@ Aturan survival berada di `js/survival-core.js` dan diuji sebagai modul murni. H
 
 ## Eksplorasi F8
 
-Dunia kini memiliki delapan pulau cerita dan delapan pulau opsional dengan bioma berbeda. Tiap pulau menyediakan tiga peti perbekalan; di multiplayer, server mengatur hadiah dan status peti agar peti yang sudah dibuka pemain lain tidak dapat diambil ulang. Posisi pohon tetap antar-load sehingga pohon yang ditebang tidak berpindah setelah simpan/muat. Detail rute, bioma, penyimpanan, dan batas pengujian ada di `F8-WORLD-EXPLORATION.md`.
+Dunia memiliki delapan pulau cerita sebagai jalur kampanye dan kepulauan eksplorasi procedural tanpa katalog tetap. Pulau eksplorasi diturunkan dari koordinat grid dan seed bersama; bentuk, biome, pohon, batu, flora interaktif, rumput, semak, serta rumput pantai dibangkitkan deterministik dari luas daratan, noise habitat, elevasi, dan kepadatan biome. Pulau dekat rakit di-stream, pulau jauh dilepas dari scene, dan slot panen tersimpan di server berdasarkan ID koordinat yang stabil. Batas koordinat numerik didokumentasikan di `F11.49-VERIFICATION.txt`.
 
 
 ## Optimasi performa F11.6
@@ -109,7 +109,7 @@ Dunia kini memiliki delapan pulau cerita dan delapan pulau opsional dengan bioma
 
 
 ## Peta, layar, dan kemudi (F11.8)
-- Menemukan catatan Menara Radio di pulau pertama membuka Peta Navigasi. Penemuan langsung disimpan, termasuk save lama yang tetap kompatibel. Tombol Peta di layar dan tombol `M` pada keyboard membuka peta 16 pulau dengan penanda pemain.
+- Menemukan catatan Menara Radio di pulau pertama membuka Peta Navigasi. Penemuan langsung disimpan, termasuk save lama yang tetap kompatibel. Tombol Peta di layar dan tombol `M` pada keyboard membuka peta area sekitar pemain. Peta menampilkan pulau cerita dan pulau procedural yang dihitung dari seed/koordinat di sekitar rakit; katalog cerita bukan batas jumlah pulau eksplorasi.
 - Pada rilis F11.8, tipe 31 masih berupa modul Rakit Kedua yang menyatu dengan rakit utama dan memakai pergeseran jalur horizontal. Perubahan menjadi kendaraan Perahu Kecil yang terpisah dilakukan pada F11.9.
 - Resep kendaraan, kontrol naik/turun, tingkat upgrade, dan bahan bakar dijelaskan pada bagian F11.9 di bawah.
 - Multiplayer: hanya host/kapten mengubah jalur. Nilai haluan `story.X` divalidasi server pada rentang -48 sampai 48 dan dikirim pada sinkronisasi berkala; save sebelum F11.8 otomatis memakai haluan tengah.

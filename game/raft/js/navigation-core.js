@@ -1,6 +1,6 @@
 (function(root){
   'use strict';
-  const MIN_COURSE=-48,MAX_COURSE=48;
+  const MIN_COURSE=-1450000260,MAX_COURSE=1450000260;
   function courseX(value){const n=Number(value);return Number.isFinite(n)?Math.max(MIN_COURSE,Math.min(MAX_COURSE,n)):0}
   function steer(value,direction,step=4){const dir=Number(direction)<0?-1:1;const amount=Number.isFinite(step)?Math.max(.5,Math.min(12,step)):4;return courseX(courseX(value)+dir*amount)}
   function courseForIsland(islandX,playerX){const a=Number(islandX),b=Number(playerX);return courseX((Number.isFinite(a)?a:0)-(Number.isFinite(b)?b:0))}

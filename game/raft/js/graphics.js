@@ -42,7 +42,8 @@
   const GRADE = ['', 'contrast(1.035) saturate(1.10) sepia(.025)', 'contrast(1.06) saturate(1.16) sepia(.04)'];
   const FX = { rf: 0, bl: 0, mb: 0, lf: 0, px: 0 };
   const FLARES = [[.4, .07, '120,200,255', .5], [.7, .05, '255,180,120', .45], [1.2, .1, '160,255,200', .35], [1.7, .06, '255,140,200', .3]];
-  let vg = null, cb = null, cm = null, pc = null, reflectionTarget = null, reflectionCamera = null, reflectionSize = '', reflectionUniforms = null, reflectionTextureMatrix = null, waterUniforms = null, waterShaderInstalled = false, inReflection = 0, bump = null, v3 = null, wrapped = false, tickTimer = 0, pbrTextureCache = Object.create(null), pbrAppliedCount = 0;
+  let vg = null, cb = null, cm = null, pc = null, reflectionTarget = null, reflectionCamera = null, reflectionSize = '', reflectionUniforms = null, reflectionTextureMatrix = null, waterUniforms = null, waterShaderInstalled = false, inReflection = 0, v3 = null, wrapped = false, tickTimer = 0, pbrTextureCache = Object.create(null), pbrAppliedCount = 0;
+  let softboxRig = null;
 
   const mkCanvas = blend => { const c = document.createElement('canvas'); c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:4;display:none;mix-blend-mode:' + blend; document.body.appendChild(c); return c; };
   function orb(g, x, y, r, c, a, fd) {
@@ -78,13 +79,6 @@
     const R = ctx.R, S = ctx.S, r0 = R.render.bind(R);
     R.render = function (a, b) { r0(a, b); if (!inReflection && a === S) post(); };
   }
-  function makeBump() {
-    const T = ctx.T, c = document.createElement('canvas'); c.width = c.height = 256;
-    const g = c.getContext('2d'), d = g.createImageData(256, 256);
-    for (let i = 0; i < 65536; i++) { const x = i % 256, y = i >> 8, v = Math.min(255, ((Math.sin(x * .21) * Math.sin(y * .17) * .5 + .5) * .5 + Math.random() * .5) * 255) | 0; d.data[i * 4] = d.data[i * 4 + 1] = d.data[i * 4 + 2] = v; d.data[i * 4 + 3] = 255; }
-    g.putImageData(d, 0, 0);
-    const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(2, 2); return t;
-  }
   function makePbrTexture(profile, channel) {
     const key = profile + ':' + channel;
     if (pbrTextureCache[key]) return pbrTextureCache[key];
@@ -107,6 +101,62 @@
   function RAFTMaxAnisotropy() {
     try { return ctx.R.capabilities.getMaxAnisotropy(); } catch (_) { return 1; }
   }
+  function bumpProfile(material) {
+    const userData = material && material.userData || {};
+    if (userData.raftPbrProfile === 'terrain') return 'terrain';
+    if (userData.raftPbrProfile && PBR && PBR.PROFILES[userData.raftPbrProfile]) return userData.raftPbrProfile;
+    const color = material && material.color || { getHSL: () => ({ h: 0, s: 0 }) };
+    const hsl = color.getHSL ? color.getHSL({ h: 0, s: 0, l: 0 }) : { h: 0, s: 0 };
+    return PBR ? PBR.classifyProfile({ name: material && material.name || '', hasWoodMap: !!(material && material.map && /wood|kayu/i.test(material.map.name || '')), metalness: material && material.metalness, roughness: material && material.roughness, hue: hsl.h, saturation: hsl.s }) : 'fabric';
+  }
+  function syncBumpMaterial(material, geometry) {
+    if (!material || !material.isMeshStandardMaterial || !geometry || !geometry.attributes || !geometry.attributes.uv) return false;
+    if (material.transparent && Number.isFinite(material.opacity) && material.opacity < .96) return false;
+    const u = material.userData || (material.userData = {});
+    if (!FX.px) {
+      if (u.raftBumpActive) {
+        material.bumpMap = u.raftBumpOriginalMap || null;
+        material.bumpScale = Number.isFinite(u.raftBumpOriginalScale) ? u.raftBumpOriginalScale : 1;
+        u.raftBumpActive = false;
+        material.needsUpdate = true;
+        return true;
+      }
+      return false;
+    }
+    const profile = bumpProfile(material);
+    if (profile === 'water' && material === (ctx && ctx.water && ctx.water.material)) return false;
+    if (!u.raftBumpSnapshot) {
+      u.raftBumpOriginalMap = material.bumpMap || null;
+      u.raftBumpOriginalScale = Number.isFinite(material.bumpScale) ? material.bumpScale : 1;
+      u.raftBumpSnapshot = true;
+    }
+    let heightMap = u.raftGeneratedBumpMap || null;
+    if (!heightMap && profile !== 'terrain') heightMap = makePbrTexture(PBR && PBR.PROFILES[profile] ? profile : 'fabric', 'height');
+    if (!heightMap) return false;
+    u.raftGeneratedBumpMap = heightMap;
+    const baseScale = profile === 'terrain' ? (PBR && PBR.TERRAIN_BUMP_SCALE || .018) : (PBR && PBR.PROFILES[profile] && PBR.PROFILES[profile].bumpScale || .013);
+    const quality = coarse() ? .82 : (activePreset() === 'extreme' ? 1.08 : 1);
+    const nextScale = baseScale * quality;
+    if (material.bumpMap !== heightMap || Math.abs((material.bumpScale || 0) - nextScale) > 1e-5 || !u.raftBumpActive) {
+      material.bumpMap = heightMap;
+      material.bumpScale = nextScale;
+      u.raftBumpActive = true;
+      u.raftBumpProfile = profile;
+      material.needsUpdate = true;
+      return true;
+    }
+    return false;
+  }
+  function syncBumpMapping() {
+    if (!ctx || !ctx.S) return { updated: 0, enabled: !!FX.px };
+    let updated = 0;
+    ctx.S.traverse(object => {
+      if (!object || !object.isMesh || !object.geometry || !object.material) return;
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      for (let i = 0; i < materials.length; i++) if (syncBumpMaterial(materials[i], object.geometry)) updated++;
+    });
+    return { updated, enabled: !!FX.px };
+  }
   function applyPbrMaterials() {
     if (!PBR || !ctx || !ctx.S) return { applied: 0, profiles: {} };
     const profiles = Object.create(null), T = ctx.T;
@@ -115,51 +165,42 @@
       const list = Array.isArray(object.material) ? object.material : [object.material];
       for (let i = 0; i < list.length; i++) {
         const material = list[i];
-        if (!material || !material.isMeshStandardMaterial || material.userData && material.userData.raftPbrApplied) continue;
-        if (material.transparent && Number.isFinite(material.opacity) && material.opacity < .96) continue;
-        const color = material.color || { getHSL: () => ({ h: 0, s: 0 }) };
-        const hsl = color.getHSL ? color.getHSL({ h: 0, s: 0, l: 0 }) : { h: 0, s: 0 };
-        const profile = PBR.classifyProfile({ name: material.name || (material.map && material.map.name) || '', hasWoodMap: !!(material.map && /wood|kayu/i.test(material.map.name || '')), metalness: material.metalness, roughness: material.roughness, hue: hsl.h, saturation: hsl.s });
-        const hadNormalMap = !!material.normalMap;
-        const albedo = material.map || makePbrTexture(profile, 'albedo');
-        const normal = material.normalMap || makePbrTexture(profile, 'normal');
-        const roughness = material.roughnessMap || makePbrTexture(profile, 'roughness');
-        const ao = material.aoMap || makePbrTexture(profile, 'ao');
-        const height = material.bumpMap || makePbrTexture(profile, 'height');
-        if (albedo && !material.map) material.map = albedo;
-        if (normal && !material.normalMap) material.normalMap = normal;
-        if (roughness && !material.roughnessMap) material.roughnessMap = roughness;
-        if (profile === 'metal' && !material.metalnessMap) material.metalnessMap = makePbrTexture(profile, 'metalness');
-        if (ao && !material.aoMap) {
-          material.aoMap = ao;
-          if (!object.geometry.attributes.uv2 && object.geometry.attributes.uv) {
-            object.geometry.setAttribute('uv2', object.geometry.attributes.uv.clone());
-          }
-          material.aoMapIntensity = profile === 'foliage' ? .24 : .34;
-        }
-        if (height && !material.bumpMap) {
-          material.bumpMap = height;
-          material.bumpScale = profile === 'foliage' ? .012 : .022;
-        }
-        if (normal && !hadNormalMap) material.normalScale = new T.Vector2(PBR.PROFILES[profile].normal, PBR.PROFILES[profile].normal);
+        if (!material || !material.isMeshStandardMaterial) continue;
         material.userData = material.userData || {};
-        material.userData.raftPbrApplied = true;
-        material.userData.raftPbrProfile = profile;
-        material.needsUpdate = true;
-        pbrAppliedCount++;
-        profiles[profile] = (profiles[profile] || 0) + 1;
+        let profile = material.userData.raftPbrProfile;
+        if (!material.userData.raftPbrApplied) {
+          if (material.transparent && Number.isFinite(material.opacity) && material.opacity < .96) continue;
+          const color = material.color || { getHSL: () => ({ h: 0, s: 0, l: 0 }) };
+          const hsl = color.getHSL ? color.getHSL({ h: 0, s: 0, l: 0 }) : { h: 0, s: 0 };
+          profile = PBR.classifyProfile({ name: material.name || (material.map && material.map.name) || '', hasWoodMap: !!(material.map && /wood|kayu/i.test(material.map.name || '')), metalness: material.metalness, roughness: material.roughness, hue: hsl.h, saturation: hsl.s });
+          const hadNormalMap = !!material.normalMap;
+          const albedo = material.map || makePbrTexture(profile, 'albedo');
+          const normal = material.normalMap || makePbrTexture(profile, 'normal');
+          const roughness = material.roughnessMap || makePbrTexture(profile, 'roughness');
+          const ao = material.aoMap || makePbrTexture(profile, 'ao');
+          if (albedo && !material.map) material.map = albedo;
+          if (normal && !material.normalMap) material.normalMap = normal;
+          if (roughness && !material.roughnessMap) material.roughnessMap = roughness;
+          if (profile === 'metal' && !material.metalnessMap) material.metalnessMap = makePbrTexture(profile, 'metalness');
+          if (ao && !material.aoMap) {
+            material.aoMap = ao;
+            if (!object.geometry.attributes.uv2 && object.geometry.attributes.uv) object.geometry.setAttribute('uv2', object.geometry.attributes.uv.clone());
+            material.aoMapIntensity = profile === 'foliage' ? .24 : .34;
+          }
+          if (normal && !hadNormalMap) material.normalScale = new T.Vector2(PBR.PROFILES[profile].normal, PBR.PROFILES[profile].normal);
+          material.userData.raftPbrApplied = true;
+          material.userData.raftPbrProfile = profile;
+          material.needsUpdate = true;
+          pbrAppliedCount++;
+          profiles[profile] = (profiles[profile] || 0) + 1;
+        }
+        if (profile && PBR.PROFILES[profile] && !material.userData.raftGeneratedBumpMap) material.userData.raftGeneratedBumpMap = makePbrTexture(profile, 'height');
       }
     });
-    return { applied: pbrAppliedCount, profiles };
+    const bump = syncBumpMapping();
+    return { applied: pbrAppliedCount, profiles, bumpUpdated: bump.updated, bumpEnabled: bump.enabled };
   }
 
-  function fixMat(m) {                                   // tanpa alokasi; hanya sekali per versi pengaturan
-    if (!m.isMeshStandardMaterial) return;
-    const u = m.userData; if (u.gfxV === ver) return; u.gfxV = ver;
-    if (FX.px) { if (!m.bumpMap && !u.rb) { m.bumpMap = bump || (bump = makeBump()); m.bumpScale = .9; u.rb = 1; m.needsUpdate = true; } }
-    else if (u.rb) { m.bumpMap = null; u.rb = 0; m.needsUpdate = true; }
-  }
-  function visit(o) { const m = o.material; if (!m) return; if (Array.isArray(m)) { for (let i = 0; i < m.length; i++) fixMat(m[i]); } else fixMat(m); }
   function installWaterSurfaceShader() {
     if (!ctx || !ctx.water || !ctx.water.material) return false;
     const material = ctx.water.material;
@@ -364,11 +405,13 @@
         if (ctx.water.material.envMap) { ctx.water.material.envMap = null; ctx.water.material.needsUpdate = true; }
       }
     }
-    if (FX.px || pending) { S.traverse(visit); pending = false; }
+    // Bump maps are synchronized on settings changes and PBR material refresh, never inside reflection capture.
+    pending = false;
   }
   function fxApply() {
     const R = ctx.R;
     FX.rf = cur.reflection | 0; FX.bl = cur.bloom | 0; FX.mb = cur.motionBlur | 0; FX.lf = cur.lensFlare | 0; FX.px = cur.surfaceRelief | 0;
+    syncBumpMapping();
     if (FX.bl || FX.lf || FX.mb) wrapRender();
     if (!v3) v3 = new ctx.T.Vector3();
     if (FX.bl || FX.lf) { cb = cb || mkCanvas('screen'); cb.style.display = 'block'; cb.style.filter = FX.bl ? 'blur(5px) brightness(.75) contrast(2.6)' : 'blur(1px)'; cb.style.opacity = FX.bl === 2 ? .6 : FX.bl ? .45 : 1; }
@@ -393,6 +436,7 @@
     if (!ctx) return;
     const T = ctx.T, R = ctx.R, sun = ctx.sun;
     cur = Core.resolve(resolvedConfig()); ver++;
+    if (softboxRig) softboxRig.setQuality(cur.shadowQuality);
     if (ctx.C) { ctx.C.far = cfg.renderDistance; ctx.C.updateProjectionMatrix(); }
     if (ctx.S && ctx.S.fog && 'density' in ctx.S.fog) ctx.S.fog.density = Math.max(.002, 1.9 / cfg.renderDistance);
     try { window.RAFT_OPTIMIZATION?.setRenderDistance(cfg.renderDistance); } catch (_) {}
@@ -420,18 +464,24 @@
 
   function attach(c) {
     if (ctx) return; ctx = c; detectRecommendation();
+    const softbox = window.RAFT_SOFTBOX_KEY_LIGHT;
+    if (softbox && typeof softbox.create === 'function') {
+      softboxRig = softbox.create(ctx.T, ctx.S, ctx.sun);
+      if (softboxRig && window.console && console.info) console.info('[RAFT] Softbox key light ready:', softboxRig.state());
+    }
     installWaterSurfaceShader();
     const pbrSummary = applyPbrMaterials();
     if (window.console && console.info) console.info('[RAFT] PBR material textures applied:', pbrSummary);
     vg = document.createElement('div'); vg.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:5;display:none;mix-blend-mode:soft-light;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 58%,rgba(2,18,27,.24) 100%),linear-gradient(180deg,rgba(255,190,122,.075) 0%,rgba(20,82,100,.10) 56%,rgba(8,35,60,.13) 100%)';
     document.body.appendChild(vg);
     // Capture refleksi jarang dan hanya ketika gameplay aktif; profil HP memakai interval lebih longgar.
-    setInterval(() => { if (FX.rf || FX.px || pending) fxTick(); }, coarse() ? 2600 : 1500);
+    setInterval(() => { if (FX.rf || pending) fxTick(); }, coarse() ? 2600 : 1500);
     apply();
   }
   const gate = now => limiter.pass(now);
   function frame(now) {
     if (waterUniforms) waterUniforms.raftWaterTime.value = now * .001;
+    if (softboxRig && ctx && ctx.sun) softboxRig.update(ctx.sun);
     if (!ctx || !cur.adaptiveResolution) { adaptive.idle(); return; }
     const r = adaptive.sample(now, { pr: PR, cap, floor: Core.adaptiveFloor(cap, coarse(), window.devicePixelRatio || 1), target: Core.adaptiveTarget(cfg.fps) });
     if (r) { PR = r.pr; ctx.R.setPixelRatio(PR); ctx.R.setSize(innerWidth, innerHeight); }
@@ -495,7 +545,7 @@
         ROW('Shadow', OPT('shadowQuality', ['Mati', 'Rendah (512)', 'Sedang (1024)', 'Tinggi (2048)', 'Ultra (4096)'], c.shadowQuality)) +
         ROW('Eksposur', RNG('exposure', sc.exposure, c.exposure)) + ROW('Warna sinematik', OPT('colorGrade', ['Mati', 'Ringan', 'Kuat'], c.colorGrade)) +
         ROW('Refleksi air', OPT('reflection', ['Mati', 'Rendah', 'Tinggi'], c.reflection)) + ROW('Bloom', OPT('bloom', ['Mati', 'Normal', 'Kuat'], c.bloom)) +
-        ROW('Motion blur', CHK('motionBlur', c.motionBlur)) + ROW('Lens flare', CHK('lensFlare', c.lensFlare)) + ROW('Relief permukaan', CHK('surfaceRelief', c.surfaceRelief)) + '</div>';
+        ROW('Motion blur', CHK('motionBlur', c.motionBlur)) + ROW('Lens flare', CHK('lensFlare', c.lensFlare)) + ROW('Bump Mapping', CHK('surfaceRelief', c.surfaceRelief)) + '</div>';
     }
     h += '<div><button data-reset="1" style="' + BS + OFF + '">↺ Reset grafik</button></div>';
     uiRoot.innerHTML = h;
@@ -511,7 +561,7 @@
     renderUI();
   }
 
-  const API = { attach, apply, refreshPbr: applyPbrMaterials, prewarm, gate, frame, idle, shadowsOn, ui, setProfile, setPreset, setCustom, setFps, setRenderDistance, reset, state, stats, disposeTree, core: Core };
+  const API = { attach, apply, refreshPbr: applyPbrMaterials, prewarm, gate, frame, idle, shadowsOn, ui, setProfile, setPreset, setCustom, setFps, setRenderDistance, reset, state, stats, disposeTree, softbox: () => softboxRig && softboxRig.state(), core: Core };
   window.RAFT.graphics = API;
   if (window.RAFT.register) window.RAFT.register('graphics', { version: 1, status: 'active' });
 })();

@@ -12,6 +12,7 @@ const { readJsonFile, writeJsonAtomic } = require('./game/raft/js/persistence-co
 const WebSocketFrames = require('./game/raft/js/websocket-frame-core.js');
 const IslandWorld = require('./game/raft/js/island-world-core.js');
 const ACTIVE_ISLAND_COUNT = IslandWorld.ACTIVE_ISLAND_COUNT || 5;
+const MAX_TREE_RECORDS = 100000; // bounded save footprint; the procedural world itself has no island-count cap.
 const MobLoot = require('./game/raft/js/mob-loot-core.js');
 const Fauna = require('./game/raft/js/fauna-database.js');
 const FaunaPopulation = require('./game/raft/js/fauna-population-core.js');
@@ -64,10 +65,14 @@ if (rawWorld.e !== undefined && (!Array.isArray(rawWorld.e) || rawWorld.e.length
 }
 if (rawWorld.deaths !== undefined && !Array.isArray(rawWorld.deaths)) throw new Error('world.json memiliki daftar peti kematian tidak valid; save dipertahankan.');
 if (rawWorld.itemDrops !== undefined && !Array.isArray(rawWorld.itemDrops)) throw new Error('world.json memiliki daftar item drop tidak valid; save dipertahankan.');
-const validHarvestMap = (value, max = 512, tree = false) => value === undefined || (!!value && typeof value === 'object' && !Array.isArray(value)
-  && Object.keys(value).length <= max && Object.entries(value).every(([key, row]) => /^\d{1,2}:\d{1,3}$/.test(key)
-    && (tree ? !!row && Number.isInteger(row.hits) && row.hits >= 1 && row.hits <= 5 && typeof row.cut === 'boolean' && row.cut === (row.hits >= 5) : row === true)));
-if (!validHarvestMap(rawWorld.harvestedTrees, 740, true) || !validHarvestMap(rawWorld.harvestedFlora, 512, false)) throw new Error('world.json memiliki status panen lingkungan tidak valid; save dipertahankan.');
+const validHarvestMap = (value, max = 100000, tree = false) => value === undefined || (!!value && typeof value === 'object' && !Array.isArray(value)
+  && Object.keys(value).length <= max && Object.entries(value).every(([key, row]) => {
+    if (!/^\d{1,13}:\d{1,5}$/.test(key)) return false;
+    const [islandId, slotId] = key.split(':').map(Number);
+    const layout = tree ? IslandWorld.treeLayout(islandId) : IslandWorld.floraLayout(islandId);
+    return !!layout[slotId] && (tree ? !!row && Number.isInteger(row.hits) && row.hits >= 1 && row.hits <= 5 && typeof row.cut === 'boolean' && row.cut === (row.hits >= 5) : row === true);
+  }));
+if (!validHarvestMap(rawWorld.harvestedTrees, MAX_TREE_RECORDS, true) || !validHarvestMap(rawWorld.harvestedFlora, MAX_TREE_RECORDS, false)) throw new Error('world.json memiliki status panen lingkungan tidak valid; save dipertahankan.');
 const rawFauna = rawWorld.fauna;
 if (rawFauna !== undefined && !FaunaPopulation.validateSnapshot(rawFauna, IslandWorld.allIslands().length)) throw new Error('world.json memiliki populasi fauna tidak valid; save dipertahankan.');
 const rawShark = rawWorld.shark === undefined ? {} : rawWorld.shark;
@@ -727,9 +732,9 @@ function msg(c, t) {
     const destination = IslandWorld.dockingProgress(command.index, 0, 8);
     if (!island || !Number.isFinite(destination)) return tx(c, { t: 'AC', ok: false, m: 'Lokasi pulau belum tersedia.' });
     const previous = world.s || { D: 0, i: 0, r: [], cut: [], X: 0, rv: 2 };
-    const next = { D: Math.max(0, Math.min(1e7, destination)), i: command.index,
+    const next = { D: Math.max(0, Math.min(MPSEC.MAX_WORLD_DISTANCE, destination)), i: command.index,
       r: Array.from({ length: 16 }, (_, index) => previous.r?.[index] ? 1 : 0),
-      cut: Array.isArray(previous.cut) ? previous.cut.slice(0, 740) : [], X: Math.max(-48, Math.min(48, island.x)), rv: 2 };
+      cut: Array.isArray(previous.cut) ? previous.cut.slice(0, MPSEC.MAX_TREE_CUTS) : [], X: Math.max(-MPSEC.MAX_WORLD_COURSE, Math.min(MPSEC.MAX_WORLD_COURSE, island.x)), rv: 2 };
     activeAdminDockTarget = command.index;
     adminRouteOverrideUntil = now + 10000;
     world.s = next; save();
@@ -741,13 +746,13 @@ function msg(c, t) {
     if (!Number.isInteger(m.i)) return;
     if (m.i === -1) { c.il = null; c.safeSurface = false; return; }
     const i = m.i, x = m.x, z = m.z;
-    if (i < 0 || i >= ACTIVE_ISLAND_COUNT || !MPSEC.validIslandPosition(i, x, z)) return;
+    if (i < 0 || !MPSEC.validIslandPosition(i, x, z)) return;
     if (Number.isFinite(m.tod) && m.tod >= 0 && m.tod < 1) c.tod = m.tod;
     // Pemain baru hanya dapat mulai dari pulau awal; setelah server punya jarak pelayaran,
     // pulau yang dilaporkan harus berada dekat posisi rakit yang disetujui host.
     if (c.lastIsland === -1 && !world.s && i !== 0) return;
     const alreadyDiscovered = Array.isArray(world.s?.r) && world.s.r[i] === 1;
-    if (world.s && !alreadyDiscovered && !MPSEC.validIslandTravelDistance(i, world.s.D)) return;
+    if (world.s && !alreadyDiscovered && !MPSEC.validIslandTravelDistance(i, world.s.D, 180, Number.isFinite(world.s.X) ? world.s.X : 0)) return;
     if (c.lastIsland !== -1 && c.lastIsland !== i) {
       if (!MPSEC.validIslandTransition(c.lastIsland, i) || now - c.lastIslandAt < 5000) return;
       c.lastIsland = i; c.lastIslandAt = now;
@@ -947,8 +952,8 @@ function msg(c, t) {
     if (!validStory(m.s)) return;
     if (host === c) {
       if (now < adminRouteOverrideUntil && world.s) return tx(c, { t: 'S', s: world.s });
-      const s = { D: Math.max(0, Math.min(1e7, m.s.D)), i: Math.max(0, Math.min(ACTIVE_ISLAND_COUNT, m.s.i)),
-        r: m.s.r.map(v => (v ? 1 : 0)), cut: Array.isArray(m.s.cut) ? [...new Set(m.s.cut)] : [], X: Number.isFinite(m.s.X) ? Math.max(-48, Math.min(48, m.s.X)) : 0, rv: 2 };
+      const s = { D: Math.max(0, Math.min(MPSEC.MAX_WORLD_DISTANCE, m.s.D)), i: Math.max(0, Math.min(ACTIVE_ISLAND_COUNT, m.s.i)),
+        r: m.s.r.map(v => (v ? 1 : 0)), cut: Array.isArray(m.s.cut) ? [...new Set(m.s.cut)] : [], X: Number.isFinite(m.s.X) ? Math.max(-MPSEC.MAX_WORLD_COURSE, Math.min(MPSEC.MAX_WORLD_COURSE, m.s.X)) : 0, rv: 2 };
       world.s = s; save(); bc({ t: 'S', s }, c); clearAdminDockIfDiscovered(s);
     } else if (c.il && now - c.il.t <= 1200) {
       const islandIndex = c.il.i, current = world.s || { D: 0, i: 0, r: [], cut: [] };

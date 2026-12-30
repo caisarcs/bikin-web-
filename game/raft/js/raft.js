@@ -997,8 +997,8 @@ const ST=[
 const EXTRA=IWC.generateExtras(IWC.DEFAULT_SEED),MAP=IWC.allIslands(IWC.DEFAULT_SEED);
 EXTRA.forEach(q=>ST.push([q.name,q.distance,q.x,'',q.description,{},q.radius]));
 ST.forEach((row,index)=>{row[1]=MAP[index].distance;row[2]=MAP[index].x;row[6]=MAP[index].radius});
-// Fase aktif saat ini: lima pulau pertama. Katalog 16 pulau di island-world-core tetap utuh untuk ekspansi.
-const ACTIVE_ISLAND_COUNT=IWC.ACTIVE_ISLAND_COUNT||5;
+// Delapan pulau cerita membentuk campaign; grid procedural di luar katalog tetap dapat dijelajahi tanpa batas daftar.
+const ACTIVE_ISLAND_COUNT=IWC.ACTIVE_ISLAND_COUNT||5,MAX_TREE_CUTS=IWC.totalTreeCount?.()||0;
 ST.splice(ACTIVE_ISLAND_COUNT);
 window.RAFT_ACTIVE_ISLAND_COUNT=ACTIVE_ISLAND_COUNT;
 const islandMaterialCache=new Map(),M=(c,g,x,y,z,e)=>{const key=String(c)+':'+String(e||0);let material=islandMaterialCache.get(key);if(!material){material=new T.MeshStandardMaterial({color:c,flatShading:true,roughness:.9});if(e)material.emissive.setHex(e);islandMaterialCache.set(key,material)}const m=new T.Mesh(g,material);m.position.set(x||0,y||0,z||0);m.castShadow=true;m.receiveShadow=true;return m};
@@ -1011,24 +1011,24 @@ function islandPbrTexture(profile,channel,size,seed,repeat,clampUv){
 }
 function islandPbrTileMaterial(profile,vertexColors=false,repeat){
  const key='tile:'+profile+':'+(vertexColors?1:0)+':'+(repeat||1);if(islandMaterialCache.has(key))return islandMaterialCache.get(key);
- const size=COARSE?64:128,albedo=islandPbrTexture(profile,'albedo',size,73,repeat||PBRCore?.PROFILES?.[profile]?.repeat||2.5,false),normal=islandPbrTexture(profile,'normal',size,73,repeat||PBRCore?.PROFILES?.[profile]?.repeat||2.5,false),roughness=islandPbrTexture(profile,'roughness',size,73,repeat||PBRCore?.PROFILES?.[profile]?.repeat||2.5,false);
- const material=new T.MeshStandardMaterial({color:0xffffff,map:albedo,normalMap:normal,roughnessMap:roughness,roughness:PBRCore?.PROFILES?.[profile]?.roughness||.92,metalness:PBRCore?.PROFILES?.[profile]?.metalness||0,normalScale:new T.Vector2(PBRCore?.PROFILES?.[profile]?.normal||.25,PBRCore?.PROFILES?.[profile]?.normal||.25),vertexColors,side:T.DoubleSide});material.name='raft-pbr-'+profile;material.userData.raftPbrApplied=true;material.userData.raftPbrProfile=profile;islandMaterialCache.set(key,material);return material;
+ const size=COARSE?64:128,repeatValue=repeat||PBRCore?.PROFILES?.[profile]?.repeat||2.5,albedo=islandPbrTexture(profile,'albedo',size,73,repeatValue,false),normal=islandPbrTexture(profile,'normal',size,73,repeatValue,false),roughness=islandPbrTexture(profile,'roughness',size,73,repeatValue,false),height=islandPbrTexture(profile,'height',size,73,repeatValue,false);
+ const material=new T.MeshStandardMaterial({color:0xffffff,map:albedo,normalMap:normal,roughnessMap:roughness,roughness:PBRCore?.PROFILES?.[profile]?.roughness||.92,metalness:PBRCore?.PROFILES?.[profile]?.metalness||0,normalScale:new T.Vector2(PBRCore?.PROFILES?.[profile]?.normal||.25,PBRCore?.PROFILES?.[profile]?.normal||.25),vertexColors,side:T.DoubleSide});material.name='raft-pbr-'+profile;material.userData.raftPbrApplied=true;material.userData.raftPbrProfile=profile;material.userData.raftGeneratedBumpMap=height;islandMaterialCache.set(key,material);return material;
 }
 function islandTerrainMaterial(index,islandRadius,biome){
  if(!PBRCore?.terrainTextureData)return new T.MeshStandardMaterial({vertexColors:true,roughness:.93,metalness:0,side:T.DoubleSide});
  const size=COARSE?128:256,seed=0x7137+index*977,peaks=(PBRCore&&window.RAFT_ISLAND_WORLD.landscapeLayout(index).peaks||[]).map(p=>({x:p.x/Math.max(1,islandRadius),z:p.z/Math.max(1,islandRadius),width:p.width/Math.max(1,islandRadius)}));
  const make=(channel)=>{const data=PBRCore.terrainTextureData(biome,channel,size,seed,peaks),tex=new T.DataTexture(data,size,size,T.RGBAFormat);tex.name='RAFT_TERRAIN_'+index+'_'+channel.toUpperCase();tex.wrapS=tex.wrapT=T.ClampToEdgeWrapping;tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.generateMipmaps=true;tex.anisotropy=maxTextureAnisotropy(4);tex.encoding=channel==='albedo'?T.sRGBEncoding:T.LinearEncoding;tex.needsUpdate=true;return tex};
- const material=new T.MeshStandardMaterial({color:0xffffff,map:make('albedo'),normalMap:make('normal'),roughnessMap:make('roughness'),roughness:.94,metalness:0,normalScale:new T.Vector2(.36,.36),side:T.DoubleSide});material.name='raft-island-terrain-'+biome;material.userData.raftPbrApplied=true;material.userData.raftPbrProfile='terrain';return material;
+ const height=make('height'),material=new T.MeshStandardMaterial({color:0xffffff,map:make('albedo'),normalMap:make('normal'),roughnessMap:make('roughness'),roughness:.94,metalness:0,normalScale:new T.Vector2(.36,.36),side:T.DoubleSide});material.name='raft-island-terrain-'+biome;material.userData.raftPbrApplied=true;material.userData.raftPbrProfile='terrain';material.userData.raftGeneratedBumpMap=height;return material;
 }
-function terrainVertexColor(index,x,z,y){const info=MAP[index],bio=IWC.BIOMES[info.biome]||IWC.BIOMES.tropical,R=info.radius,r=Math.hypot(x,z)/R;const grass=new T.Color(bio.grass),sand=new T.Color(bio.land),rock=new T.Color(info.biome==='cold'?0xb9c2c4:0x777b75);let color=grass.clone();if(r>.79)color.lerp(sand,Math.min(.88,(r-.79)/.2));const mountain= Math.max(0,Math.min(.94,(y- R*.085)/(R*.22)));color.lerp(rock,mountain);return color}
+function terrainVertexColor(index,x,z,y){const info=IWC.getIsland(index)||MAP[index]||MAP[0],bio=IWC.BIOMES[info.biome]||IWC.BIOMES.tropical,R=info.radius,angle=Math.atan2(z,x),edge=IWC.coastRadius(index,angle)*.985,r=Math.hypot(x,z)/Math.max(1,edge);const grass=new T.Color(bio.grass),sand=new T.Color(bio.land),rock=new T.Color(info.biome==='cold'?0xb9c2c4:0x777b75);let color=grass.clone();if(r>.79)color.lerp(sand,Math.min(.88,(r-.79)/.2));const mountain= Math.max(0,Math.min(.94,(y- R*.085)/(R*.22)));color.lerp(rock,mountain);return color}
 function makeIslandTerrain(index,R){
  const segments=56,rings=20,positions=[0,IWC.terrainHeight(index,0,0),0],colors=[],uvs=[.5,.5],indices=[];
  const centerColor=terrainVertexColor(index,0,0,positions[1]);colors.push(centerColor.r,centerColor.g,centerColor.b);
  const ringRows=[];
  for(let ring=1;ring<=rings;ring++){
-  const row=[],radial=R*.985*ring/rings;
+  const row=[];
   for(let side=0;side<segments;side++){
-   const a=side/segments*Math.PI*2,x=Math.cos(a)*radial,z=Math.sin(a)*radial,y=IWC.terrainHeight(index,x,z);
+   const a=side/segments*Math.PI*2,edge=IWC.coastRadius(index,a)*.985,radial=edge*ring/rings,x=Math.cos(a)*radial,z=Math.sin(a)*radial,y=IWC.terrainHeight(index,x,z);
    row.push(positions.length/3);positions.push(x,y,z);const color=terrainVertexColor(index,x,z,y);colors.push(color.r,color.g,color.b);uvs.push(.5+x/(R*2),.5+z/(R*2));
   }
   ringRows.push(row);
@@ -1042,7 +1042,7 @@ function makeIslandTerrain(index,R){
  for(let level=0;level<=levels;level++){
   const row=[],t=level/levels;
   for(let side=0;side<segments;side++){
-   const a=side/segments*Math.PI*2,edgeR=R*.985,edgeX=Math.cos(a)*edgeR,edgeZ=Math.sin(a)*edgeR,edgeY=IWC.terrainHeight(index,edgeX,edgeZ),rad=edgeR+R*.035*t,x=Math.cos(a)*rad,z=Math.sin(a)*rad,y=edgeY+(-13-edgeY)*t;
+   const a=side/segments*Math.PI*2,edgeR=IWC.coastRadius(index,a)*.985,edgeX=Math.cos(a)*edgeR,edgeZ=Math.sin(a)*edgeR,edgeY=IWC.terrainHeight(index,edgeX,edgeZ),rad=edgeR+R*.035*t,x=Math.cos(a)*rad,z=Math.sin(a)*rad,y=edgeY+(-13-edgeY)*t;
    row.push(cliffPositions.length/3);cliffPositions.push(x,y,z);const cc=new T.Color(t<.55?0x766f61:0x3b4b4c);cliffColors.push(cc.r,cc.g,cc.b);cliffUvs.push(.5+x/(R*2),.5+z/(R*2));
   }
   cliffRows.push(row);
@@ -1076,49 +1076,30 @@ function buildCivilization(index,g,R){const layout=IWC.landscapeLayout(index),pe
 
 function addWaterfalls(index,g){const layout=IWC.landscapeLayout(index),water=new T.MeshStandardMaterial({color:0x74cbdc,transparent:true,opacity:.62,roughness:.18,metalness:.04,side:T.DoubleSide,depthWrite:false});for(let slot=0;slot<layout.waterfalls.length;slot++){const w=layout.waterfalls[slot],x=Math.cos(w.angle)*w.radius,z=Math.sin(w.angle)*w.radius,top=IWC.terrainHeight(index,x,z),fall=Math.max(10,Math.min(w.fall,top+18)),sheet=new T.Mesh(new T.PlaneGeometry(w.width,fall,2,10),water.clone());sheet.position.set(x,top-fall/2,z);sheet.rotation.y=Math.PI/2-w.angle;sheet.userData.waterfallFlow={baseY:sheet.position.y,phase:index*.8+slot*1.7};sheet.castShadow=false;sheet.receiveShadow=false;g.add(sheet);const pool=new T.Mesh(new T.CircleGeometry(w.width*.8,12),new T.MeshStandardMaterial({color:0x4daabd,transparent:true,opacity:.52,roughness:.2,side:T.DoubleSide}));pool.rotation.x=-Math.PI/2;pool.position.set(x,Math.max(.05,top-fall)+.04,z);pool.castShadow=false;g.add(pool)}}
 function addCentralLake(index,g){const lake=IWC.lakeInfo?.(index);if(!lake)return null;const material=new T.MeshStandardMaterial({color:0x286f78,roughness:.2,metalness:.08,side:T.DoubleSide});material.name='raft-freshwater-lake';const surface=new T.Mesh(new T.CircleGeometry(lake.waterRadius,72),material);surface.rotation.x=-Math.PI/2;surface.position.set(0,lake.surfaceY+.035,0);surface.castShadow=false;surface.receiveShadow=true;surface.frustumCulled=false;surface.renderOrder=2;surface.userData.raftCentralLake=true;g.add(surface);g.userData.raftCentralLake=surface;return surface}
-function mk(i){const R=ST[i][6],g=new T.Group(),A=(...m)=>g.add(...m),biome=IWC.BIOMES[MAP[i].biome]||IWC.BIOMES.tropical,terrain=makeIslandTerrain(i,R),surface=new T.Mesh(terrain.surface,islandTerrainMaterial(i,R,MAP[i].biome)),cliffs=new T.Mesh(terrain.cliff,islandPbrTileMaterial('rock',true,5));g.frustumCulled=false;surface.frustumCulled=false;cliffs.frustumCulled=false;surface.castShadow=true;surface.receiveShadow=true;cliffs.castShadow=true;cliffs.receiveShadow=true;A(surface,cliffs);g.userData.raftFallbackTerrain=[surface,cliffs];
- const civilization=buildCivilization(i,g,R);g.userData.structureColliders=civilization.colliders;addWaterfalls(i,g);addCentralLake(i,g);
+function mk(i,descriptor=IWC.getIsland(i)){const info=descriptor||MAP[i]||MAP[0],R=info.radius,story=ST[i],g=new T.Group(),A=(...m)=>g.add(...m),biome=IWC.BIOMES[info.biome]||IWC.BIOMES.tropical,terrain=makeIslandTerrain(i,R),surface=new T.Mesh(terrain.surface,islandTerrainMaterial(i,R,info.biome)),cliffs=new T.Mesh(terrain.cliff,islandPbrTileMaterial('rock',true,5));g.frustumCulled=false;surface.frustumCulled=false;cliffs.frustumCulled=false;surface.castShadow=true;surface.receiveShadow=true;cliffs.castShadow=true;cliffs.receiveShadow=true;A(surface,cliffs);g.userData.raftFallbackTerrain=[surface,cliffs];
+ const civilization=story?buildCivilization(i,g,R):{people:[],colliders:[]};g.userData.structureColliders=civilization.colliders||[];addWaterfalls(i,g);if(story)addCentralLake(i,g);
  // Ikon landmark cerita lama tetap dipertahankan, sekarang mengikuti tinggi terrain.
  const H=(x,z)=>IWC.terrainHeight(i,x,z);
  if(i===0){const x=-30,z=-4,y=H(x,z);A(M(0x9a9a9a,Y(.5,.9,28,6),x,y+14,z),M(0xc0392b,Y(.62,.7,3,6),x,y+29.5,z),M(0xdddddd,new T.SphereGeometry(2,8,6,0,6.3,0,1.2),x,y+32,z))}
- if(i===1){const x=R*.8,z=7,y=H(x,z),h=M(0x6b4a3a,X(22,7,7),x,y+3.5,z);h.rotation.z=.25;A(h,M(0x555555,Y(.25,.25,16,5),x-4,y+11,z),M(0x555555,Y(.25,.25,12,5),x+4,y+9,z))}
- if(i===2){const y=H(-6,5),f=M(0x8a3a2a,new T.ConeGeometry(4.2,2.4,4),-6,y+4.6,5);f.rotation.y=.78;A(M(0xb08a5a,X(5,3,5),-6,y+1.5,5),f,M(0x7a5632,X(10,.3,2),R*.75,H(R*.75,0)+.2,0))}
+ if(i===1){const x=R*.43,z=7,y=H(x,z),h=M(0x6b4a3a,X(22,7,7),x,y+3.5,z);h.rotation.z=.25;A(h,M(0x555555,Y(.25,.25,16,5),x-4,y+11,z),M(0x555555,Y(.25,.25,12,5),x+4,y+9,z))}
+ if(i===2){const y=H(-6,5),f=M(0x8a3a2a,new T.ConeGeometry(4.2,2.4,4),-6,y+4.6,5);f.rotation.y=.78;A(M(0xb08a5a,X(5,3,5),-6,y+1.5,5),f,M(0x7a5632,X(10,.3,2),R*.38,H(R*.38,0)+.2,0))}
  if(i===3)for(let k=0;k<3;k++){const x=-9+k*8,z=6-k*2;A(M(0xf0efe8,X(6,3,3),x,H(x,z)+1.5,z))}
- if(i===4){const x=R*.7,z=10,y=H(x,z);A(M(0x884433,X(30,9,9),x,y+4.5,z),M(0xcccccc,X(8,6,7),x+8,y+10,z),M(0xc03030,Y(1.4,1.4,6,8),x-4,y+12,z))}
+ if(i===4){const x=R*.42,z=10,y=H(x,z);A(M(0x884433,X(30,9,9),x,y+4.5,z),M(0xcccccc,X(8,6,7),x+8,y+10,z),M(0xc03030,Y(1.4,1.4,6,8),x-4,y+12,z))}
  if(i===5){for(let k=0;k<4;k++){const x=Math.cos(k*1.6+.4)*R*.85,z=Math.sin(k*1.6+.4)*R*.85;A(M(0x77777a,new T.ConeGeometry(4,12,6),x,H(x,z)+6,z))}const y=H(-8,-6);A(M(0xffffff,Y(1.4,2,14,8),-8,y+7,-6),M(0xc0392b,Y(1.7,1.7,2,8),-8,y+15.5,-6))}
  if(i===6){for(let k=0;k<8;k++){const x=Math.cos(k*.785)*14,z=Math.sin(k*.785)*14;A(M(0x8d8f93,Y(.9,1,9,6),x,H(x,z)+4.5,z))}A(M(0x2a1a3a,new T.SphereGeometry(3,10,8),0,H(0,0)+7,0,0x331155))}
  if(i===7){const y=H(0,0),r=M(0xffd27a,new T.TorusGeometry(11,.4,6,24),0,y+1.8,0,0xaa7a20);r.rotation.x=Q/2;A(M(0xf4f1e6,new T.SphereGeometry(10,16,10,0,6.3,0,1.57),0,y+1.6,0,0x222018),r);for(let k=0;k<4;k++){const x=Math.cos(k*1.57+.8)*14,z=Math.sin(k*1.57+.8)*14;A(M(0xffffff,Y(1.2,1.5,16,8),x,H(x,z)+8,z))}}
  g.userData.ambientVillagers=civilization.people;g.userData.waterfalls=[];g.traverse(o=>{if(o.userData?.waterfallFlow)g.userData.waterfalls.push(o)});return g}
-const IS=ST.map((s,i)=>{const g=mk(i),R=s[6],nx=0,nz=R*.95,q={g,R,ch:[],nx,nz,ny:IWC.terrainHeight(i,nx,nz)+3,biome:MAP[i].biome,index:i};g.visible=false;S.add(g);
+const IS=ST.map((s,i)=>{const info=IWC.getIsland(i),g=mk(i,info),R=info.radius,nx=0,nz=IWC.coastRadius(i,Math.PI/2)*.78,q={g,R,ch:[],nx,nz,ny:IWC.terrainHeight(i,nx,nz)+3,biome:info.biome,index:i,infinite:false,distance:info.distance,worldX:info.x,name:info.name};g.visible=false;S.add(g);
 for(let k=0;k<3;k++){const off=IWC.cacheOffsets(i)[k],x=off.x,z=off.z,y=IWC.terrainHeight(i,x,z),m=M(0x8a5a2b,X(1.8,1.2,1.4),x,y+.8,z,0x553300);m.castShadow=false;g.add(m);q.ch.push({x,z,m,index:k})}
 const n=M(0x66e0ff,Y(.45,.45,3.2,8),q.nx,q.ny,q.nz,0x2aa8cc);n.material.transparent=true;n.material.opacity=.65;g.add(n);return q});
+const ISLAND_BY_ID=new Map(IS.map(q=>[q.index,q]));const getRuntimeIsland=id=>ISLAND_BY_ID.get(id)||null;window.RAFT_GET_ISLAND=getRuntimeIsland;
 // Import the five CC0 island terrain models. Procedural vegetation/resources/fauna,
 // landmarks and collision stay owned by Raft and use the same model-derived heightmaps.
-window.RAFT_ISLAND_MODELS_READY=Promise.all(IS.slice(0,5).map(async island=>{
- const modelSpec=window.RAFT_ISLAND_MODEL_HEIGHTMAPS?.[island.index];
- const loader=window.RAFT_GLTF_ISLAND_LOADER;
- if(!modelSpec||!loader)return {index:island.index,loaded:false,reason:'loader-or-heightmap-missing'};
- try{
-  const scale=island.R/modelSpec.maxRadius;
-  const lake=IWC.lakeInfo?.(island.index);
-  const model=await loader.load('./assets/islands/'+modelSpec.source,modelSpec.id,T,{modelScale:scale,seaLevel:modelSpec.seaLevel,lake:lake?{modelScale:scale,seaLevel:modelSpec.seaLevel,surfaceY:lake.surfaceY,floorDepth:.6}:undefined});
-  model.scale.setScalar(scale);
-  model.position.y=-(modelSpec.seaLevel*scale);
-  model.name='Raft imported island '+(island.index+1)+' · '+modelSpec.id;
-  model.traverse(object=>{if(object.isMesh){object.castShadow=false;object.receiveShadow=true;object.frustumCulled=true;object.userData.raftIslandModel=true;}});
-  island.g.add(model);
-  island.g.userData.raftImportedIslandModel=model;
-  island.g.userData.raftImportedIslandSource=modelSpec.source;
-  for(const fallback of island.g.userData.raftFallbackTerrain||[])fallback.visible=false;
-  return {index:island.index,loaded:true,source:modelSpec.source,variant:modelSpec.id};
- }catch(error){
-  console.warn('[RAFT] GLB pulau '+(island.index+1)+' gagal dimuat; terrain procedural dipakai.',error);
-  return {index:island.index,loaded:false,reason:String(error&&error.message||error)};
- }
-})).then(results=>{
+// All current gameplay islands are generated from the shared seeded formula world.
+// GLB files/loaders stay in the project as legacy assets but are no longer used for island terrain.
+window.RAFT_ISLAND_MODELS_READY=Promise.resolve(IS.map(island=>({index:island.index,loaded:false,procedural:true,source:'seeded-noise-formula'}))).then(results=>{
  window.RAFT_ISLAND_MODELS_STATUS=results;
- const loaded=results.filter(row=>row.loaded).length;
- if(window.console?.info)console.info('[RAFT] Model pulau CC0 siap: '+loaded+'/'+results.length);
+ if(window.console?.info)console.info('[RAFT] Pulau procedural siap: '+results.length+'/'+results.length);
  return results;
 });
 const SG=window.SGX={D:0,i:0,r:[],cut:[],e:[],X:0,rv:2};let raftRouteMigrationInitialized=false,raftRouteMigrationOffset=0,adminDockTarget=-1;
@@ -1126,13 +1107,13 @@ const syncWorldOrigin=()=>{const origin=window.RAFT_NAV_CORE?.worldOriginForRout
 let spd=0,hold=0,lastTxt='';syncWorldOrigin();window.RAFT_ROUTE_ORIGIN=Object.freeze({sync:syncWorldOrigin});window.STX=ST;window.ISX=IS;window.RAFT_ADMIN_ROUTE=Object.freeze({setDockTarget(index){if(!Number.isInteger(index)||index< -1||index>=ST.length)return false;adminDockTarget=index;if(index>=0){SG.i=index;lastTxt='';toast('Admin: rakit diarahkan ke '+ST[index][0]+'.')}return true},getDockTarget(){return adminDockTarget}});
 const nav=$('nav')||(()=>{const el=document.createElement('div');el.id='nav';el.setAttribute('role','status');el.setAttribute('aria-live','polite');document.body.appendChild(el);return el})(),sailN=()=>props.filter(p=>p.t===17).length,anchored=()=>props.some(p=>p.t===18);
 const loot=(j,c)=>{const L=IWC.cacheReward(j,c),o=[];if(!L)return;for(const k in L){give(k,L[k]);o.push(nm(k)+' ×'+L[k])}toast('Peti: '+o.join(', '));ui()};
-const syncCacheFlags=flags=>{if(Array.isArray(flags))SG.e=flags.slice(0,IS.length*3).map(v=>v?1:0);for(let i=0;i<IS.length;i++)for(let c=0;c<3;c++){const got=!!SG.e[i*3+c];IS[i].ch[c].m.userData.got=got;IS[i].ch[c].m.visible=!got}};
+const syncCacheFlags=flags=>{if(Array.isArray(flags))SG.e=flags.slice(0,ST.length*3).map(v=>v?1:0);for(let i=0;i<ST.length;i++){const island=getRuntimeIsland(i);if(!island)continue;for(let c=0;c<3;c++){const chest=island.ch[c];if(!chest)continue;const got=!!SG.e[i*3+c];chest.m.userData.got=got;chest.m.visible=!got}}};
 window.RAFT_CACHE_SYNC=Object.freeze({apply:syncCacheFlags});
 const end=()=>{const e=$('en');e.style.display='flex';e.innerHTML='<h1>TAMAT</h1><p>Kubah Utopia terbuka. Di dalam ada kebun, air jernih, dan ribuan tabung tidur. Suara di radio ternyata mesin yang sama dengan rekaman Dr. Halden, terus memanggil penyintas agar Utopia tidak pernah kosong. Di dinding ada satu tuas: bangunkan semuanya, atau biarkan mereka bermimpi. Rakitmu menunggu di dermaga. Lautan masih terbuka.</p><p>Hari ke-'+dayN+'</p><div><button>Lanjut bermain</button><button>Simpan dan ke menu</button></div>';const b=e.querySelectorAll('button');b[0].onclick=()=>e.style.display='none';b[1].onclick=()=>{saveGame(true);location.reload()}};
-const note=j=>{if(SG.r[j])return;SG.r[j]=1;if(j<ST.length)SG.i=Math.max(SG.i,j+1);if(adminDockTarget===j)adminDockTarget=-1;const finalPhase=j===ST.length-1;const e=$('nt');e.innerHTML='<b>'+ST[j][0]+'</b>'+ST[j][4]+(j===0?'<br><br><b>🗺️ PETA NAVIGASI DIPEROLEH</b> · Sekarang peta menampilkan posisi kamu dan pulau-pulau tujuan. Tekan M atau tombol Peta.':'')+(finalPhase?'<br><br><b>FASE AWAL SELESAI</b> · Lima pulau awal sudah tersedia. Area baru akan ditambahkan pada ekspansi berikutnya.':'')+'<br><button>Tutup</button>';e.style.display='block';e.querySelector('button').onclick=()=>{e.style.display='none';if(j===7)end()};toast(finalPhase?'🌍 Lima pulau tahap awal berhasil dijelajahi!':j===0?'🗺️ Peta Navigasi diperoleh!':'Pulau ditemukan · '+ST[j][0]);window.RAFT_EXPLORATION?.publishStory();saveGame(true);if(j===0)refreshMapAccess()};
+const note=j=>{if(SG.r[j])return;SG.r[j]=1;if(j<ST.length)SG.i=Math.max(SG.i,j+1);if(adminDockTarget===j)adminDockTarget=-1;const finalPhase=j===ST.length-1;const e=$('nt');e.innerHTML='<b>'+ST[j][0]+'</b>'+ST[j][4]+(j===0?'<br><br><b>🗺️ PETA NAVIGASI DIPEROLEH</b> · Sekarang peta menampilkan posisi kamu dan pulau-pulau tujuan. Tekan M atau tombol Peta.':'')+(finalPhase?'<br><br><b>ALUR CERITA SELESAI</b> · Delapan pulau cerita sudah dijelajahi. Samudra procedural tetap terbuka dan pulau baru terus dibuat saat kamu berlayar.':'')+'<br><button>Tutup</button>';e.style.display='block';e.querySelector('button').onclick=()=>{e.style.display='none';if(j===7)end()};toast(finalPhase?'🌍 Cerita utama selesai · samudra open world terbuka!':j===0?'🗺️ Peta Navigasi diperoleh!':'Pulau ditemukan · '+ST[j][0]);window.RAFT_EXPLORATION?.publishStory();saveGame(true);if(j===0)refreshMapAccess()};
 const nextIslandBlocker=()=>{
  let best=null;
- for(let k=0;k<IS.length;k++){
+ for(let k=0;k<ST.length;k++){
   if(SG.r[k]&&adminDockTarget!==k)continue;
   const lateral=ST[k][2]-(SG.X||0),clearance=IWC.dockClearance(k,lateral,8);
   if(clearance===null)continue;
@@ -1146,56 +1127,55 @@ const nextIslandBlocker=()=>{
 const dockedIslandForPlayer=()=>{
  if(Math.hypot(P.p.x,P.p.z)<=14)return null;
  for(let k=0;k<IS.length;k++){
-  if(!SG.r[k])continue;
-  const gx=ST[k][2]-(SG.X||0),z=SG.D-ST[k][1],q=IS[k];
-  if(Math.hypot(P.p.x-gx,P.p.z-z)<q.R*.985)return k;
+  const q=IS[k],info=IWC.getIsland(q.index);if(!info)continue;
+  if(!q.infinite&&!SG.r[q.index])continue;
+  const gx=info.x-(SG.X||0),z=SG.D-info.distance;
+  if(IWC.isLand(q.index,P.p.x-gx,P.p.z-z))return q.index;
  }
  return null;
 };
+const disposeInfiniteIsland=id=>{
+ const q=getRuntimeIsland(id);if(!q||!q.infinite)return false;
+ window.RAFT_INFINITE_FOLIAGE?.detach?.(id);
+ S.remove(q.g);ISLAND_BY_ID.delete(id);const at=IS.indexOf(q);if(at>=0)IS.splice(at,1);
+ q.g.traverse?.(o=>{if(o.geometry&&!o.userData?.raftTreeForest&&!o.userData?.decorativeFoliage&&!o.userData?.islandRocks){try{o.geometry.dispose()}catch(_){}}});
+ return true;
+};
+const openWorldStreaming=window.RAFT_OPEN_WORLD_STREAMING?.create({world:IWC,getCenter:()=>({x:SG.X||0,d:SG.D||0}),getLoaded:()=>IS,isLoaded:id=>ISLAND_BY_ID.has(id),
+ createIsland(id,info){const g=mk(id,info),q={g,R:info.radius,ch:[],nx:0,nz:0,ny:IWC.terrainHeight(id,0,0)+3,biome:info.biome,index:id,infinite:true,distance:info.distance,worldX:info.x,name:info.name};g.visible=false;g.userData.structureColliders=[];g.userData.ambientVillagers=[];S.add(g);IS.push(q);ISLAND_BY_ID.set(id,q);try{window.RAFT_INFINITE_FOLIAGE?.attach?.(q)}catch(error){ISLAND_BY_ID.delete(id);const at=IS.indexOf(q);if(at>=0)IS.splice(at,1);S.remove(g);g.traverse?.(o=>{if(o.geometry)try{o.geometry.dispose()}catch(_){}});throw error}},
+ disposeIsland:disposeInfiniteIsland,intervalMs:850,rangeX:2600,rangeD:3000,maxKeepDistance:5200,maxLoaded:32,maxAddPerTick:1,seed:IWC.DEFAULT_SEED});
+if(!openWorldStreaming)throw new Error('open-world-streaming-core.js belum dimuat');
+const ensureInfiniteIslands=()=>openWorldStreaming.update(performance.now());
 const mod=dt=>{if(!started||paused)return;
- const j=Math.min(SG.i,ST.length-1),t=ST[j],go=SG.i<ST.length,need=go&&t[3]&&!gear[t[3]],blocker=nextIslandBlocker(),docked=dockedIslandForPlayer();
+ ensureInfiniteIslands();
+ const j=Math.min(SG.i,ST.length-1),t=ST[j],campaign=SG.i<ST.length,need=campaign&&t[3]&&!gear[t[3]],blocker=campaign?nextIslandBlocker():null,docked=dockedIslandForPlayer();
  if(blocker&&SG.D>blocker.progress+.5)SG.D=blocker.progress;
  hold=!!docked||!!(blocker&&SG.D>=blocker.progress-.02);
  const engineProp=props.find(p=>p.t===26),engineOn=!!(engineProp&&engineProp.fuel>0);let v=.5+sailN()*2.6+(engineOn?7:0)+(gear.kemudi?1.2:0);
- if(!go||anchored()||need||hold)v=0;
- if(v>0&&blocker)SG.D=Math.min(blocker.progress,SG.D+v*dt);else if(go&&v>0)SG.D+=v*dt;
+ if(anchored()||need||hold)v=0;
+ if(v>0&&blocker)SG.D=Math.min(blocker.progress,SG.D+v*dt);else if(v>0)SG.D=Math.min(IWC.INFINITE_WORLD_LIMIT,SG.D+v*dt);
  if(engineOn&&v>0)engineProp.fuel=Math.max(0,engineProp.fuel-dt);
- syncWorldOrigin();
- spd=v;
- for(let k=0;k<IS.length;k++){
-  const q=IS[k],z=SG.D-ST[k][1],gx=ST[k][2]-(SG.X||0);q.g.position.set(gx,0,z);
+ syncWorldOrigin();spd=v;
+ for(let n=0;n<IS.length;n++){
+  const q=IS[n],info=IWC.getIsland(q.index);if(!info)continue;const id=q.index,z=SG.D-info.distance,gx=info.x-(SG.X||0);q.g.position.set(gx,0,z);
   const islandRange=ROE?.distance('island')||420,camDistance=Math.hypot(gx-C.position.x,z-C.position.z),inRange=camDistance<islandRange+q.R*1.1;
   const lodVisible=!RLOD||RLOD.pointVisible(gx,q.R*.45,z,q.R*1.9,performance.now());q.g.visible=inRange&&(camDistance<q.R*1.35||lodVisible);
-  const d=Math.hypot(P.p.x-gx,P.p.z-z);
-  if(d<q.R*.985){
-   const lx=P.p.x-gx,lz=P.p.z-z,modelBacked=k<(IWC.ACTIVE_ISLAND_COUNT||5),hasRealSurface=!modelBacked||IWC.sampleModelHeight(k,lx,lz)!==null;
-   // Model-backed islands must have a real GLB surface sample under the player.
-   // Never synthesize a collision floor when the GLB map has a hole/open-water gap.
-   if(hasRealSurface){const h=IWC.terrainHeight(k,lx,lz);if(P.p.y<h+.18&&P.vy<=.8){P.p.y=h;P.vy=0;P.gr=1}}
-  }
+  const d=Math.hypot(P.p.x-gx,P.p.z-z),lx=P.p.x-gx,lz=P.p.z-z;
+  if(IWC.isLand(id,lx,lz)){const h=IWC.terrainHeight(id,lx,lz);if(P.p.y<h+.18&&P.vy<=.8){P.p.y=h;P.vy=0;P.gr=1}}
   if(d<q.R){
-   for(const c of q.ch)if(!c.m.userData.got&&!c.m.userData.pending&&Math.hypot(P.p.x-gx-c.x,P.p.z-z-c.z)<2.8)window.CN={c,k,ci:c.index};
-   if(!SG.r[k]&&Math.hypot(P.p.x-gx-q.nx,P.p.z-z-q.nz)<3.2)note(k);
+   if(!q.infinite)for(const c of q.ch)if(!c.m.userData.got&&!c.m.userData.pending&&Math.hypot(P.p.x-gx-c.x,P.p.z-z-c.z)<2.8)window.CN={c,k:id,ci:c.index};
+   if(!q.infinite&&!SG.r[id]&&Math.hypot(P.p.x-gx-q.nx,P.p.z-z-q.nz)<3.2)note(id);
+   if(q.infinite&&d<q.R*.72&&!q.g.userData.discovered){q.g.userData.discovered=true;toast('🏝 Pulau procedural ditemukan · '+q.name+' · '+(IWC.BIOMES[q.biome]?.name||q.biome));}
   }
  }
  // Village huts and ruin columns are solid to players; admin flight remains noclip.
  if(!(window.RAFT_ADMIN?.isAdmin&&window.RAFT_ADMIN?.flying)&&window.RAFT_ISLAND_COLLISION){
-  for(let k=0;k<IS.length;k++){
-   const q=IS[k],gx=q.g.position.x,gz=q.g.position.z,colliders=q.g.userData.structureColliders||[];
-   if(!colliders.length||Math.hypot(P.p.x-gx,P.p.z-gz)>q.R*.98)continue;
-   let lx=P.p.x-gx,lz=P.p.z-gz;
-   for(let pass=0;pass<2;pass++){
-    let changed=false;
-    for(const box of colliders){if(P.p.y>box.topY+.2||P.p.y<box.baseY-.5)continue;const corrected=window.RAFT_ISLAND_COLLISION.resolveCircleAgainstObb(lx,lz,box,.34);if(corrected){lx=corrected.x;lz=corrected.z;changed=true}}
-    if(!changed)break;
-   }
-   P.p.x=gx+lx;P.p.z=gz+lz;
-  }
+  for(let n=0;n<IS.length;n++){const q=IS[n],gx=q.g.position.x,gz=q.g.position.z,colliders=q.g.userData.structureColliders||[];if(!colliders.length||Math.hypot(P.p.x-gx,P.p.z-gz)>q.R*.98)continue;let lx=P.p.x-gx,lz=P.p.z-gz;for(let pass=0;pass<2;pass++){let changed=false;for(const box of colliders){if(P.p.y>box.topY+.2||P.p.y<box.baseY-.5)continue;const corrected=window.RAFT_ISLAND_COLLISION.resolveCircleAgainstObb(lx,lz,box,.34);if(corrected){lx=corrected.x;lz=corrected.z;changed=true}}if(!changed)break}P.p.x=gx+lx;P.p.z=gz+lz;}
  }
 }
 const hud=()=>{if(!started){nav.style.display='none';return}refreshMapAccess();const j=Math.min(SG.i,ST.length-1),t=ST[j],go=SG.i<ST.length,need=go&&t[3]&&!gear[t[3]];
 let s='⛵ '+spd.toFixed(1)+' m/d · Haluan '+(SG.X<-.5?'Kiri':SG.X>.5?'Kanan':'Tengah')+(anchored()?' · ⚓ Jangkar':'');
-const dock=IWC.dockingProgress(j,ST[j][2]-(SG.X||0),8);s+=go?(need?'\n📡 Butuh '+nm(t[3])+' untuk melanjutkan':'\n🏝 '+t[0]+' · '+Math.max(0,((dock??t[1])-SG.D)|0)+' m ke pantai'+(hold?'\nBerlabuh: jelajahi pulau, baca catatan, lalu kembali ke rakit':(sailN()||gear.mesin?'':'\nBangun Layar atau Mesin agar lebih cepat'))):'\n🌅 Lima pulau tahap awal selesai · area baru menyusul';
+const dock=IWC.dockingProgress(j,ST[j][2]-(SG.X||0),8);s+=go?(need?'\n📡 Butuh '+nm(t[3])+' untuk melanjutkan':'\n🏝 '+t[0]+' · '+Math.max(0,((dock??t[1])-SG.D)|0)+' m ke pantai'+(hold?'\nBerlabuh: jelajahi pulau, baca catatan, lalu kembali ke rakit':(sailN()||gear.mesin?'':'\nBangun Layar atau Mesin agar lebih cepat'))):'\n🌅 Dunia terbuka · pulau procedural tanpa batas · jelajahi samudra';
 if(s!==lastTxt){lastTxt=s;nav.textContent=s}nav.style.display='block'};
 
 // F11.9: peta berada di toolbar; perahu kecil menjadi kendaraan terpisah dari rakit utama.
@@ -1206,23 +1186,23 @@ mapOverlay.innerHTML='<section style="width:min(560px,96vw);max-height:94dvh;dis
 document.body.appendChild(mapOverlay);mapCanvas=mapOverlay.querySelector('#raftMapCanvas');mapCtx=mapCanvas.getContext('2d');mapStatus=mapOverlay.querySelector('#raftMapStatus');
 function refreshMapAccess(){mapButton.style.display=SG.r[0]?'block':'none';if(!SG.r[0]&&mapOpen)closeMap()}
 function drawMap(){if(!mapCtx)return;const g=mapCtx,w=mapCanvas.width,h=mapCanvas.height;g.clearRect(0,0,w,h);g.fillStyle='#082638';g.fillRect(0,0,w,h);for(let x=35;x<w-20;x+=48){g.strokeStyle='rgba(160,210,220,.08)';g.beginPath();g.moveTo(x,18);g.lineTo(x,h-20);g.stroke()}for(let y=35;y<h-20;y+=48){g.strokeStyle='rgba(160,210,220,.08)';g.beginPath();g.moveTo(18,y);g.lineTo(w-18,y);g.stroke()}
- const minX=-80,maxX=80,maxD=Math.ceil((Math.max(0,...ST.map(island=>island[1]))+1000)/1000)*1000,tick=Math.max(500,Math.ceil(maxD/8/500)*500),px=x=>30+(x-minX)/(maxX-minX)*(w-60),py=d=>h-34-(Math.max(0,Math.min(maxD,d))/maxD)*(h-76);
- g.strokeStyle='rgba(95,197,218,.3)';g.lineWidth=2;g.setLineDash([5,8]);g.beginPath();g.moveTo(px(0),py(0));g.lineTo(px(0),py(maxD));g.stroke();g.setLineDash([]);
- for(let d=0;d<=maxD;d+=tick){g.fillStyle='rgba(225,243,248,.48)';g.font='10px system-ui';g.fillText(d+' m',6,py(d)-4)}
- for(let k=0;k<ST.length;k++){const x=ST[k][2],d=ST[k][1],visited=!!SG.r[k],target=k===Math.min(SG.i,ST.length-1);g.beginPath();g.arc(px(x),py(d),target?8:visited?6:4,0,6.283);g.fillStyle=visited?'#62d6a4':target?'#ffd36a':'#7898a7';g.fill();g.strokeStyle=target?'#fff1bd':'rgba(255,255,255,.55)';g.lineWidth=target?2:1;g.stroke();g.fillStyle='#eaf7ff';g.font=target?'bold 12px system-ui':'10px system-ui';g.fillText(ST[k][0],px(x)+9,py(d)+3)}
- const pos=window.RAFT_NAV_CORE?.mapPosition(SG.D,P.p.z,P.p.x,SG.X)||{x:P.p.x+SG.X,d:SG.D-P.p.z};g.save();g.translate(px(pos.x),py(pos.d));g.rotate(0);g.fillStyle='#ff5d5d';g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.moveTo(0,-12);g.lineTo(9,9);g.lineTo(0,5);g.lineTo(-9,9);g.closePath();g.fill();g.stroke();g.restore();g.fillStyle='#fff';g.font='bold 11px system-ui';g.fillText('KAMU',px(pos.x)+12,py(pos.d)-8);mapStatus.textContent='Posisi: '+Math.round(pos.x)+' X · '+Math.max(0,Math.round(pos.d))+' m dari awal | Haluan: '+Math.round(SG.X)+' | '+(window.RAFT_NAV?.getStatus?.()||'');}
+ const pos=window.RAFT_NAV_CORE?.mapPosition(SG.D,P.p.z,P.p.x,SG.X)||{x:P.p.x+SG.X,d:SG.D-P.p.z},centerX=SG.X||0,centerD=SG.D||0,minX=centerX-3600,maxX=centerX+3600,minD=Math.max(0,centerD-4200),maxD=centerD+5200,px=x=>30+(x-minX)/(maxX-minX)*(w-60),py=d=>h-34-(Math.max(minD,Math.min(maxD,d))-minD)/(maxD-minD)*(h-76);
+ g.strokeStyle='rgba(95,197,218,.3)';g.lineWidth=2;g.setLineDash([5,8]);g.beginPath();g.moveTo(px(centerX),18);g.lineTo(px(centerX),h-20);g.stroke();g.setLineDash([]);
+ for(let k=0;k<ST.length;k++){const info=IWC.getIsland(k),x=info.x,d=info.distance;if(x<minX||x>maxX||d<minD||d>maxD)continue;const visited=!!SG.r[k],target=k===Math.min(SG.i,ST.length-1);g.beginPath();g.arc(px(x),py(d),target?8:visited?6:4,0,6.283);g.fillStyle=visited?'#62d6a4':target?'#ffd36a':'#7898a7';g.fill();g.strokeStyle=target?'#fff1bd':'rgba(255,255,255,.55)';g.lineWidth=target?2:1;g.stroke();g.fillStyle='#eaf7ff';g.font=target?'bold 12px system-ui':'10px system-ui';g.fillText(ST[k][0],px(x)+9,py(d)+3)}
+ const nearby=IWC.nearbyInfiniteIslands(centerX,centerD,3500,5100,IWC.DEFAULT_SEED);for(const id of nearby){const island=IWC.getIsland(id);if(!island||island.x<minX||island.x>maxX||island.distance<minD||island.distance>maxD)continue;g.beginPath();g.arc(px(island.x),py(island.distance),5,0,Math.PI*2);g.fillStyle='#4fb7c8';g.fill();g.strokeStyle='#bceef4';g.lineWidth=1;g.stroke()}
+ g.save();g.translate(px(pos.x),py(pos.d));g.fillStyle='#ff5d5d';g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.moveTo(0,-12);g.lineTo(9,9);g.lineTo(0,5);g.lineTo(-9,9);g.closePath();g.fill();g.stroke();g.restore();g.fillStyle='#fff';g.font='bold 11px system-ui';g.fillText('KAMU',px(pos.x)+12,py(pos.d)-8);mapStatus.textContent='Peta area sekitar · '+nearby.length+' pulau procedural terdeteksi · koordinat '+Math.round(pos.x)+' X / '+Math.round(pos.d)+' m · '+(window.RAFT_NAV?.getStatus?.()||'');}
 function openMap(){if(!SG.r[0])return toast('Peta ditemukan di Menara Radio, pulau pertama.');mapOpen=true;mapOverlay.style.display='flex';drawMap()}
 function closeMap(){mapOpen=false;mapOverlay.style.display='none'}
 mapButton.addEventListener('click',openMap);mapOverlay.querySelector('#raftMapClose').addEventListener('click',closeMap);mapOverlay.addEventListener('click',e=>{if(e.target===mapOverlay)closeMap()});
-const targetCourse=()=>{const j=Math.min(SG.i,ST.length-1);return ST[j]?.[2]||0};
+const targetCourse=()=>{const j=Math.min(SG.i,ST.length-1);return SG.i<ST.length?(ST[j]?.[2]||0):SG.X||0};
 const canPilot=()=>window.RAFT_EXPLORATION?.isHost?.()!==false;
 const setCourse=x=>{if(!canPilot())return toast('Hanya kapten/host yang dapat mengendalikan haluan.');SG.X=window.RAFT_NAV_CORE.courseX(x);window.RAFT_EXPLORATION?.publishStory();saveGame(true);drawMap();return SG.X};
-window.RAFT_NAV=Object.freeze({canControl:canPilot,steer(direction){if(!canPilot())return false;const next=window.RAFT_NAV_CORE.steer(SG.X,direction,4);setCourse(next);toast('Haluan '+(direction<0?'ke kiri':'ke kanan')+' · '+Math.round(SG.X));return true},center(){setCourse(0);toast('Haluan kembali ke tengah.');return true},align(){const next=window.RAFT_NAV_CORE.courseForIsland(targetCourse(),P.p.x);setCourse(next);toast('Haluan diarahkan ke '+ST[Math.min(SG.i,ST.length-1)][0]+'.');return true},getStatus(){const j=Math.min(SG.i,ST.length-1);return 'Tujuan: '+(ST[j]?.[0]||'Samudra')+' · haluan '+(SG.X<-.5?'kiri':SG.X>.5?'kanan':'tengah')},getCourse(){return SG.X}});
+window.RAFT_NAV=Object.freeze({canControl:canPilot,steer(direction){if(!canPilot())return false;const next=window.RAFT_NAV_CORE.steer(SG.X,direction,4);setCourse(next);toast('Haluan '+(direction<0?'ke kiri':'ke kanan')+' · '+Math.round(SG.X));return true},center(){setCourse(0);toast('Haluan kembali ke tengah.');return true},align(){if(SG.i>=ST.length){toast('Jelajah bebas aktif · gunakan kemudi untuk memilih arah.');return true}const next=window.RAFT_NAV_CORE.courseForIsland(targetCourse(),P.p.x);setCourse(next);toast('Haluan diarahkan ke '+ST[Math.min(SG.i,ST.length-1)][0]+'.');return true},getStatus(){const j=Math.min(SG.i,ST.length-1);return 'Tujuan: '+(SG.i<ST.length?(ST[j]?.[0]||'Samudra'):'Jelajah bebas')+' · haluan '+(SG.X<-.5?'kiri':SG.X>.5?'kanan':'tengah')},getCourse(){return SG.X}});
 const mapTimer=setInterval(()=>{if(mapOpen)drawMap()},650);
 document.addEventListener('keydown',e=>{if(mapOpen){if(e.code==='Escape'){e.preventDefault();e.stopImmediatePropagation();closeMap()}return}if(e.code==='KeyM'&&SG.r[0]&&!e.repeat){e.preventDefault();e.stopImmediatePropagation();openMap();return}const station=document.getElementById('station'),title=document.getElementById('stationTitle')?.textContent||'';if(station?.style.display==='flex'&&/RODA KEMUDI|PERAHU KECIL/.test(title)){if(e.code==='KeyA'||e.code==='ArrowLeft'){e.preventDefault();e.stopImmediatePropagation();window.RAFT_NAV.steer(-1)}else if(e.code==='KeyD'||e.code==='ArrowRight'){e.preventDefault();e.stopImmediatePropagation();window.RAFT_NAV.steer(1)}}},true);
 const _sd=saveData,_lg=loadGame,_sg=startGame,_st=step;
 saveData=function(){const o=_sd();SG.rv=2;o.story=JSON.parse(JSON.stringify(SG));return o};
-loadGame=function(){const r=_lg.apply(this,arguments);if(r){let d=null,stored=null;try{stored=JSON.parse(localStorage.getItem(SAVE_KEY));d=stored&&stored.story}catch(e){}SG.D=d?+d.D||0:0;SG.i=d?+d.i||0:0;SG.r=d&&Array.isArray(d.r)?d.r.slice(0,IS.length):[];SG.cut=d&&Array.isArray(d.cut)?d.cut.slice(0,740):[];SG.e=d&&Array.isArray(d.e)?d.e.slice(0,IS.length*3):[];SG.X=window.RAFT_NAV_CORE?.courseX(d&&Number.isFinite(d.X)?d.X:0)||0;SG.rv=2;syncWorldOrigin();if(d&&d.rv!==2&&window.RAFT_ISLAND_WORLD?.migrateStory){const migrated=window.RAFT_ISLAND_WORLD.migrateStory(d,P.p.x,P.p.z,SG.X);SG.D=migrated.story.D;raftRouteMigrationOffset=migrated.offset;raftRouteMigrationInitialized=true;try{stored.story={...d,...migrated.story};localStorage.setItem(SAVE_KEY,JSON.stringify(stored))}catch(_){}}else if(d){raftRouteMigrationOffset=0;raftRouteMigrationInitialized=true}else{raftRouteMigrationOffset=0;raftRouteMigrationInitialized=false}syncWorldOrigin();syncCacheFlags(SG.e);refreshMapAccess();window.RAFT_TREE_SYNC?.apply();if(d&&d.rv!==2)saveGame(true)}return r};
+loadGame=function(){const r=_lg.apply(this,arguments);if(r){let d=null,stored=null;try{stored=JSON.parse(localStorage.getItem(SAVE_KEY));d=stored&&stored.story}catch(e){}SG.D=d?+d.D||0:0;SG.i=d?+d.i||0:0;SG.r=d&&Array.isArray(d.r)?d.r.slice(0,ST.length):[];SG.cut=d&&Array.isArray(d.cut)?d.cut.slice(0,MAX_TREE_CUTS):[];SG.e=d&&Array.isArray(d.e)?d.e.slice(0,ST.length*3):[];SG.X=window.RAFT_NAV_CORE?.courseX(d&&Number.isFinite(d.X)?d.X:0)||0;SG.rv=2;syncWorldOrigin();if(d&&d.rv!==2&&window.RAFT_ISLAND_WORLD?.migrateStory){const migrated=window.RAFT_ISLAND_WORLD.migrateStory(d,P.p.x,P.p.z,SG.X);SG.D=migrated.story.D;raftRouteMigrationOffset=migrated.offset;raftRouteMigrationInitialized=true;try{stored.story={...d,...migrated.story};localStorage.setItem(SAVE_KEY,JSON.stringify(stored))}catch(_){}}else if(d){raftRouteMigrationOffset=0;raftRouteMigrationInitialized=true}else{raftRouteMigrationOffset=0;raftRouteMigrationInitialized=false}syncWorldOrigin();syncCacheFlags(SG.e);refreshMapAccess();window.RAFT_TREE_SYNC?.apply();if(d&&d.rv!==2)saveGame(true)}return r};
 startGame=function(){SG.D=0;SG.i=0;SG.r=[];SG.cut=[];SG.e=[];SG.X=0;SG.rv=2;adminDockTarget=-1;syncWorldOrigin();raftRouteMigrationOffset=0;raftRouteMigrationInitialized=false;closeMap();refreshMapAccess();for(const q of IS)for(const c of q.ch){c.m.userData.got=0;c.m.userData.pending=0;c.m.visible=true}return _sg.apply(this,arguments)};
 step=function(dt){_st(dt);try{mod(dt);hud()}catch(e){if(!step.err){step.err=1;console.error(e)}}};
 })();
@@ -1580,17 +1560,17 @@ function mk(ty){
 }
 const W3=new T.Vector3();
 window.MON={
- sync(m){if(m.i!==isl||!window.ISX)return;seen=Date.now();const par=ISX[m.i].g,px=P.p.x-par.position.x,pz=P.p.z-par.position.z;
+ sync(m){if(m.i!==isl||m.i>=8||!window.ISX)return;seen=Date.now();const runtimeIsland=window.RAFT_GET_ISLAND?.(m.i);if(!runtimeIsland?.g)return;const par=runtimeIsland.g,px=P.p.x-par.position.x,pz=P.p.z-par.position.z;
   for(const a of m.m){let o=MN[a[0]];if(!o)o=MN[a[0]]={g:null,ty:a[1]};
    o.x=a[2];o.z=a[3];o.y=Number.isFinite(a[6])?a[6]:((mt[a[1]]||{}).height??1.6);o.ry=a[5];o.hp=a[4];
    const near=Math.hypot(px-o.x,pz-o.z)<=MON_RENDER_DISTANCE;
    if(near&&!o.g){o.g=mk(a[1]);par.add(o.g);o.g.position.set(a[2],o.y,a[3]);o.g.rotation.y=a[5]}
    if(o.g){o.g.visible=o.hp>0&&near;o.g.userData.h.scale.x=1.2*Math.max(.02,o.hp/((mt[a[1]]||{}).hp||1))}}
  },
- melee(p,dir,rg,dmg,weapon){if(!joined||isl<0||!weapon)return false;let b=null,bd=1e9;
+ melee(p,dir,rg,dmg,weapon){if(!joined||isl<0||isl>=8||!weapon)return false;let b=null,bd=1e9;
   for(const k in MN){const o=MN[k];if(o.hp<=0||!o.g||!o.g.visible)continue;o.g.getWorldPosition(W3);S.worldToLocal(W3);W3.y+=.6;const to=W3.clone().sub(p),d=to.length()-((mt[o.ty]||{}).sc||1)*.4;if(d<rg+1.3&&to.normalize().dot(dir)>.4&&d<bd){bd=d;b=k}}
   if(b){send({t:'P',me:pers()});send({t:'h',i:isl,id:+b,weapon});toast('⚔ Serangan dikirim');return true}return false},
- arrow(p,dmg,weapon,ammo){if(!joined||isl<0||!weapon)return 0;
+ arrow(p,dmg,weapon,ammo){if(!joined||isl<0||isl>=8||!weapon)return 0;
   for(const k in MN){const o=MN[k];if(o.hp<=0||!o.g||!o.g.visible)continue;o.g.getWorldPosition(W3);S.worldToLocal(W3);W3.y+=.6;if(W3.distanceTo(p)<1.1*((mt[o.ty]||{}).sc||1)+.5){send({t:'P',me:pers()});send({t:'h',i:isl,id:+k,weapon,ammo:ammo==='panahbesi'?'panahbesi':'panah'});return 1}}return 0}};
 // ----- pesan dari server -----
 function onm(e){let m;try{m=JSON.parse(e.data)}catch(_){return}window.VCM&&VCM(m);
@@ -1629,12 +1609,12 @@ addEventListener('pagehide',()=>{if(joined)send({t:'P',me:pers()})});
 // ----- tiap frame -----
 const tradeHint=document.createElement('button');tradeHint.id='raftTradeHint';tradeHint.textContent='🪙 Pedagang · Buka Barter';tradeHint.style.cssText='position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:100000;display:none;background:#163e4c;color:#fff;border:1px solid #d8bd78;border-radius:12px;padding:11px 16px;font:700 13px system-ui;box-shadow:0 5px 18px #0006';document.body.appendChild(tradeHint);tradeHint.onclick=()=>{tradePanel=true;renderTradePanel()};
 const _s=step;let venomTick=0,ambientWorldAt=0;step=function(dt){_s(dt);try{syncVendorModels();const vendorNow=performance.now();if(vendorNow-ambientWorldAt>180){ambientWorldAt=vendorNow;for(let wi=0;wi<(window.ISX||[]).length;wi++){const island=window.ISX[wi];if(!island?.g?.visible)continue;for(const person of island.g.userData.ambientVillagers||[]){const a=person.userData.ambientVillager;if(a)person.position.y=a.homeY+Math.sin(tm*1.4+a.phase)*.035}for(const fall of island.g.userData.waterfalls||[]){const f=fall.userData.waterfallFlow;if(f){fall.position.y=f.baseY+Math.sin(tm*2.6+f.phase)*.045;fall.material.opacity=.56+Math.sin(tm*3.1+f.phase)*.05}}}}for(let vi=0;vi<(window.ISX||[]).length;vi++){const island=window.ISX[vi],vg=island.g.userData,vn=vg.vendorNpc;if(vn&&island.g.visible&&(!RLOD||RLOD.objectVisible(island.g,island.R||8))){const distance=Math.hypot(island.g.position.x-P.p.x,island.g.position.z-P.p.z),cadence=ROE?.intervalForDistance('vendor',distance)||0;if(!ROE||ROE.shouldUpdate('vendor:'+vi,vendorNow,cadence)){vn.position.y=1.6+Math.sin(tm*1.7+vi)*.025;vn.rotation.y=Math.sin(tm*.48+vi)*.16;if(vg.vendorHead)vg.vendorHead.rotation.y=Math.sin(tm*.8+vi)*.12;if(vg.vendorArms)vg.vendorArms.forEach((a,ai)=>{a.rotation.z=(ai?1:-1)*(.08+Math.sin(tm*1.4+vi+ai)*.04)})}}}if(started&&!paused&&st.venom>0){st.venom=Math.max(0,st.venom-dt);venomTick+=dt;if(venomTick>=1){venomTick=0;st.hp=Math.max(0,st.hp-1.5);}}if(!joined||!started||paused||!window.SGX)return;
- staggerTime=Math.max(0,staggerTime-dt);let k2=-1,lx=0,lz=0;for(let k=0;k<STX.length;k++){const z=SGX.D-STX[k][1],gx=STX[k][2]-(SGX.X||0);if(Math.hypot(P.p.x-gx,P.p.z-z)<ISX[k].R*1.05){k2=k;lx=P.p.x-gx;lz=P.p.z-z;break}}
+ staggerTime=Math.max(0,staggerTime-dt);let k2=-1,lx=0,lz=0;for(const island of ISX){const info=window.RAFT_ISLAND_WORLD.getIsland(island.index);if(!info)continue;const z=SGX.D-info.distance,gx=info.x-(SGX.X||0);if(Math.hypot(P.p.x-gx,P.p.z-z)<island.R*1.05&&window.RAFT_ISLAND_WORLD.isLand(island.index,P.p.x-gx,P.p.z-z)){k2=island.index;lx=P.p.x-gx;lz=P.p.z-z;break}}
  if(k2!==isl){isl=k2;clr()}
- tradeHint.style.display='none';if(started&&!menu&&!paused&&isl>=0&&window.RAFT_NPC?.hasVendor(isl)){const vx=P.p.x-ISX[isl].g.position.x,vz=P.p.z-ISX[isl].g.position.z;tradeHint.style.display=window.RAFT_NPC.nearVendor(isl,vx,vz,4.0)?'block':'none'}
+ tradeHint.style.display='none';const localIsland=isl>=0?window.RAFT_GET_ISLAND?.(isl):null;if(started&&!menu&&!paused&&isl>=0&&isl<8&&localIsland?.g&&window.RAFT_NPC?.hasVendor(isl)){const vx=P.p.x-localIsland.g.position.x,vz=P.p.z-localIsland.g.position.z;tradeHint.style.display=window.RAFT_NPC.nearVendor(isl,vx,vz,4.0)?'block':'none'}
  if(Date.now()-seen>2500)clr();
  a1+=dt;if(a1>.12){a1=0;if(isl>=0)send({t:'m',i:isl,x:+lx.toFixed(2),z:+lz.toFixed(2),tod:+tod.toFixed(4)});else if(sentIsl)send({t:'m',i:-1});sentIsl=isl>=0}
- const e=Math.min(1,dt*10),mx=isl>=0?P.p.x-ISX[isl].g.position.x:0,mz=isl>=0?P.p.z-ISX[isl].g.position.z:0;for(const k in MN){const o=MN[k],g=o.g;if(!g)continue;const near=Math.hypot(mx-o.x,mz-o.z)<=Math.min(MON_RENDER_DISTANCE,ROE?.distance('island')||MON_RENDER_DISTANCE);g.visible=o.hp>0&&near;if(!near)continue;const mobDistance=Math.hypot(g.position.x-C.position.x,g.position.z-C.position.z);if(RLOD&&!RLOD.objectVisible(g,2))continue;if(ROE&&!ROE.shouldUpdate('mob-lod:'+k,performance.now(),ROE.intervalForDistance('remotePlayer',mobDistance)))continue;g.position.x+=(o.x-g.position.x)*e;g.position.y+=(o.y-g.position.y)*e;g.position.z+=(o.z-g.position.z)*e;let da=o.ry-g.rotation.y;da=Math.atan2(Math.sin(da),Math.cos(da));g.rotation.y+=da*e}
+ const islandForMobs=isl>=0&&isl<8?window.RAFT_GET_ISLAND?.(isl):null,e=Math.min(1,dt*10),mx=islandForMobs?P.p.x-islandForMobs.g.position.x:0,mz=islandForMobs?P.p.z-islandForMobs.g.position.z:0;for(const k in MN){const o=MN[k],g=o.g;if(!g)continue;const near=Math.hypot(mx-o.x,mz-o.z)<=Math.min(MON_RENDER_DISTANCE,ROE?.distance('island')||MON_RENDER_DISTANCE);g.visible=o.hp>0&&near;if(!near)continue;const mobDistance=Math.hypot(g.position.x-C.position.x,g.position.z-C.position.z);if(RLOD&&!RLOD.objectVisible(g,2))continue;if(ROE&&!ROE.shouldUpdate('mob-lod:'+k,performance.now(),ROE.intervalForDistance('remotePlayer',mobDistance)))continue;g.position.x+=(o.x-g.position.x)*e;g.position.y+=(o.y-g.position.y)*e;g.position.z+=(o.z-g.position.z)*e;let da=o.ry-g.rotation.y;da=Math.atan2(Math.sin(da),Math.cos(da));g.rotation.y+=da*e}
  a2+=dt;if(a2>1){a2=0;const h=hs();if(h!==lh){lh=h;send({t:'W',w:wsn(),base:worldRev})}}
  a3+=dt;if(a3>3){a3=0;send({t:'S',s:{D:+SGX.D.toFixed(1),i:SGX.i,r:SGX.r,cut:SGX.cut||[],X:window.RAFT_NAV_CORE?.courseX(SGX.X)||0,rv:2}})}
  a4+=dt;if(a4>12){a4=0;send({t:'P',me:pers()})}
@@ -1745,7 +1725,7 @@ tr(()=>{const ck=document.createElement('div');ck.style.cssText=BX+'top:10px;lef
  /* 2) Efek grafik: dipindah ke js/graphics.js (RAFT.graphics). Blok lama tidak pernah berjalan karena ReferenceError (drw di luar scope). */
 /* 3) Pohon pulau: forest batching, terrain-aligned roots, individual server-authoritative harvesting. */
 tr(()=>{
- const TRS=[],ACTIVE_TREE_SHAKES=new Set(),TREE_CHUNK_STATES=[],V=new T.Vector3(),UP=new T.Vector3(0,1,0),tm=new T.MeshStandardMaterial({color:0x76502f,roughness:.92}),FOLIAGE=window.RAFT_FOLIAGE_CORE,TREE_RENDERER=window.RAFT_TREE_RENDERER;
+ const TRS=[],ACTIVE_TREE_SHAKES=new Set(),TREE_CHUNK_STATES=[],treeHarvestState=Object.create(null),floraHarvestState=Object.create(null),attachedFoliageIds=new Set(),V=new T.Vector3(),UP=new T.Vector3(0,1,0),tm=new T.MeshStandardMaterial({color:0x76502f,roughness:.92}),FOLIAGE=window.RAFT_FOLIAGE_CORE,TREE_RENDERER=window.RAFT_TREE_RENDERER;
  if(!FOLIAGE)throw new Error('foliage-core.js belum dimuat');if(!TREE_RENDERER)throw new Error('tree.js belum dimuat');
  const makeGeometry=(positions,indices,colors,uvs)=>{const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));if(colors)geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));if(uvs&&uvs.length===positions.length/3*2)geo.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));geo.setIndex(indices);geo.computeVertexNormals();geo.computeBoundingSphere();return geo};
  const matCache=new Map(),foliageMaterial=(hex,vertexColors=false)=>{const key=hex+':'+(vertexColors?1:0);if(!matCache.has(key))matCache.set(key,new T.MeshStandardMaterial({color:hex,roughness:.86,side:T.DoubleSide,vertexColors}));return matCache.get(key)};
@@ -1795,17 +1775,17 @@ tr(()=>{
   writeInstance(b.lowTrunk,i,tree,low);writeInstance(b.lowCanopy,i,tree,low);
  }
  function setTreeAlive(tree,alive){tree.g.visible=!!alive;syncTreeVisual(tree)}
- islands.forEach((q,k)=>{
+ const attachIsland=q=>{const k=q.index;if(attachedFoliageIds.has(k))return;attachedFoliageIds.add(k);
   const layout=window.RAFT_ISLAND_WORLD.treeLayout(k),bi=window.RAFT_ISLAND_WORLD.BIOMES[q.biome]||window.RAFT_ISLAND_WORLD.BIOMES.tropical,lmBase=foliageMaterial(bi.leaf,true),branchBase=foliageMaterial(0x76502f,false),lowBase=foliageMaterial(bi.leaf,false),lm=TREE_RENDERER.windMaterial(T,lmBase,{amplitude:.105,frequency:.82}),branchMat=TREE_RENDERER.windMaterial(T,branchBase,{amplitude:.045,frequency:.72}),lowMat=TREE_RENDERER.windMaterial(T,lowBase,{amplitude:.072,frequency:.68}),treeTrunkMat=TREE_RENDERER.windMaterial(T,tm,{amplitude:.018,frequency:.62});
   const chunkSpecs=FOLIAGE.createTreeChunks(layout,COARSE?128:112),chunkMap=new Map(),placementBySlot=new Map();
-  for(const spec of chunkSpecs){const group=new T.Group();group.position.set(spec.x,0,spec.z);group.frustumCulled=false;group.userData.raftTreeChunk=true;q.g.add(group);const state={group,radius:spec.radius,trees:[],batchesBySpecies:new Map()};chunkMap.set(spec.key,state);TREE_CHUNK_STATES.push(state);for(const placement of spec.placements)placementBySlot.set(placement.slot,placement)}
+  for(const spec of chunkSpecs){const group=new T.Group();group.position.set(spec.x,0,spec.z);group.frustumCulled=false;group.userData.raftTreeChunk=true;q.g.add(group);const state={island:k,group,radius:spec.radius,trees:[],batchesBySpecies:new Map()};chunkMap.set(spec.key,state);TREE_CHUNK_STATES.push(state);for(const placement of spec.placements)placementBySlot.set(placement.slot,placement)}
   for(let i=0;i<layout.length;i++){
    const spec=layout[i],placement=placementBySlot.get(i),chunk=placement&&chunkMap.get(placement.key),a=spec.angle,r=spec.radius,g=new T.Group(),h=spec.height,species=spec.species||'palm',treeScale=spec.scale||1,treeX=Math.cos(a)*r,treeZ=Math.sin(a)*r;
    const groundY=Number.isFinite(spec.groundY)?spec.groundY:window.RAFT_ISLAND_WORLD.terrainHeight(k,treeX,treeZ);
    const nx=Number.isFinite(spec.normalX)?spec.normalX:0,ny=Number.isFinite(spec.normalY)?spec.normalY:1,nz=Number.isFinite(spec.normalZ)?spec.normalZ:0;
    g.position.set(placement?placement.localX:treeX,groundY+.012,placement?placement.localZ:treeZ);g.quaternion.setFromUnitVectors(UP,new T.Vector3(nx,ny,nz).normalize());g.rotateY((i*2.399963229728653)% (Math.PI*2));const shapeWidth=.88+((i*7+k*3)%7)*.04;g.scale.set(treeScale*shapeWidth,treeScale*h/9,treeScale*(1.78-shapeWidth));g.userData.raftBaseQuaternion=g.quaternion.clone();(chunk?chunk.group:q.g).add(g);
-   const key=k+':'+i,cut=(window.SGX?.cut||[]).includes(key);g.visible=!cut;
-   const tree={g,baseQuaternion:g.quaternion.clone(),shakeQuaternion:new T.Quaternion(),shakeAxis:new T.Vector3(0,0,1),h:h*treeScale,hp:cut?0:5,sh:0,key,island:k,slot:i,chunk,lod:{far:false,culled:false},visual:null};TRS.push(tree);if(chunk)chunk.trees.push(tree);
+   const key=k+':'+i,serverState=treeHarvestState[key],hits=Math.max(0,Math.min(5,Number(serverState?.hits)||0)),cut=(window.SGX?.cut||[]).includes(key)||!!serverState?.cut;g.visible=!cut;
+   const tree={g,baseQuaternion:g.quaternion.clone(),shakeQuaternion:new T.Quaternion(),shakeAxis:new T.Vector3(0,0,1),h:h*treeScale,hp:cut?0:Math.max(0,5-hits),sh:0,key,island:k,slot:i,chunk,lod:{far:false,culled:false},visual:null};TRS.push(tree);if(chunk)chunk.trees.push(tree);
    const batches=chunk?chunk.batchesBySpecies:null;let bucket=batches&&batches.get(species);if(batches&&!bucket){bucket={species,trees:[]};batches.set(species,bucket)}if(bucket)bucket.trees.push(tree);
   }
   for(const chunk of chunkMap.values())for(const bucket of chunk.batchesBySpecies.values()){
@@ -1839,9 +1819,10 @@ tr(()=>{
    }
   }
   const rockRows=window.RAFT_ISLAND_WORLD.rockLayout(k,q.R);for(let variant=0;variant<3;variant++){const rows=rockRows.filter(row=>row.variant===variant);if(!rows.length)continue;const rocks=new T.InstancedMesh(rockGeometries[variant],rockMaterials[variant],rows.length),dummy=new T.Object3D();rows.forEach((rock,index)=>{dummy.position.set(rock.x,rock.y,rock.z);dummy.rotation.set((rock.variant+1)*.08,rock.yaw,(rock.variant-1)*.06);dummy.scale.set(rock.scaleX,rock.scaleY,rock.scaleZ);dummy.updateMatrix();rocks.setMatrixAt(index,dummy.matrix)});rocks.instanceMatrix.needsUpdate=true;setInstancedFrustumBounds(rocks);rocks.castShadow=false;rocks.receiveShadow=true;rocks.userData.islandRocks=true;q.g.add(rocks)}
- });
+ };
+ islands.forEach(attachIsland);
  try{window.RAFT?.graphics?.refreshPbr?.()}catch(error){console.warn('[RAFT] PBR vegetation refresh skipped',error)}
- window.RAFT_TREE_SYNC=Object.freeze({apply(){const cut=new Set(window.SGX?.cut||[]);for(const t of TRS)if(cut.has(t.key)){t.hp=0;setTreeAlive(t,false)}},hydrate(map={}){for(const t of TRS){const state=map[t.key];if(!state)continue;t.hp=Math.max(0,5-(Number(state.hits)||0));setTreeAlive(t,!state.cut&&t.hp>0)}},applyHit(island,slot,hits,cut){const t=TRS.find(row=>row.island===island&&row.slot===slot);if(!t)return;t.hp=Math.max(0,5-hits);t.sh=.35;ACTIVE_TREE_SHAKES.add(t);if(cut){setTreeAlive(t,false);const story=window.SGX;if(story&&!story.cut.includes(t.key)){story.cut.push(t.key);window.RAFT_EXPLORATION?.publishStory()}}saveGame(true)}});
+ window.RAFT_TREE_SYNC=Object.freeze({apply(){const cut=new Set(window.SGX?.cut||[]);for(const t of TRS){const state=treeHarvestState[t.key];if(cut.has(t.key)||state?.cut){t.hp=0;setTreeAlive(t,false)}}},hydrate(map={}){for(const [key,state] of Object.entries(map).slice(-100000))treeHarvestState[key]=state;for(const t of TRS){const state=treeHarvestState[t.key];if(!state)continue;t.hp=Math.max(0,5-(Number(state.hits)||0));setTreeAlive(t,!state.cut&&t.hp>0)}},applyHit(island,slot,hits,cut){const key=island+':'+slot,state={hits:Math.max(0,Math.min(5,Number(hits)||0)),cut:!!cut};treeHarvestState[key]=state;const t=TRS.find(row=>row.island===island&&row.slot===slot);if(t){t.hp=Math.max(0,5-state.hits);t.sh=.35;ACTIVE_TREE_SHAKES.add(t);if(cut)setTreeAlive(t,false)}if(cut&&island<8){const story=window.SGX;if(story&&!story.cut.includes(key)){story.cut.push(key);window.RAFT_EXPLORATION?.publishStory()}}saveGame(true)}});
  if(!window.RAFT?.treeShakeCore?.update)throw new Error('Modul tree-shake-core.js belum dimuat');
  window.RAFT_TREE_SHAKE_UPDATE=dt=>{if(!ACTIVE_TREE_SHAKES.size)return 0;for(const tree of ACTIVE_TREE_SHAKES){if(!window.RAFT.treeShakeCore.updateOne(tree,dt))ACTIVE_TREE_SHAKES.delete(tree);syncTreeVisual(tree)}return ACTIVE_TREE_SHAKES.size};
  let treeLodAt=0;function updateTreeVisualLod(now){if(now-treeLodAt<420)return;treeLodAt=now;const max=GFX.state?.().renderDistance||360,threshold=max*.52;for(const state of TREE_CHUNK_STATES){const group=state.group;group.getWorldPosition(worldPositionScratch);S.worldToLocal(worldPositionScratch);const dx=worldPositionScratch.x-C.position.x,dy=worldPositionScratch.y-C.position.y,dz=worldPositionScratch.z-C.position.z,dist=Math.hypot(dx,dy,dz);if(dist>max+state.radius){for(const tree of state.trees){if(!tree.lod.culled){tree.lod.culled=true;syncTreeVisual(tree)}}continue}for(const tree of state.trees){const visible=!RLOD||RLOD.objectVisible(tree.g,tree.h*1.3,now);tree.g.getWorldPosition(worldPositionScratch);S.worldToLocal(worldPositionScratch);const d=Math.hypot(worldPositionScratch.x-C.position.x,worldPositionScratch.y-C.position.y,worldPositionScratch.z-C.position.z),far=d>threshold;if(tree.lod.culled===!visible&&tree.lod.far===far)continue;tree.lod.culled=!visible;tree.lod.far=far;syncTreeVisual(tree)}}}window.RAFT_TREE_LOD_UPDATE=updateTreeVisualLod;
@@ -1849,7 +1830,7 @@ tr(()=>{
  const FLORA=[];
  const floraLeafGeo=new T.ConeGeometry(.18,1,5);
  const floraMat={grass:new T.MeshStandardMaterial({color:0x4b9b42,roughness:1}),flower:new T.MeshStandardMaterial({color:0xe6bf55,roughness:.9}),fern:new T.MeshStandardMaterial({color:0x2f7d43,roughness:1}),aloe:new T.MeshStandardMaterial({color:0x5a9b57,roughness:.9}),poison:new T.MeshStandardMaterial({color:0x763d98,roughness:.8}),cactus:new T.MeshStandardMaterial({color:0x3f8d58,roughness:.9}),mangrove:new T.MeshStandardMaterial({color:0x4f8650,roughness:1}),coral:new T.MeshStandardMaterial({color:0xe47d6a,roughness:.9}),rami:new T.MeshStandardMaterial({color:0x8aa84b,roughness:1}),iceflower:new T.MeshStandardMaterial({color:0xbde4ed,roughness:.8})};
- islands.forEach((q,k)=>{const layout=window.RAFT_ISLAND_WORLD.floraLayout(k);for(let j=0;j<layout.length;j++){const f=layout[j],g=new T.Group(),m=floraMat[f.type]||floraMat.grass,sc=f.scale;
+ const attachFlora=q=>{const k=q.index,layout=window.RAFT_ISLAND_WORLD.floraLayout(k);for(let j=0;j<layout.length;j++){const f=layout[j],g=new T.Group(),m=floraMat[f.type]||floraMat.grass,sc=f.scale;
    const leaf=(x,y,z,sx,sy,sz,rz=0)=>{const o=new T.Mesh(floraLeafGeo,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.rotation.z=rz;g.add(o)};
    if(f.type==='poison'){for(let z=0;z<5;z++)leaf((z-2)*.15,.46,Math.sin(z*1.3)*.08,.82,1.12,.82,(z-2)*.24);const berry=new T.Mesh(new T.SphereGeometry(.12,7,6),floraMat.poison);berry.position.set(.16,.65,.08);g.add(berry);g.userData.poison=true}
    else if(f.type==='flower'||f.type==='iceflower'){leaf(0,.35,0,.45,.9,.45);for(let z=0;z<5;z++){const b=new T.Mesh(new T.SphereGeometry(.095,7,5),m);b.position.set(Math.cos(z*1.256)*.18,.78,Math.sin(z*1.256)*.18);b.scale.set(1,.72,1);g.add(b)}const center=new T.Mesh(new T.SphereGeometry(.075,7,5),floraMat.flower);center.position.y=.8;g.add(center)}
@@ -1858,19 +1839,22 @@ tr(()=>{
    else if(f.type==='fern'||f.type==='mangrove'){for(let z=0;z<6;z++){const a=z*Math.PI/3,stem=new T.Mesh(new T.CylinderGeometry(.012,.025,.72,4),floraMat.grass);stem.position.set(Math.cos(a)*.12,.38,Math.sin(a)*.12);stem.rotation.z=-Math.cos(a)*.58;stem.rotation.x=Math.sin(a)*.58;g.add(stem);for(let j=0;j<4;j++){const t=.22+j*.14,side=j%2?1:-1,o=new T.Mesh(floraLeafGeo,m);o.position.set(Math.cos(a)*(.12+t*.18)+Math.sin(a)*side*.13,.28+t*.52,Math.sin(a)*(.12+t*.18)-Math.cos(a)*side*.13);o.scale.set(.28,.42,.42);o.rotation.set(Math.sin(a)*.6,a+side*.5,Math.cos(a)*-.6);g.add(o)}}}
    else if(f.type==='aloe'){for(let z=0;z<8;z++){const a=z*Math.PI/4;leaf(Math.cos(a)*.12,.3,Math.sin(a)*.12,.42,1.35,.42,Math.cos(a)*.7)}}
    else {for(let z=0;z<7;z++)leaf(Math.cos(z*.897)*.16,.32+(z%3)*.04,Math.sin(z*.897)*.16,.42,.9,.42,Math.cos(z*.897)*.5)}
-   g.scale.setScalar(sc);g.rotation.y=Number.isFinite(f.yaw)?f.yaw:0;g.position.set(Math.cos(f.angle)*f.radius,Number.isFinite(f.y)?f.y:1.62,Math.sin(f.angle)*f.radius);bake(g);g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});q.g.add(g);FLORA.push({g,type:f.type,island:k,slot:j});
- }});
+   g.scale.setScalar(sc);g.rotation.y=Number.isFinite(f.yaw)?f.yaw:0;g.position.set(Math.cos(f.angle)*f.radius,Number.isFinite(f.y)?f.y:1.62,Math.sin(f.angle)*f.radius);bake(g);g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});q.g.add(g);if(floraHarvestState[k+':'+j])g.visible=false;FLORA.push({g,type:f.type,island:k,slot:j});
+ }};
+ islands.forEach(attachFlora);
+ const detachFoliage=id=>{attachedFoliageIds.delete(id);for(let i=TRS.length-1;i>=0;i--)if(TRS[i].island===id){ACTIVE_TREE_SHAKES.delete(TRS[i]);TRS.splice(i,1)}for(let i=TREE_CHUNK_STATES.length-1;i>=0;i--)if(TREE_CHUNK_STATES[i].island===id)TREE_CHUNK_STATES.splice(i,1);for(let i=FLORA.length-1;i>=0;i--)if(FLORA[i].island===id)FLORA.splice(i,1)};
+ window.RAFT_INFINITE_FOLIAGE=Object.freeze({attach(q){if(!q||!Number.isSafeInteger(q.index))return false;attachIsland(q);attachFlora(q);return true},detach:detachFoliage});
  const nearestFlora=()=>{let best=null,bd=2.7;for(const f of FLORA){if(!f.g.visible||f.g.userData.pending)continue;f.g.getWorldPosition(worldPositionScratch);S.worldToLocal(worldPositionScratch);const d=Math.hypot(worldPositionScratch.x-P.p.x,worldPositionScratch.z-P.p.z);if(d<bd){bd=d;best=f}}return best};
  const floraRewards={rami:{seratrami:2,seedrami:1},aloe:{lidahbuaya:1},poison:{racun:1},mangrove:{kayu:1,daun:2},coral:{kerang:1,rumputlaut:1},cactus:{lidahbuaya:1},flower:{bunga:1},iceflower:{bunga:1},fern:{daun:1},grass:{daun:1}};
- const gatherFlora=()=>{if(!started||menu||paused)return;const f=nearestFlora();if(!f)return toast('Tidak ada tumbuhan yang bisa dikumpulkan di dekatmu.');if(window.RAFT_ITEM_TX?.online()){const request=window.RAFT_ITEM_TX.request('gatherFlora',{island:f.island,slot:f.slot});if(!request)return toast('Inventaris server belum siap.');f.g.userData.pending=true;toast('Meminta server mengumpulkan tumbuhan…');return}const rewards=floraRewards[f.type];if(!rewards)return toast('Tumbuhan ini belum dapat dikumpulkan.');let got=0;for(const[id,qty]of Object.entries(rewards))got+=give(id,qty);f.g.visible=false;saveGame(true);ui();toast('Tumbuhan dikumpulkan · '+Object.entries(rewards).map(([id,qty])=>NM[id]+' ×'+qty).join(', '));};
- window.RAFT_FLORA=Object.freeze({count:FLORA.length,poison:FLORA.filter(f=>f.type==='poison').length,plants:Object.freeze(FLORA.slice()),hydrate(map={}){for(const f of FLORA)if(map[`${f.island}:${f.slot}`])f.g.visible=false},setPending(island,slot,value){const f=FLORA.find(row=>row.island===island&&row.slot===slot);if(f)f.g.userData.pending=!!value},applyGather(island,slot){const f=FLORA.find(row=>row.island===island&&row.slot===slot);if(f){f.g.visible=false;f.g.userData.pending=false;saveGame(true)}},gather:gatherFlora,nearest:nearestFlora});
- window.RAFT_VISUAL_ASSETS=Object.freeze({async prewarm(scene=S,renderer=R,onProgress=()=>{}){if(window.RAFT_ISLAND_MODELS_READY){onProgress({phase:'models',progress:0,done:0,total:5,message:'Memuat lima model pulau…'});try{await window.RAFT_ISLAND_MODELS_READY}catch(error){console.warn('[RAFT] Model pulau tidak seluruhnya tersedia; fallback aktif.',error)}onProgress({phase:'models',progress:1,done:5,total:5,message:'Model pulau dan habitat siap.'})}let materials=0;const textureSet=new Set();scene.traverse(o=>{const list=Array.isArray(o.material)?o.material:(o.material?[o.material]:[]);for(const mat of list){materials++;for(const key of ['map','normalMap','roughnessMap','metalnessMap','emissiveMap','alphaMap','aoMap','bumpMap','envMap']){const tex=mat&&mat[key];if(tex&&tex.isTexture)textureSet.add(tex)}}});const textures=Array.from(textureSet);if(!textures.length)onProgress({phase:'textures',progress:1,done:0,total:0,message:'Tidak ada tekstur GPU tambahan untuk diunggah.'});for(let i=0;i<textures.length;i++){const tex=textures[i];if(renderer&&typeof renderer.initTexture==='function'){try{renderer.initTexture(tex)}catch(err){if(window.console?.warn)console.warn('[RAFT] Texture warmup dilewati.',err)}}if((i+1)%2===0||i===textures.length-1){onProgress({phase:'textures',progress:(i+1)/textures.length,done:i+1,total:textures.length,message:'Menyiapkan tekstur GPU '+(i+1)+'/'+textures.length+'…'});await new Promise(resolve=>requestAnimationFrame(resolve));}}return {materials,textures:textures.length,trees:TRS.length,plants:FLORA.length}}});
+ const gatherFlora=()=>{if(!started||menu||paused)return;const f=nearestFlora();if(!f)return toast('Tidak ada tumbuhan yang bisa dikumpulkan di dekatmu.');if(window.RAFT_ITEM_TX?.online()){const request=window.RAFT_ITEM_TX.request('gatherFlora',{island:f.island,slot:f.slot});if(!request)return toast('Inventaris server belum siap.');f.g.userData.pending=true;toast('Meminta server mengumpulkan tumbuhan…');return}const rewards=floraRewards[f.type];if(!rewards)return toast('Tumbuhan ini belum dapat dikumpulkan.');let got=0;for(const[id,qty]of Object.entries(rewards))got+=give(id,qty);f.g.visible=false;floraHarvestState[`${f.island}:${f.slot}`]=true;saveGame(true);ui();toast('Tumbuhan dikumpulkan · '+Object.entries(rewards).map(([id,qty])=>NM[id]+' ×'+qty).join(', '));};
+ window.RAFT_FLORA=Object.freeze({get count(){return FLORA.length},get poison(){return FLORA.filter(f=>f.type==='poison').length},get plants(){return FLORA.slice()},hydrate(map={}){for(const [key,value] of Object.entries(map).slice(-100000))floraHarvestState[key]=value;for(const f of FLORA)if(floraHarvestState[`${f.island}:${f.slot}`])f.g.visible=false},setPending(island,slot,value){const f=FLORA.find(row=>row.island===island&&row.slot===slot);if(f)f.g.userData.pending=!!value},applyGather(island,slot){const key=`${island}:${slot}`;floraHarvestState[key]=true;const f=FLORA.find(row=>row.island===island&&row.slot===slot);if(f){f.g.visible=false;f.g.userData.pending=false}saveGame(true)},gather:gatherFlora,nearest:nearestFlora});
+ window.RAFT_VISUAL_ASSETS=Object.freeze({async prewarm(scene=S,renderer=R,onProgress=()=>{}){const runtimeIslands=Array.isArray(window.ISX)?window.ISX:[];const islandTotal=runtimeIslands.length;if(window.RAFT_ISLAND_MODELS_READY){onProgress({phase:'models',progress:0,done:0,total:islandTotal,message:'Menghitung pulau procedural…'});try{await window.RAFT_ISLAND_MODELS_READY}catch(error){console.warn('[RAFT] Generator pulau procedural belum siap.',error)}onProgress({phase:'models',progress:1,done:islandTotal,total:islandTotal,message:'Pulau procedural dan habitat siap.'})}let materials=0;const textureSet=new Set();scene.traverse(o=>{const list=Array.isArray(o.material)?o.material:(o.material?[o.material]:[]);for(const mat of list){materials++;for(const key of ['map','normalMap','roughnessMap','metalnessMap','emissiveMap','alphaMap','aoMap','bumpMap','envMap']){const tex=mat&&mat[key];if(tex&&tex.isTexture)textureSet.add(tex)}}});const textures=Array.from(textureSet);if(!textures.length)onProgress({phase:'textures',progress:1,done:0,total:0,message:'Tidak ada tekstur GPU tambahan untuk diunggah.'});for(let i=0;i<textures.length;i++){const tex=textures[i];if(renderer&&typeof renderer.initTexture==='function'){try{renderer.initTexture(tex)}catch(err){if(window.console?.warn)console.warn('[RAFT] Texture warmup dilewati.',err)}}if((i+1)%2===0||i===textures.length-1){onProgress({phase:'textures',progress:(i+1)/textures.length,done:i+1,total:textures.length,message:'Menyiapkan tekstur GPU '+(i+1)+'/'+textures.length+'…'});await new Promise(resolve=>requestAnimationFrame(resolve));}}return {materials,textures:textures.length,trees:TRS.length,plants:FLORA.length}}});
  const floraButton=$e('raftFloraGather')||document.createElement('button');floraButton.id='raftFloraGather';floraButton.type='button';floraButton.textContent='🌿 Kumpulkan';floraButton.style.cssText='position:fixed;z-index:100001;left:50%;bottom:calc(148px + env(safe-area-inset-bottom));transform:translateX(-50%);display:none;pointer-events:auto;padding:10px 15px;border:1px solid #89b97a;border-radius:12px;background:#173f32;color:#fff;font:700 14px system-ui';if(!floraButton.parentNode)document.body.appendChild(floraButton);floraButton.onclick=gatherFlora;setInterval(()=>{floraButton.style.display=started&&!menu&&!paused&&!!nearestFlora()?'block':'none'},350);
 
  let lm0=0;const chop=()=>{if(!started||menu||paused)return;const w=window.RAFT_COMBAT?.currentWeapon?.(),d=C.getWorldDirection(new T.Vector3());let best=null,bd=3.4;
   for(const t of TRS){if(!t.g.visible||(t.chunk&&!t.chunk.group.visible))continue;t.g.getWorldPosition(worldPositionScratch);S.worldToLocal(worldPositionScratch);const dx=worldPositionScratch.x-P.p.x,dz=worldPositionScratch.z-P.p.z,dist=Math.hypot(dx,dz);if(dist<bd&&(dx*d.x+dz*d.z)/(dist||1)>.35){bd=dist;best=t}}
   if(!best)return;if(w!=='kapak'&&w!=='kapakbesi'){if(Date.now()-lm0>1500){lm0=Date.now();toast('Pakai Kapak untuk menebang pohon.')}return}
-  if(window.RAFT_ITEM_TX?.online()){const request=window.RAFT_ITEM_TX.request('chopTree',{island:best.island,slot:best.slot,weapon:w});if(!request)return toast('Server belum siap menerima aksi tebang.');best.sh=.35;ACTIVE_TREE_SHAKES.add(best);toast('Memvalidasi pukulan kapak di server…');return}best.hp--;best.sh=.35;ACTIVE_TREE_SHAKES.add(best);wearEquipment(w,1);give('kayu',1);if(Math.random()<.4)give('daun',1);if(best.hp<=0){best.g.visible=false;const state=window.SGX;if(state&&!state.cut.includes(best.key)){state.cut.push(best.key);window.RAFT_EXPLORATION?.publishStory()}give('kayu',3);if(Math.random()<.5)give('kelapa',1);toast('🌴 Pohon tumbang! Kayu +4');saveGame(true)}ui()};
+  if(window.RAFT_ITEM_TX?.online()){const request=window.RAFT_ITEM_TX.request('chopTree',{island:best.island,slot:best.slot,weapon:w});if(!request)return toast('Server belum siap menerima aksi tebang.');best.sh=.35;ACTIVE_TREE_SHAKES.add(best);toast('Memvalidasi pukulan kapak di server…');return}best.hp--;best.sh=.35;ACTIVE_TREE_SHAKES.add(best);wearEquipment(w,1);give('kayu',1);if(Math.random()<.4)give('daun',1);if(best.hp<=0){best.g.visible=false;treeHarvestState[best.key]={hits:5,cut:true};if(best.island<8){const state=window.SGX;if(state&&!state.cut.includes(best.key)){state.cut.push(best.key);window.RAFT_EXPLORATION?.publishStory()}}give('kayu',3);if(Math.random()<.5)give('kelapa',1);toast('🌴 Pohon tumbang! Kayu +4');saveGame(true)}ui()};
  addEventListener('keydown',e=>{if(e.code=='KeyH'&&!e.repeat)chop()});const chopButton=$e('bChop');if(chopButton)chopButton.addEventListener('click',chop);});
 /* 4) Peti pulau: prompt benar-benar berupa tombol dan tetap mendukung tombol E. */
 tr(()=>{const hint=document.createElement('button');hint.id='raftCacheAction';hint.type='button';hint.setAttribute('aria-label','Buka peti pulau');hint.style.cssText=BX+'bottom:calc(92px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:11px 16px;border-radius:12px;border:1px solid #d6bb7b;background:#17394a;color:#fff;font:700 14px system-ui;box-shadow:0 5px 18px #0008;max-width:90vw;display:none;pointer-events:auto';hint.textContent='📦 Buka Peti  [E]';document.body.appendChild(hint);

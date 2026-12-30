@@ -1,0 +1,28 @@
+F11.48 — PROCEDURAL ISLAND GENERATION / TREE QUOTA REMOVAL
+
+BASELINE
+- raft-survival-F11.47-advanced-bump-mapping-threejs-full.zip
+- All 959 baseline files retained; 0 files removed.
+- Added F11.48-CHANGELOG.md and tests/raft-procedural-islands.test.js.
+
+IMPLEMENTATION
+- All 16 island catalog terrain shapes are generated from deterministic seed + formula/noise.
+- Eight generated landform families: volcanic, crescent, ridge, mesa, karst, atoll, jagged, lowland.
+- Irregular coastlines, landform relief, biome height fields, peaks, waterfalls, settlements, caches, trees, rocks, flora and ground cover are formula/scatter generated.
+- Removed fixed per-island tree quotas. Population is calculated from land area and biome density; a bounded placement-attempt loop remains as a CPU safety guard, not a fixed tree population cap.
+- Multiplayer harvest/save bounds are calculated from generated tree population. Legacy save identities remain accepted within the computed range.
+- Existing five-island progression remains unchanged; all 16 catalog islands use procedural terrain when activated.
+- Legacy GLB assets, loaders, and related files remain in the project archive but are not loaded by runtime terrain startup.
+- Tree instancing, spatial chunks, LOD, culling, collision and server-authoritative harvest checks remain in place.
+- Shared default seed keeps clients/server deterministic. Per-new-world randomized seed persistence is not included.
+
+GENERATED COUNTS AT SHARED DEFAULT SEED
+- Active 5 islands: 1,310 tree slots, 456 rocks, 882 flora placements, 15 supply caches.
+- Full 16-island catalog: 4,069 tree slots, 1,453 rocks, 2,805 flora placements, 48 supply caches.
+
+TESTS
+- All 86 test scripts listed by package.json were run successfully in individual/grouped executions.
+- tests/server-integration.test.js passes when run standalone.
+- The monolithic `npm test` invocation did not finish cleanly: on two attempts it stalled/timed out at server-integration.test.js during WebSocket frame wait, despite that test passing standalone. This is recorded as a batch-run flake; no claim is made that the single npm test command passed end-to-end.
+- Syntax checks passed for island-world-core.js, raft.js, foliage-core.js, multiplayer-security-core.js, index.js, and startup-auth.js.
+- No browser/device visual benchmark or physical GPU FPS benchmark was run in this environment.

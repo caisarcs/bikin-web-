@@ -90,7 +90,7 @@ t('capture refleksi tetap jalan saat gameplay aktif dan kompatibel tanpa callbac
   t('refleksi planar memakai render target dan tidak membuat cubemap enam sisi', /new T\.WebGLRenderTarget/.test(graphics) && /capturePlanarReflection/.test(graphics) && /FX\.rf = cur\.reflection \| 0/.test(graphics) && !/new T\.CubeCamera/.test(graphics));
   t('shader air memproyeksikan refleksi dan permukaan prosedural', /Core\.patchWaterReflectionShader\(shader, reflectionUniforms\)/.test(graphics) && /Core\.patchWaterSurfaceShader\(shader, waterUniforms\)/.test(graphics) && typeof core.patchWaterSurfaceShader === 'function');
   t('refleksi tidak memantulkan mesh air sendiri dan memulihkan target/viewport', /water\.visible = false/.test(graphics) && /R\.setRenderTarget\(previousTarget \|\| null\)/.test(graphics) && /R\.setViewport\(previousViewport\)/.test(graphics));
-  t('scheduler refleksi berjalan berkala dan hanya saat gameplay aktif', /if \(FX\.rf \|\| FX\.px \|\| pending\) fxTick\(\)/.test(graphics) && /coarse\(\) \? 2600 : 1500/.test(graphics) && !/setInterval\(fxTick/.test(graphics));
+  t('scheduler refleksi berjalan berkala dan hanya saat gameplay aktif', /if \(FX\.rf \|\| pending\) fxTick\(\)/.test(graphics) && /coarse\(\) \? 2600 : 1500/.test(graphics) && !/setInterval\(fxTick/.test(graphics));
   t('UI grafis menyediakan resolusi persen dan slider jarak render', /Resolusi render/.test(graphics) && /Core\.resolutionPercent/.test(graphics) && /Core\.resolutionScale\(t\.value\)/.test(graphics) && /Jarak render dunia/.test(graphics) && /setRenderDistance/.test(graphics) && /RNG\('renderDistance'/.test(graphics));
 }
 

@@ -38,8 +38,8 @@
 
 ## F8 — World & exploration
 
-- `island-world-core.test.js` — deterministic seeded archipelago: 8 additional islands, biome definitions, route order, 48 cache positions/rewards, and stable tree layouts for 16 islands.
-- `multiplayer-security-core.test.js` — recognizes 16 island radii, validates traversal order/travel distance, and validates discoveries/tree cut keys across all islands.
+- `island-world-core.test.js` — deterministic 16-entry legacy campaign catalogue plus coordinate-driven generated islands, biome terrain, and stable tree layouts.
+- `multiplayer-security-core.test.js` — validates both legacy campaign island radii and generated island coordinates/travel distance, including server-side island admission.
 - `server-integration.test.js` — checks the 48-cache state in multiplayer welcome, server-side cache proximity/reward/one-time claim, broadcast to a second player, discovery restricted to the island currently occupied, and persistence through immediate shutdown.
 - `npm test` includes the F8 checks and the existing F0–F7 regression suite.
 
@@ -64,3 +64,9 @@
 ## F11.19 — Awan cuaca dan shader preloader
 - `raft-weather-clouds.test.js` — memastikan cabang awan low-cost dan desktop membaca cloud coverage, hujan, kabut, dan angin; semua profil cuaca lama tetap tersedia dan source GLSL bebas interpolasi JS.
 - `raft-shader-preloader.test.js` — menguji markup dan urutan script loading, penggunaan `WebGLRenderer.compile` r128, pemeriksaan diagnosa, render pemanasan, penundaan loop utama, serta kegagalan dan retry.
+
+## F11.49 — Procedural Infinite Open-World Archipelago
+
+- `infinite-archipelago.test.js` — verifies stable coordinate-paired island IDs, broad safe-integer world bounds, deterministic climate/terrain/tree/rock/flora/understory generation, 260-island sample coverage, harvestable slots, and multiplayer authority on generated islands.
+- `raft-infinite-open-world.test.js` — verifies nearby-only island streaming, foliage attach/detach, stable ID lookup, free-sailing transition after the campaign, and dynamic harvest persistence/validation wiring.
+- `navigation-core.test.js`, `raft-navigation.test.js`, and `raft-five-island-phase.test.js` also cover expanded exploration bounds while preserving the original campaign spine.

@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const I = require('../game/raft/js/island-world-core.js');
 const MODEL_HEIGHTMAPS = require('../game/raft/js/island-model-heightmaps.js');
+const NOISE = require('../game/raft/js/procedural-noise-core.js');
 
 const extras = I.generateExtras();
 assert.equal(extras.length, 8, 'delapan pulau eksplorasi dibuat');
@@ -32,24 +33,24 @@ assert.equal(I.migrateStory(migrated.story,anchor.x,oldCenterZ,0).migrated,false
 assert.ok(I.radii()[0] >= 318 && I.radii()[7] >= 438, 'pulau cerita juga diperbesar enam kali secara konsisten');
 for (let i = 0; i < 16; i++) {
   const layout = I.treeLayout(i);
-  assert.equal(layout.length, (72 + i % 15) * 2, `jumlah pohon hutan pulau ${i} menjadi dua kali lipat dan konsisten`);
+  assert.ok(layout.length >= 24, `jumlah pohon pulau ${i} berasal dari estimasi luas dan kepadatan habitat`);
   assert.equal(layout.length, I.treeCount(i), `server dan klien memakai jumlah pohon pulau ${i} yang sama`);
   assert.ok(layout.every(t => ['palm','broadleaf','pine','mangrove','hardwood'].includes(t.species) && t.scale >= .78 && t.scale <= 1.7), `spesies dan ukuran pohon pulau ${i} valid`);
   assert.deepEqual(I.treeLayout(i), layout, `posisi pohon pulau ${i} deterministik`);
-  assert.ok(layout.every(t => Number.isFinite(t.angle) && t.radius >= I.radii()[i] * .24 && t.radius < I.radii()[i] * .77 && t.height >= 6.4 && t.height <= 13.8), `pohon pulau ${i} berada dalam area pulau`);
-  if (MODEL_HEIGHTMAPS[i]) assert.ok(layout.every(t => t.groundY >= 3.5 && Math.abs(t.groundY-I.terrainHeight(i,Math.cos(t.angle)*t.radius,Math.sin(t.angle)*t.radius)) <= .0011), `akar pohon pulau ${i} berada di atas area tanah yang aman`);
+  assert.ok(layout.every(t => Number.isFinite(t.angle) && t.radius > 0 && t.radius < I.radii()[i] && t.height >= 6.4 && t.height <= 13.8 && I.isLand(i,Math.cos(t.angle)*t.radius,Math.sin(t.angle)*t.radius)), `pohon pulau ${i} berada dalam kontur daratan procedural`);
+  assert.ok(layout.every(t => Number.isFinite(t.groundY) && Math.abs(t.groundY-I.terrainHeight(i,Math.cos(t.angle)*t.radius,Math.sin(t.angle)*t.radius)) <= .0011), `akar pohon pulau ${i} sesuai terrain procedural`);
   const flora = I.floraLayout(i);
-  assert.equal(flora.length, 98 + i % 21, `vegetasi hutan pulau ${i} bertambah dan deterministik`);
+  assert.ok(flora.length >= 36, `vegetasi pulau ${i} mengikuti luas area dan kepadatan bioma`);
   assert.deepEqual(I.floraLayout(i), flora, `posisi vegetasi pulau ${i} stabil`);
-  assert.ok(flora.every(f => I.FLORA_BY_BIOME[I.allIslands()[i].biome].includes(f.type) && f.radius <= I.radii()[i] * .86 && f.scale >= .58 && f.scale <= 1.53 && Math.abs(f.y-I.terrainHeight(i,Math.cos(f.angle)*f.radius,Math.sin(f.angle)*f.radius))<=.0011 && f.yaw >= 0 && f.yaw < Math.PI * 2), `flora pulau ${i} cocok dengan bioma`);
+  assert.ok(flora.every(f => I.FLORA_BY_BIOME[I.allIslands()[i].biome].includes(f.type) && I.isLand(i,Math.cos(f.angle)*f.radius,Math.sin(f.angle)*f.radius) && f.scale >= .58 && f.scale <= 1.53 && Math.abs(f.y-I.terrainHeight(i,Math.cos(f.angle)*f.radius,Math.sin(f.angle)*f.radius))<=.0011 && f.yaw >= 0 && f.yaw < Math.PI * 2), `flora pulau ${i} cocok dengan bioma`);
   const rocks = I.rockLayout(i, I.radii()[i]);
-  assert.equal(rocks.length, 52 + i % 17, `pulau ${i} punya sebaran batu procedural yang diperbanyak`);
+  assert.ok(rocks.length >= 24, `pulau ${i} punya sebaran batu berbasis luas procedural`);
   assert.deepEqual(I.rockLayout(i, I.radii()[i]), rocks, `batu pulau ${i} deterministik`);
-  assert.ok(rocks.every(r => Number.isFinite(r.x) && Number.isFinite(r.y) && Math.hypot(r.x,r.z) <= I.radii()[i] * .95 && r.scaleX > .5 && r.scaleY > .3 && r.scaleZ > .4 && r.variant >= 0 && r.variant <= 2), `posisi dan ukuran batu pulau ${i} valid`);
+  assert.ok(rocks.every(r => Number.isFinite(r.x) && Number.isFinite(r.y) && I.isLand(i,r.x,r.z) && r.scaleX > .5 && r.scaleY > .3 && r.scaleZ > .4 && r.variant >= 0 && r.variant <= 2), `posisi dan ukuran batu pulau ${i} valid`);
   const offsets = I.cacheOffsets(i);
   assert.equal(offsets.length, 3, `pulau ${i} punya tiga peti`);
   assert.deepEqual(I.cacheOffsets(i), offsets, `lokasi peti pulau ${i} deterministik`);
-  assert.ok(offsets.every(p => Math.hypot(p.x, p.z) < I.radii()[i] * .6), `peti pulau ${i} berada dekat pantai`);
+  assert.ok(offsets.every(p => I.isLand(i,p.x,p.z) && Math.hypot(p.x, p.z) < I.radii()[i] * .7), `peti pulau ${i} berada di daratan dekat pantai`);
   for (let c = 0; c < 3; c++) {
     const reward = I.cacheReward(i, c);
     assert.ok(reward && Object.keys(reward).length > 0, `peti ${i}:${c} memberi hadiah`);
@@ -63,19 +64,16 @@ for (let i=0;i<16;i++) {
   assert.ok(layout.waterfalls.length>=1&&layout.waterfalls.length<=3, `pulau ${i} punya air terjun`);
   assert.ok(layout.buildings.length>=5&&layout.ruins.length>=7&&layout.people.length>=4, `pulau ${i} punya permukiman, reruntuhan dan penduduk`);
   const peakHeight=Math.max(...layout.peaks.map(peak=>I.terrainHeight(i,peak.x,peak.z))),coastHeight=I.terrainHeight(i,R*.975,0),centerHeight=I.terrainHeight(i,0,0);
-  if (MODEL_HEIGHTMAPS[i]) {
-    const heights=MODEL_HEIGHTMAPS[i].height.filter(Number.isFinite),relief=(Math.max(...heights)-Math.min(...heights))*R/MODEL_HEIGHTMAPS[i].maxRadius;
-    assert.ok(relief>R*.05, `pulau ${i} punya relief nyata dari model GLB`);
-    assert.ok(layout.peaks.every(peak=>I.isLand(i,peak.x,peak.z)), `titik puncak pulau ${i} mengikuti area daratan model`);
-  } else assert.ok(peakHeight>centerHeight+R*.08, `pulau ${i} punya relief gunung yang menonjol`);
+  assert.ok(I.LAND_FORMS.includes(I.islandShape(i).form), `pulau ${i} mendapat bentuk procedural`);
+  assert.ok(layout.peaks.every(peak=>I.isLand(i,peak.x,peak.z)), `titik puncak pulau ${i} berada di kontur procedural`);
+  assert.ok(peakHeight>centerHeight+R*.05, `pulau ${i} punya relief gunung yang menonjol`);
   assert.ok(Number.isFinite(coastHeight)&&peakHeight>coastHeight+R*.05, `pulau ${i} punya lereng menuju tebing pantai`);
-  assert.ok(layout.waterfalls.every(w=>w.radius<R*.8&&w.fall>R*.05), `air terjun pulau ${i} berada di lereng tebing`);
-  if (MODEL_HEIGHTMAPS[i]) assert.ok(layout.waterfalls.every(w=>I.isLand(i,Math.cos(w.angle)*w.radius,Math.sin(w.angle)*w.radius)), `air terjun pulau ${i} berada di daratan model`);
+  assert.ok(layout.waterfalls.every(w=>w.radius<R*.9&&w.fall>R*.05&&I.isLand(i,Math.cos(w.angle)*w.radius,Math.sin(w.angle)*w.radius)), `air terjun pulau ${i} berada di lereng daratan`);
 }
 const radioLake = I.lakeInfo(0);
 assert.ok(radioLake && radioLake.radius > 15 && radioLake.waterRadius > radioLake.radius, 'Pulau Menara Radio memiliki danau pusat dengan tepian air yang jelas');
 assert.equal(I.isLake(0, 0, 0), true, 'titik tengah Pulau 1 masuk area danau');
-assert.equal(I.sampleModelHeight(0, 0, 0), null, 'heightmap tidak menganggap air danau sebagai tanah');
+assert.equal(I.sampleModelHeight(0, 0, 0), null, 'heightmap legacy tidak menganggap air danau sebagai tanah');
 assert.equal(I.isLand(0, 0, 0), false, 'danau tidak dapat menjadi titik spawn tanah');
 assert.equal(I.terrainHeight(0, 0, 0), radioLake.surfaceY, 'tinggi permukaan danau stabil');
 assert.equal(I.isLake(1, 0, 0), false, 'danau hanya dimiliki Pulau Menara Radio');
@@ -83,6 +81,10 @@ const radioVillage = I.landscapeLayout(0);
 assert.ok(radioVillage.buildings.every(b => I.isLand(0, b.x, b.z) && Math.hypot(b.x,b.z) > radioLake.maskRadius), 'bangunan desa Pulau 1 tidak menutupi danau');
 assert.ok(radioVillage.people.every(person => I.isLand(0, person.x, person.z) && Math.hypot(person.x,person.z) > radioLake.maskRadius), 'penduduk Pulau 1 tidak berjalan di atas danau');
 assert.notDeepEqual(I.generateExtras(123), extras, 'seed berbeda menghasilkan peta berbeda');
+assert.notDeepEqual(I.islandShape(4,123), I.islandShape(4), 'seed berbeda menghasilkan profil kontur pulau berbeda');
+assert.ok(I.coastRadius(4,0) !== I.coastRadius(4,Math.PI/2), 'kontur pulau tidak lagi berupa lingkaran sempurna');
+assert.equal(I.totalTreeCount(16), I.allIslands().reduce((sum, island, index) => sum + I.treeCount(index), 0), 'jumlah pohon total dihitung dari luas dan kepadatan semua pulau');
+assert.ok(I.treeCount(7) !== I.treeCount(0), 'kuota pohon tetap per pulau telah diganti kepadatan area/bioma');
 assert.deepEqual(I.treeLayout(12, 123), I.treeLayout(12, 123), 'seed dan indeks sama menghasilkan posisi pohon sama');
 assert.equal(I.cacheReward(99, 0), null, 'indeks pulau tidak valid tidak memberi hadiah');
 assert.equal(I.cacheReward(0, 3), null, 'indeks peti tidak valid tidak memberi hadiah');
@@ -95,5 +97,5 @@ for (const [biome, definition] of Object.entries(I.BIOMES)) {
 }
 const html = fs.readFileSync(require.resolve('../game/raft/index.html'), 'utf8');
 const startup = fs.readFileSync(require.resolve('../game/raft/js/startup-auth.js'), 'utf8');
-assert.ok(startup.indexOf("'./js/island-world-core.js?v=f1144-glb-worldspace-tree-pbr-atmo-gpu-particles'") < startup.indexOf("'./js/island-collision-core.js'") && startup.indexOf("'./js/island-collision-core.js'") < startup.indexOf("'./js/islands.js'") && startup.indexOf("'./js/islands.js'") < startup.indexOf("'./js/raft.js?v=f1144-glb-worldspace-tree-pbr-atmo-gpu-particles'"), 'world dan collision core dimuat sesuai urutan setelah autentikasi');
-console.log('island-world-core: PASS (jarak antarpulau 60% lebih renggang, 16 pulau, migrasi save, gunung, air terjun, desa, hutan dan 48 peti)');
+assert.ok(startup.indexOf("'./js/island-world-core.js?v=f1150-modular-open-world'") < startup.indexOf("'./js/island-collision-core.js'") && startup.indexOf("'./js/island-collision-core.js'") < startup.indexOf("'./js/islands.js'") && startup.indexOf("'./js/islands.js'") < startup.indexOf("'./js/raft.js?v=f1150-modular-open-world'"), 'world dan collision core dimuat sesuai urutan setelah autentikasi');
+console.log('island-world-core: PASS (jarak antarpulau 60% lebih renggang, 16-entry katalog legacy + grid procedural, migrasi save, gunung, air terjun, desa, hutan dan 48 peti)');

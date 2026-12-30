@@ -29,11 +29,12 @@ assert.match(raft, /createBranchingCanopy/, 'pohon berdaun lebar, pinus, dan bak
 assert.match(raft, /rockLayout/, 'setiap pulau mendapat sebaran batu procedural');
 assert.match(raft, /function makeIslandTerrain\(index,R\)/, 'pulau dibuat dari mesh terrain procedural');
 assert.match(raft, /IWC\.terrainHeight\(index,x,z\)/, 'mesh memakai heightfield deterministik yang sama dengan gameplay');
-assert.match(raft, /edgeR=R\*\.985/, 'tepi pulau memakai lereng tebing pesisir procedural');
+assert.match(raft, /edgeR=IWC\.coastRadius\(index,a\)\*\.985/, 'tepi pulau mengikuti coastline formula yang tidak melingkar');
 assert.match(raft, /shrubGeo=\[/, 'semak memiliki beberapa siluet instanced');
-assert.ok(startup.indexOf("'./js/foliage-core.js?v=f1144-glb-worldspace-tree-pbr-atmo-gpu-particles'") < startup.indexOf("'./js/raft.js?v=f1144-glb-worldspace-tree-pbr-atmo-gpu-particles'"), 'foliage core dimuat sebelum scene utama dan cache-nya diperbarui');
-assert.match(startup, /island-world-core\.js\?v=f1144-glb-worldspace-tree-pbr-atmo-gpu-particles/, 'height sampler terdeformasi tidak memakai cache versi lama');
-assert.match(startup, /island-model-loader\.js\?v=f1144-glb-worldspace-tree-pbr-atmo-gpu-particles/, 'loader GLB dan cekungan danau memakai cache versi baru');
+assert.ok(startup.indexOf("'./js/foliage-core.js?v=f1144-glb-worldspace-tree-pbr-atmo-gpu-particles'") < startup.indexOf("'./js/raft.js?v=f1150-modular-open-world'"), 'foliage core dimuat sebelum scene utama dan cache-nya diperbarui');
+assert.match(startup, /island-world-core\.js\?v=f1150-modular-open-world/, 'height sampler terdeformasi memakai cache noise baru');
+assert.doesNotMatch(startup, /island-model-loader\.js/, 'loader GLB legacy tidak dimuat karena terrain runtime seluruhnya procedural');
+assert.doesNotMatch(startup, /island-model-heightmaps\.js/, 'heightmap GLB legacy tidak dimuat agar tidak membebani startup');
 assert.match(preloader, /compileIncludingHidden/, 'shader preloader mengompilasi material objek tersembunyi');
 assert.match(preloader, /prepareSceneGeometry/, 'loading screen menyiapkan bounding geometry semua aset');
 assert.match(preloader, /prewarmAssets/, 'loading screen menjalankan hook pemanasan aset');
@@ -66,7 +67,7 @@ for (let island = 0; island < islandWorld.ACTIVE_ISLAND_COUNT; island++) {
   const points = [...scatter.grass, ...scatter.shrubs, ...scatter.beachGrass];
   assert.ok(points.length > 100, `pulau ${island + 1} memiliki penutup tanah`);
   assert.ok(points.every(point => islandWorld.isLand(island, point.x, point.z)), `rumput/semak pulau ${island + 1} tidak tumbuh di danau atau laut`);
-  assert.ok(points.every(point => Math.abs(point.y - islandWorld.terrainHeight(island, point.x, point.z) - .12) < .0011), `rumput/semak pulau ${island + 1} mengikuti elevasi terrain GLB`);
+  assert.ok(points.every(point => Math.abs(point.y - islandWorld.terrainHeight(island, point.x, point.z) - .12) < .0011), `rumput/semak pulau ${island + 1} mengikuti elevasi terrain procedural`);
 }
 
 function el() {

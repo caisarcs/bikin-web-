@@ -175,7 +175,7 @@ function addRewardMap(state, rewards, context = {}) {
   return addMany(state, rewards, context.capacity || ItemSystem.DEFAULT_CAPACITY, context.createId);
 }
 function applyTreeChop(harvestedTrees, inventoryState, request, context = {}) {
-  if (!Inventory.validate(inventoryState) || !request || !Number.isInteger(request.island) || request.island < 0 || request.island >= IslandWorld.radii().length
+  if (!Inventory.validate(inventoryState) || !request || !Number.isSafeInteger(request.island) || request.island < 0
     || !Number.isInteger(request.slot) || typeof context.position !== 'object') return { ok: false, reason: 'Permintaan tebang pohon tidak valid.' };
   const layout = IslandWorld.treeLayout(request.island), spec = layout[request.slot];
   if (!spec) return { ok: false, reason: 'Pohon tidak ditemukan.' };
@@ -203,7 +203,7 @@ function applyTreeChop(harvestedTrees, inventoryState, request, context = {}) {
     damage: { itemId: weapon, instanceUid: instance.uid, durability: damaged.durability, broken: damaged.broken }, reward: rewards };
 }
 function applyFloraGather(harvestedFlora, inventoryState, request, context = {}) {
-  if (!Inventory.validate(inventoryState) || !request || !Number.isInteger(request.island) || request.island < 0 || request.island >= IslandWorld.radii().length
+  if (!Inventory.validate(inventoryState) || !request || !Number.isSafeInteger(request.island) || request.island < 0
     || !Number.isInteger(request.slot) || typeof context.position !== 'object') return { ok: false, reason: 'Permintaan panen tumbuhan tidak valid.' };
   const spec = IslandWorld.floraLayout(request.island)[request.slot];
   if (!spec) return { ok: false, reason: 'Tumbuhan tidak ditemukan.' };

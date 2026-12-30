@@ -11,14 +11,14 @@ const validator = require('../game/raft/js/server-validation-core.js');
 
 assert.match(html, /startup-auth\.js/, 'bootstrap auth menjadi gerbang pemuatan modul');
 const moduleOrder = Array.from(startup.matchAll(/[\"'](\.\/js\/[^\"']+|\.\/assets\/vendor\/[^\"']+|\.\/shaders\/[^\"']+)[\"']/g), m => m[1]);
-assert.ok(moduleOrder.indexOf('./js/navigation-core.js') < moduleOrder.indexOf('./js/raft.js?v=f1144-glb-worldspace-tree-pbr-atmo-gpu-particles'), 'navigation core dimuat sebelum raft');
+assert.ok(moduleOrder.indexOf('./js/navigation-core.js?v=f1150-modular-open-world') < moduleOrder.indexOf('./js/raft.js?v=f1150-modular-open-world'), 'navigation core dimuat sebelum raft');
 assert.match(raft, /j===0\?[\s\S]*PETA NAVIGASI DIPEROLEH/, 'peta diberikan saat pulau cerita pertama ditemukan');
 assert.match(raft, /publishStory\(\);saveGame\(true\);if\(j===0\)refreshMapAccess/, 'hadiah peta dan penemuan pulau langsung disimpan');
 assert.match(raft, /id='raftMapButton'/, 'tombol peta tersedia di UI');
 assert.match(raft, /getElementById\('tp'\)\?\.appendChild\(mapButton\)/, 'tombol peta menjadi anak toolbar utama');
 assert.match(css, /#tp #raftMapButton\{[^}]*grid-row:4/, 'tombol peta berada di baris keempat dan tidak menimpa ikon toolbar');
 assert.match(raft, /e\.code==='KeyM'[\s\S]*openMap\(\)/, 'peta dapat dibuka dengan M');
-assert.match(raft, /maxD=Math\.ceil\(\(Math\.max\(0,\.\.\.ST\.map\(island=>island\[1\]\)\)\+1000\)\/1000\)\*1000/, 'batas peta dihitung dari pulau terjauh setelah jarak rute diperluas');
+assert.match(raft, /maxD=centerD\+5200/, 'peta menampilkan radius lokal yang mengikuti posisi pemain');
 assert.match(raft, /const setCourse=x=>[\s\S]*publishStory\(\)/, 'perubahan haluan disimpan dan disinkronkan');
 assert.match(raft, /Belok kiri[\s\S]*Belok kanan[\s\S]*Haluan tengah/, 'panel roda kemudi punya kontrol arah');
 assert.match(raft, /Perahu Kecil[\s\S]*once:true/, 'perahu hanya dapat dibangun sekali');
@@ -33,17 +33,17 @@ assert.match(raft, /let v=\.5\+sailN\(\)\*2\.6/, 'perahu tidak lagi menjadi modu
 assert.match(raft, /a3>3[\s\S]*X:window\.RAFT_NAV_CORE\?\.courseX\(SGX\.X\)/, 'sinkronisasi periodik MP tidak menghapus haluan');
 assert.match(raft, /publishStory:\(\)=>[\s\S]*X:window\.RAFT_NAV_CORE/, 'publikasi cerita menyertakan haluan');
 assert.match(survival, /entry\[2\]-\(window\.SGX\?\.X\|\|0\)/, 'deteksi pulau dan peti memperhitungkan haluan');
-assert.match(server, /X: Number\.isFinite\(m\.s\.X\)[\s\S]*Math\.max\(-48, Math\.min\(48/, 'server menerima haluan terbatas');
+assert.match(server, /X: Number\.isFinite\(m\.s\.X\)[\s\S]*MPSEC\.MAX_WORLD_COURSE/, 'server menerima haluan terbatas');
 assert.equal(validator.isRaft({ cells: ['0,0'], floors: [], decks: [], fences: [], props: [{ k: '0,0', x: 0, z: 0, t: 31, boatLevel: 2, boatFuel: 120 }], rg: {} }), true, 'server menerima level dan bahan bakar perahu');
 assert.equal(validator.isRaft({ cells: ['0,0'], floors: [], decks: [], fences: [], props: [{ k: '0,0', x: 0, z: 0, t: 31, boatLevel: 4 }], rg: {} }), false, 'server menolak level perahu di luar batas');
 assert.equal(validator.isRaft({ cells: ['0,0'], floors: [], decks: [], fences: [], props: [{ k: '0,0', x: 0, z: 0, t: 32 }], rg: {} }), false, 'server menolak tipe bangunan yang belum dikenal');
 
-assert.match(raft, /const ACTIVE_ISLAND_COUNT=IWC\.ACTIVE_ISLAND_COUNT\|\|5;[\s\S]*ST\.splice\(ACTIVE_ISLAND_COUNT\)/, 'hanya lima pulau dibuat pada fase ini');
+assert.match(raft, /const ACTIVE_ISLAND_COUNT=IWC\.ACTIVE_ISLAND_COUNT\|\|5,[\s\S]*ST\.splice\(ACTIVE_ISLAND_COUNT\)/, 'delapan pulau cerita dibuat sebagai campaign; pulau tambahan dibuat on-demand');
 assert.match(raft, /const syncWorldOrigin=\(\)=>[\s\S]*S\.position\.set\(origin\.x,origin\.y,origin\.z\)/, 'scene root mengikuti progres rakit dengan floating origin');
 assert.match(raft, /q\.g\.position\.set\(gx,0,z\)/, 'pulau mengimbangi perpindahan scene agar koordinat dunianya tetap');
 assert.match(raft, /worldOriginForRoute\(SG\.D,SG\.X\)/, 'origin mengikuti progres dan haluan');
 assert.match(raft, /window\.RAFT_ROUTE_ORIGIN=Object\.freeze\(\{sync:syncWorldOrigin\}\)/, 'floating origin tersedia lintas modul');
-assert.match(raft, /window\.RAFT_ADMIN_ROUTE=Object\.freeze/, 'klien menyediakan pengendali target admin yang dibatasi lima pulau');
+assert.match(raft, /window\.RAFT_ADMIN_ROUTE=Object\.freeze/, 'klien menyediakan pengendali target admin untuk jalur cerita');
 assert.match(raft, /t:'A',cmd:t/, 'slash command dikirim ke jalur server terpisah dari chat publik');
 assert.match(raft, /adminTarget>=0\?adminTarget:Math\.min\(window\.RAFT_ACTIVE_ISLAND_COUNT\|\|16/, 'story menerima index tujuan admin dan membatasi progres pada pulau aktif');
 assert.match(raft, /S\.worldToLocal\(center\)/, 'perhitungan bongkar bangunan tetap memakai koordinat lokal scene');
@@ -51,6 +51,6 @@ assert.match(server, /if \(!AdminCore\.isAdmin\(c\)\)[\s\S]*Command \/ hanya bis
 assert.match(server, /IslandWorld\.dockingProgress\(command\.index, 0, 8\)/, 'server menentukan titik dermaga, bukan menerima koordinat klien');
 assert.ok(server.indexOf("bc({ t: 'AT', i: command.index })") < server.indexOf("bc({ t: 'S', s: next })"), 'target admin disebar sebelum snapshot rute baru');
 assert.match(server, /AdminCore\.allowDefaultAdmin\(process\.env\)/, 'admin default hanya untuk development/testing');
-assert.match(server, /i < 0 \|\| i >= ACTIVE_ISLAND_COUNT \|\| !MPSEC\.validIslandPosition/, 'server membatasi laporan posisi hanya ke pulau aktif');
-assert.match(server, /i >= ACTIVE_ISLAND_COUNT \|\| !Number\.isInteger\(cache\)/, 'server membatasi peti hanya ke pulau aktif');
+assert.match(server, /i < 0 \|\| !MPSEC\.validIslandPosition/, 'server menerima ID pulau prosedural yang lolos validasi posisi dan perjalanan');
+assert.match(server, /i >= ACTIVE_ISLAND_COUNT \|\| !Number\.isInteger\(cache\)/, 'cache cerita tetap dibatasi ke pulau campaign');
 console.log('raft-navigation: PASS (40 assertions)');

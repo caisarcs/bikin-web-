@@ -8,6 +8,9 @@ const startup = fs.readFileSync('game/raft/js/startup-auth.js', 'utf8');
 const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
 
 assert.deepEqual(Object.keys(pbr.PROFILES).sort(), ['fabric', 'foliage', 'grass', 'metal', 'rock', 'sand', 'stone', 'water', 'wood']);
+assert.equal(pbr.NOISE_VERSION, '1.0.0', 'PBR height generation consumes the installed procedural-noise core');
+assert.ok(pbr.PROFILES.wood.bumpScale > pbr.PROFILES.metal.bumpScale, 'wood relief is stronger than polished metal');
+assert.ok(pbr.PROFILES.rock.bumpScale > pbr.PROFILES.foliage.bumpScale, 'rock relief is stronger than foliage');
 assert.equal(pbr.classifyProfile({ hasWoodMap: true }), 'wood');
 assert.equal(pbr.classifyProfile({ metalness: .85 }), 'metal');
 assert.equal(pbr.classifyProfile({ hue: .31, saturation: .7, roughness: .8 }), 'foliage');
@@ -35,7 +38,7 @@ for (const profile of Object.keys(pbr.PROFILES)) {
   }
   assert.ok(validNormal > 4000, profile + ' normal map stores usable tangent-space normals');
 }
-for (const channel of ['albedo', 'normal', 'roughness', 'metalness']) {
+for (const channel of ['albedo', 'normal', 'roughness', 'metalness', 'height']) {
   const a = pbr.terrainTextureData('tropical', channel, 32, 91, [{ x: .22, z: -.16, width: .12 }]);
   const b = pbr.terrainTextureData('tropical', channel, 32, 91, [{ x: .22, z: -.16, width: .12 }]);
   assert.equal(a.length, 32 * 32 * 4, 'terrain ' + channel + ' size');
@@ -54,16 +57,23 @@ assert.match(graphics, /material\.normalMap = normal/);
 assert.match(graphics, /material\.roughnessMap = roughness/);
 assert.match(graphics, /material\.metalnessMap = makePbrTexture\(profile, 'metalness'\)/);
 assert.match(graphics, /material\.aoMap = ao/);
-assert.match(graphics, /material\.bumpMap = height/);
+assert.match(graphics, /syncBumpMapping/);
+assert.match(graphics, /material\.bumpMap = heightMap/);
+assert.match(graphics, /raftBumpOriginalMap/);
+assert.match(graphics, /Bump Mapping/);
 assert.match(graphics, /uv2/);
 assert.match(graphics, /refreshPbr: applyPbrMaterials/);
 assert.match(raft, /refreshPbr\?\.\(\)/);
 assert.match(graphics, /const pbrSummary = applyPbrMaterials\(\)/);
-assert.ok(startup.indexOf("'./js/pbr-core.js'") < startup.indexOf("'./js/graphics.js'"), 'PBR core dimuat sebelum graphics bridge');
+assert.ok(startup.indexOf("'./js/procedural-noise-core.js?v=f1145-advanced-procedural-noise'") < startup.indexOf("./js/pbr-core.js?v=f1147-advanced-bump-mapping"), 'Noise core dimuat sebelum PBR height generator');
+assert.ok(startup.indexOf("'./js/pbr-core.js?v=f1147-advanced-bump-mapping'") < startup.indexOf("./js/graphics.js?v=f1147-advanced-bump-mapping"), 'PBR core dimuat sebelum graphics bridge');
+assert.ok(startup.indexOf('softbox-key-light.js') < startup.indexOf('./js/graphics.js'), 'Softbox rig dimuat sebelum graphics bridge');
 assert.match(raft, /new T\.MeshPhysicalMaterial/);
 assert.match(raft, /raft-ocean-water-'\+channel/);
 assert.match(raft, /roughnessMap:waterRoughness/);
 assert.match(raft, /islandTerrainMaterial/);
+assert.match(raft, /raftGeneratedBumpMap=height/);
+assert.match(raft, /terrainTextureData\(biome,channel/);
 assert.match(raft, /clearcoat:COARSE\?\.34:\.68/);
 assert.match(raft, /ior:1\.333/);
 assert.match(pkg.scripts.test, /raft-pbr-materials\.test\.js/);

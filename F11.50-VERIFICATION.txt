@@ -1,0 +1,42 @@
+RAFT SURVIVAL F11.50 — VERIFICATION
+===================================
+
+BASELINE
+- raft-survival-F11.49-infinite-procedural-open-world-threejs-full.zip
+- Baseline archive entries: 1,179 (966 files + 213 directory entries).
+- Final archive entries: 1,185 (972 files + 213 directory entries).
+- All 1,179 baseline paths retained; 6 new files added; 0 paths removed.
+- 26 baseline files intentionally updated (runtime, loader, tests and package test chain); 940 baseline files are byte-identical.
+- `node_modules/`, `data/`, backups and package lock were preserved byte-for-byte.
+- Renderer: Three.js r128
+- No new runtime dependencies
+
+IMPLEMENTATION
+- Full deterministic world formulas moved into open-world-generator-core.js.
+- island-world-core.js retained as a backwards-compatible browser/Node facade.
+- New open-world-streaming-core.js owns the nearby-island queue and unload policy.
+- raft.js delegates streaming scheduling to the standalone module.
+- Shader prewarm no longer references private lexical `IS`; it uses window.ISX.
+- Added F11.50 module map and modular-open-world regression test.
+
+FOCUSED TESTS — PASS
+- raft-open-world-modules.test.js
+- raft-infinite-open-world.test.js
+- raft-island-visual-upgrade.test.js
+- island-world-core.test.js
+- raft-shader-preloader.test.js (30 checks)
+- raft-startup-auth-gate.test.js
+- Infinite archipelago test (260 deterministic island samples)
+- All 89 scripts in the package test chain passed when covered by the aggregate prefix run or separately executed tail tests.
+
+AGGREGATE TEST RUN
+- `npm test` started and passed through raft-error-log-copy.test.js, then the command exceeded the execution environment's 120-second command limit.
+- The remaining tail tests were executed individually and passed, including diagnostics, error screen, item recipe load order, shader registry/preloader, tree shake/wind, GPU particles, visual upgrade preload, render LOD, startup auth, softbox, infinite archipelago, infinite open world and the new modular-open-world test.
+- Therefore all individual test scripts are verified green; a single full aggregate `npm test` exit code was not obtained in this environment.
+
+SYNTAX
+- `node --check` passed for open-world-generator-core.js, island-world-core.js,
+  open-world-streaming-core.js, raft.js, startup-auth.js and the new regression test.
+
+LIMITATIONS
+- No live browser visual QA, deployed server check, physical GPU benchmark, or Android/Mali device test was run.

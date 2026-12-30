@@ -1,21 +1,22 @@
 /* RAFT PBR texture helpers: deterministic procedural texture data, independent of DOM/THREE. */
 (function (root, factory) {
-  const api = factory();
+  const noise = root.RAFT_PROCEDURAL_NOISE || (typeof require === 'function' ? require('./procedural-noise-core.js') : null);
+  const api = factory(noise);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else { root.RAFT = root.RAFT || {}; root.RAFT.pbrCore = api; }
-})(typeof self !== 'undefined' ? self : this, function () {
+})(typeof self !== 'undefined' ? self : this, function (NOISE) {
   'use strict';
 
   const PROFILES = Object.freeze({
-    wood: Object.freeze({ roughness: .82, metalness: 0, normal: .34, repeat: 2.4, grain: 1 }),
-    stone: Object.freeze({ roughness: .9, metalness: 0, normal: .48, repeat: 2.1, grain: 2 }),
-    metal: Object.freeze({ roughness: .34, metalness: .92, normal: .2, repeat: 2.8, grain: 3 }),
-    foliage: Object.freeze({ roughness: .78, metalness: 0, normal: .24, repeat: 2, grain: 4 }),
-    fabric: Object.freeze({ roughness: .88, metalness: 0, normal: .18, repeat: 2.2, grain: 5 }),
-    sand: Object.freeze({ roughness: .96, metalness: 0, normal: .22, repeat: 3.6, grain: 6 }),
-    grass: Object.freeze({ roughness: .94, metalness: 0, normal: .32, repeat: 3.0, grain: 7 }),
-    rock: Object.freeze({ roughness: .93, metalness: 0, normal: .5, repeat: 2.5, grain: 8 }),
-    water: Object.freeze({ roughness: .14, metalness: .025, normal: .16, repeat: 4.2, grain: 9 })
+    wood: Object.freeze({ roughness: .82, metalness: 0, normal: .30, bumpScale: .026, repeat: 2.4, grain: 1 }),
+    stone: Object.freeze({ roughness: .9, metalness: 0, normal: .38, bumpScale: .032, repeat: 2.1, grain: 2 }),
+    metal: Object.freeze({ roughness: .34, metalness: .92, normal: .18, bumpScale: .011, repeat: 2.8, grain: 3 }),
+    foliage: Object.freeze({ roughness: .78, metalness: 0, normal: .20, bumpScale: .008, repeat: 2, grain: 4 }),
+    fabric: Object.freeze({ roughness: .88, metalness: 0, normal: .16, bumpScale: .013, repeat: 2.2, grain: 5 }),
+    sand: Object.freeze({ roughness: .96, metalness: 0, normal: .20, bumpScale: .018, repeat: 3.6, grain: 6 }),
+    grass: Object.freeze({ roughness: .94, metalness: 0, normal: .27, bumpScale: .009, repeat: 3.0, grain: 7 }),
+    rock: Object.freeze({ roughness: .93, metalness: 0, normal: .42, bumpScale: .036, repeat: 2.5, grain: 8 }),
+    water: Object.freeze({ roughness: .14, metalness: .025, normal: .12, bumpScale: .003, repeat: 4.2, grain: 9 })
   });
 
   function classifyProfile(input) {
@@ -41,6 +42,24 @@
   function hash(x, y, seed) { return fract(Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453123); }
   function heightAt(profile, u, v, seed) {
     const p = PROFILES[profile] || PROFILES.fabric;
+    if (NOISE && typeof NOISE.fbm === 'function') {
+      const frequency = profile === 'metal' ? 17 : profile === 'sand' ? 12 : profile === 'foliage' ? 10 : 14;
+      const x = u * frequency, y = v * frequency;
+      const warp = NOISE.domainWarp ? NOISE.domainWarp(x, y, seed >>> 0, profile === 'wood' ? .14 : .24) : { x, y };
+      const broad = NOISE.fbm(warp.x, warp.y, seed >>> 0, 4);
+      const detail = NOISE.fbm(warp.x * 2.65 + 13.7, warp.y * 2.65 - 8.2, (seed ^ 0x51ed270b) >>> 0, 3);
+      const ridge = NOISE.ridged ? NOISE.ridged(warp.x * .82, warp.y * .82, (seed ^ 0x7f4a7c15) >>> 0, 3) : broad;
+      const cell = NOISE.worley ? NOISE.worley(warp.x * 1.2, warp.y * 1.2, (seed ^ 0x165667b1) >>> 0) : detail;
+      const grain = Math.sin(u * 176 + Math.sin(v * 13) * 7.5 + (broad - .5) * 5.5);
+      if (p.grain === 1) return .5 + (1 - Math.abs(grain)) * .19 + (broad - .5) * .26 + (detail - .5) * .12;
+      if (p.grain === 2) return .5 + (broad - .5) * .32 + (ridge - .5) * .26 + (cell - .5) * .18;
+      if (p.grain === 3) return .5 + (ridge - .5) * .16 + (detail - .5) * .09 + (cell - .5) * .07 + Math.sin(u * 240 + v * 4) * .025;
+      if (p.grain === 4) return .5 + (broad - .5) * .24 + (detail - .5) * .20 + (cell - .5) * .09;
+      if (p.grain === 6) return .5 + (broad - .5) * .17 + (detail - .5) * .17 + (cell - .5) * .08;
+      if (p.grain === 7) return .5 + (broad - .5) * .22 + (detail - .5) * .18 + (cell - .5) * .10;
+      if (p.grain === 8) return .5 + (broad - .5) * .34 + (ridge - .5) * .27 + (cell - .5) * .18;
+      return .5 + (broad - .5) * .18 + (detail - .5) * .13 + (ridge - .5) * .06;
+    }
     const n = hash(Math.floor(u * 128), Math.floor(v * 128), seed);
     if (p.grain === 1) return .5 + .19 * Math.sin(u * 83 + Math.sin(v * 16) * 2.2) + .1 * Math.sin(u * 191 + v * 4) + .05 * (n - .5);
     if (p.grain === 2) return .5 + .16 * Math.sin(u * 34 + Math.sin(v * 27) * 3) + .13 * Math.sin(v * 47 + u * 21) + .1 * (n - .5);
@@ -82,7 +101,7 @@
       } else if (channel === 'metalness') {
         r = g = b = Math.max(0, Math.min(255, (p.metalness * (.94 + noise * .06)) * 255));
       } else if (channel === 'height') {
-        const height = Math.max(0, Math.min(1, .5 + (h - .5) * 1.65 + (noise - .5) * .18));
+        const height = Math.max(0, Math.min(1, .5 + (h - .5) * 1.42 + (noise - .5) * .10));
         r = g = b = Math.round(height * 255);
       } else if (channel === 'ao') {
         const cavity = Math.max(0, Math.min(1, .91 - Math.max(0, .5 - h) * .32 - noise * .045));
@@ -146,6 +165,12 @@
         r = g = b = Math.max(0, Math.min(255, value * 255));
       } else if (channel === 'metalness') {
         r = g = b = 0;
+      } else if (channel === 'height') {
+        const micro = NOISE && NOISE.fbm ? NOISE.fbm(x / 18, y / 18, (seed ^ 0x34ac19) >>> 0, 3) : t.n1;
+        const fine = NOISE && NOISE.valueNoise ? NOISE.valueNoise(x / 4.2, y / 4.2, (seed ^ 0x7741) >>> 0) : t.n2;
+        const relief = t.sand * .10 + t.rock * .16 + (1 - t.sand) * (1 - t.rock) * .07;
+        const height = Math.max(0, Math.min(1, .5 + t.h * 1.35 + (micro - .5) * (.18 + relief) + (fine - .5) * .10));
+        r = g = b = height * 255;
       } else {
         const grass = palette.grass, sand = palette.sand, rock = palette.rock;
         const beachGrain = t.sand * (Math.sin((x * .42 + y * .19) + t.ripple * 2) * 3.5 + (t.n2 - .5) * 9);
@@ -164,5 +189,5 @@
     return data;
   }
 
-  return { PROFILES, classifyProfile, textureData, terrainTextureData, TERRAIN_PALETTES };
+  return { PROFILES, classifyProfile, textureData, terrainTextureData, TERRAIN_PALETTES, TERRAIN_BUMP_SCALE: .018, NOISE_VERSION: NOISE && NOISE.version || 'fallback' };
 });

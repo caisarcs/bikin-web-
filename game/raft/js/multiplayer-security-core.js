@@ -4,6 +4,7 @@
 const ISLAND_WORLD = require('./island-world-core.js');
 const ISLAND_RADII = Object.freeze(ISLAND_WORLD.radii());
 const ISLAND_TREE_COUNTS = Object.freeze(ISLAND_RADII.map((_, index) => ISLAND_WORLD.treeCount(index)));
+const MAX_TREE_CUTS = ISLAND_WORLD.totalTreeCount(ISLAND_RADII.length);
 const WEAPONS = Object.freeze({
   tangan: Object.freeze({ damage: 8, range: 2.8, cooldown: 600 }),
   parang: Object.freeze({ damage: 14, range: 3.4, cooldown: 450 }),
@@ -41,17 +42,27 @@ function allowGlobalRate(client, now, maxPerSecond = 80) {
   client.msgCount = (client.msgCount || 0) + 1;
   return client.msgCount <= maxPerSecond;
 }
+const MAX_WORLD_DISTANCE = ISLAND_WORLD.INFINITE_WORLD_LIMIT;
+const MAX_WORLD_COURSE = ISLAND_WORLD.INFINITE_WORLD_LIMIT;
 function validIslandPosition(index, x, z) {
-  if (!Number.isInteger(index) || index < 0 || index >= ISLAND_RADII.length
-    || !Number.isFinite(x) || !Number.isFinite(z)) return false;
-  return Math.hypot(x, z) <= ISLAND_RADII[index] * 1.05;
+  if (!Number.isSafeInteger(index) || index < 0 || !Number.isFinite(x) || !Number.isFinite(z)) return false;
+  const island = ISLAND_WORLD.getIsland(index);
+  return !!island && Math.hypot(x, z) <= island.radius * 1.05;
 }
 function validIslandTransition(previous, next, maxSteps = 2) {
-  return Number.isInteger(previous) && Number.isInteger(next)
-    && ISLAND_WORLD.adjacentIslands(previous, next, maxSteps);
+  if (!Number.isSafeInteger(previous) || !Number.isSafeInteger(next) || previous < 0 || next < 0 || previous === next) return false;
+  if (previous < 16 && next < 16) return ISLAND_WORLD.adjacentIslands(previous, next, maxSteps);
+  const a = ISLAND_WORLD.getIsland(previous), b = ISLAND_WORLD.getIsland(next);
+  if (!a || !b) return false;
+  // Dynamic-to-dynamic island changes are governed by the current raft travel window
+  // in validIslandTravelDistance, not by a fixed number of catalogue steps.
+  if (a.infinite || b.infinite) return true;
+  return Math.hypot(a.x - b.x, a.distance - b.distance) <= ISLAND_WORLD.INFINITE_CELL_SIZE * 4.25;
 }
-function validIslandTravelDistance(index, distance, margin = 180) {
-  return ISLAND_WORLD.withinTravelWindow(index, distance, margin);
+function validIslandTravelDistance(index, distance, margin = 180, course = 0) {
+  const island = ISLAND_WORLD.getIsland(index);
+  return !!island && ISLAND_WORLD.withinTravelWindow(index, distance, margin)
+    && Number.isFinite(course) && Math.abs(island.x - course) <= island.radius + margin;
 }
 function validMovement(previous, next, elapsedMs, maxSpeed = 14, tolerance = 2.5) {
   if (!next || !Number.isFinite(next.x) || !Number.isFinite(next.z)) return false;
@@ -69,13 +80,13 @@ function getWeaponRule(weapon, gear) {
 function validStory(value) {
   return plainObject(value)
     && Object.keys(value).every(key => key === 'D' || key === 'i' || key === 'r' || key === 'cut' || key === 'X' || key === 'rv')
-    && Number.isFinite(value.D) && value.D >= 0 && value.D <= 1e7
+    && Number.isFinite(value.D) && value.D >= 0 && value.D <= MAX_WORLD_DISTANCE
     && Number.isInteger(value.i) && value.i >= 0 && value.i <= 8
-    && (value.X === undefined || (Number.isFinite(value.X) && value.X >= -48 && value.X <= 48))
+    && (value.X === undefined || (Number.isFinite(value.X) && value.X >= -MAX_WORLD_COURSE && value.X <= MAX_WORLD_COURSE))
     && (value.rv === undefined || value.rv === 1 || value.rv === 2)
     && Array.isArray(value.r) && value.r.length <= 16
     && value.r.every(flag => flag === 0 || flag === 1 || flag === true || flag === false)
-    && (value.cut === undefined || (Array.isArray(value.cut) && value.cut.length <= 740 && new Set(value.cut).size === value.cut.length
+    && (value.cut === undefined || (Array.isArray(value.cut) && value.cut.length <= MAX_TREE_CUTS && new Set(value.cut).size === value.cut.length
       && value.cut.every(key => {
         if (typeof key !== 'string' || !/^(?:[0-9]|1[0-5]):[0-9]{1,3}$/.test(key)) return false;
         const [island, tree] = key.split(':').map(Number);
@@ -93,5 +104,5 @@ function sameOrigin(origin, host, allowedOrigins = []) {
   } catch (_) { return false; }
 }
 
-module.exports = Object.freeze({ ISLAND_RADII, ISLAND_TREE_COUNTS, WEAPONS, MESSAGE_INTERVALS, plainObject, allowMessage,
+module.exports = Object.freeze({ ISLAND_RADII, ISLAND_TREE_COUNTS, MAX_TREE_CUTS, MAX_WORLD_DISTANCE, MAX_WORLD_COURSE, WEAPONS, MESSAGE_INTERVALS, plainObject, allowMessage,
   allowGlobalRate, validIslandPosition, validIslandTransition, validIslandTravelDistance, validMovement, getWeaponRule, validStory, sameOrigin });
