@@ -56,7 +56,7 @@ function makeTree(sh = .35) {
   const startup = fs.readFileSync(path.join(root, 'game/raft/js/startup-auth.js'), 'utf8');
   const raft = fs.readFileSync(path.join(root, 'game/raft/js/raft.js'), 'utf8');
   const coreScript = startup.indexOf("'./js/tree-shake-core.js'");
-  const raftScript = startup.indexOf("'./js/raft.js?v=f1181-terrain-heightfield-geology-runtime&f1182=coastline-beach-formation&f1183=island-geological-layers&f1184=biome-architecture&f1185=tropical-island-biome&f1186=dense-jungle-biome&f1187=mountain-rocky-biome&f1188=mangrove-swamp-biome&f1189=volcanic-island-biome&f1190=mysterious-rare-island-biome&f1191=biome-blending-transition&f1192=tree-generation-system&f1193=plants-grass-ground-cover'");
+  const raftScript = startup.indexOf("'./js/raft.js?v=f1181-terrain-heightfield-geology-runtime&f1182=coastline-beach-formation&f1183=island-geological-layers&f1184=biome-architecture&f1185=tropical-island-biome&f1186=dense-jungle-biome&f1187=mountain-rocky-biome&f1188=mangrove-swamp-biome&f1189=volcanic-island-biome&f1190=mysterious-rare-island-biome&f1191=biome-blending-transition&f1192=tree-generation-system&f1193=plants-grass-ground-cover&f1194=tree-interaction-harvesting&f1194.1=tree-chunk-render-tuning&f1194.2=climate-rope-hotfix'");
   assert.ok(coreScript >= 0 && raftScript > coreScript, 'tree-shake core loads before the main game script');
   assert.match(raft, /RAFT_TREE_SHAKE_UPDATE\(dt\)/, 'main simulation loop updates tree shake with elapsed time');
   assert.match(raft, /ACTIVE_TREE_SHAKES\.size\)return 0/, 'idle frames skip the full tree collection');

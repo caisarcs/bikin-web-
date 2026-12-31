@@ -49,6 +49,7 @@ const VesselCoordinates = require('./game/raft/js/vessel-coordinate-core.js');
 const VesselEngineAuthority = require('./game/raft/js/vessel-engine-authority-core.js');
 const VesselSimulation = require('./game/raft/js/vessel-simulation-core.js');
 const WorldAuthority = require('./game/raft/js/raft-world-authority-core.js');
+const TreeInteraction = require('./game/raft/js/tree-interaction-core.js');
 const SharkTargets = require('./game/raft/js/shark-target-core.js');
 const SharkMotion = require('./game/raft/js/shark-motion-core.js');
 const AuthCore = require('./game/raft/js/raft-auth-core.js');
@@ -515,6 +516,7 @@ if (!world.fauna) { persistFauna(); save(); }
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 let nid = 1;
 const cl = new Map();
+const treeChopCooldowns = new Map();
 let shuttingDown = false;
 function shutdown() {
   if (shuttingDown) return;
@@ -573,7 +575,7 @@ server.on('upgrade', (req, s) => {
     || !connectionTokens.includes('upgrade') || !okId(uid)) return s.destroy();
   s.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' +
     crypto.createHash('sha1').update(k + GUID).digest('base64') + '\r\n\r\n');
-  const c = { id: nid++, uid, username: account.username, role: account.role, s, replaced: false, buf: Buffer.alloc(0), frameState: { chunks: null, bytes: 0, fragments: 0 }, alive: 1, j: 0, n: '', x: 0, y: 0, z: 0, r: 0, safeSurface: false, il: null, lastIsland: -1, lastIslandAt: 0, lp: 0, lh: 0, rl: Object.create(null), msgWindowAt: 0, msgCount: 0 };
+  const c = { id: nid++, uid, username: account.username, role: account.role, s, replaced: false, buf: Buffer.alloc(0), frameState: { chunks: null, bytes: 0, fragments: 0 }, alive: 1, j: 0, n: '', x: 0, y: 0, z: 0, r: 0, safeSurface: false, il: null, lastIsland: -1, lastIslandAt: 0, lastTreeChopAt: 0, lp: 0, lh: 0, rl: Object.create(null), msgWindowAt: 0, msgCount: 0 };
   cl.set(c.id, c); s.setNoDelay(true);
   s.on('data', d => onData(c, d)); s.on('error', () => {});
   s.on('close', () => { cl.delete(c.id); if (c.j) {
@@ -771,7 +773,23 @@ function handleItemTransaction(c, request, now = Date.now()) {
         const position = { x: c.il.x, z: c.il.z };
         if (txRequest.worldAction === 'chopTree') {
           if (!['kapak', 'kapakbesi'].includes(txRequest.weapon) || !(profile.me.gear || {})[txRequest.weapon]) return { ok: false, reason: 'Kapak harus dimiliki dan sedang dipakai.' };
-          return WorldAuthority.applyTreeChop(world.harvestedTrees, state, txRequest, { ...common, position });
+          const interactionEnabled = world.worldIdentity?.treeInteractionVersion === 2;
+          if (interactionEnabled) {
+            const lastAt = treeChopCooldowns.get(c.uid) || 0;
+            const wait = TreeInteraction.cooldownRemaining(lastAt, now, txRequest.weapon);
+            if (wait > 0) return { ok: false, reason: `Ayunan kapak belum siap. Tunggu ${(wait / 1000).toFixed(1)} detik.` };
+          }
+          const chopped = WorldAuthority.applyTreeChop(world.harvestedTrees, state, txRequest,
+            { ...common, position, identity: world.worldIdentity });
+          if (chopped.ok && interactionEnabled) {
+            c.lastTreeChopAt = now;
+            treeChopCooldowns.set(c.uid, now);
+            if (treeChopCooldowns.size > 1024) {
+              for (const [uid, at] of treeChopCooldowns) if (now - at > 5000) treeChopCooldowns.delete(uid);
+              while (treeChopCooldowns.size > 2048) treeChopCooldowns.delete(treeChopCooldowns.keys().next().value);
+            }
+          }
+          return chopped;
         }
         return WorldAuthority.applyFloraGather(world.harvestedFlora, state, txRequest, { ...common, position });
       }

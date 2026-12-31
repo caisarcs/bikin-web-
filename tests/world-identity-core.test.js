@@ -20,8 +20,9 @@ const generated = Identity.resolveWorldIdentity({ stored: undefined, rawWorld: b
 assert.deepEqual({ id: generated.id, seed: generated.seed, createdAt: generated.createdAt, source: generated.source },
   { id: '0123456789abcdef0123456789abcdef', seed: 0x12345678, createdAt: 1760000000000, source: 'generated' },
   'blank packaged template receives a new persistent identity');
-assert.equal(generated.version, 15, 'new F11.93 worlds use the plant/ground-cover identity schema');
-assert.equal(generated.plantVersion, 2, 'new identities include the F11.93 plantVersion marker');
+assert.equal(generated.version, 16, 'new F11.94 worlds use the server-authoritative tree interaction schema');
+assert.equal(generated.plantVersion, 2, 'new identities retain the F11.93 plantVersion marker');
+assert.equal(generated.treeInteractionVersion, 2, 'new identities include F11.94 tree interaction metadata');
 assert.equal(generated.biomeBlendVersion, 2, 'new identities include the F11.91 biomeBlendVersion marker');
 assert.equal(generated.biomeBlendVersion, 2, 'new worlds preserve F11.91 spatial biome blending');
 assert.equal(generated.treeVersion, 2, 'new worlds retain F11.92 tree generation');
@@ -87,6 +88,7 @@ assert.equal(World.islandIdentity(0).rareVersion, 2, 'island identity carries th
 assert.equal(World.islandIdentity(0).biomeBlendVersion, 2, 'island identity carries the ecotone version');
 assert.equal(World.islandIdentity(0).treeVersion, 2, 'island identity carries the tree version');
 assert.equal(World.islandIdentity(0).plantVersion, 2, 'island identity carries the plant version');
+assert.equal(World.islandIdentity(0).treeInteractionVersion, 2, 'island identity carries tree interaction version');
 assert.equal(World.islandIdentity(0).mountainVersion, 2, 'island identity carries the mountain terrain version');
 assert.equal(World.WORLD_ID, generated.id, 'generator exposes the persistent world ID');
 const island = World.islandIdentity(0);

@@ -1,8 +1,8 @@
 # RAFT SURVIVAL — MASTER PROJECT STATUS
 
-**Pembaruan terakhir:** F11.91 — Biome Blending & Transition  
+**Pembaruan terakhir:** F11.94.2 — Climate Scope & Hook Rope Attachment Hotfix  
 **Tanggal:** 31 Desember 2026  
-**Status proyek:** Rilis terbaru F11.91 memakai world identity v13 dengan seluruh penanda shape/terrain/coast/geology/biome/tropical/jungle/mountain/swamp/volcano/rare dan `biomeBlendVersion: 2`. Dunia v1–v12 tetap kompatibel dan tidak dimigrasikan paksa. Dunia baru v13 mengaktifkan ecotone deterministik untuk transisi antartipe bioma melalui blending profil, tanah, palet permukaan, vegetasi, kelembapan, dan cuaca lokal. Slot panen, posisi X/Z flora/pohon, elevasi terrain, item/reward, durability, dan otoritas server tetap dipertahankan. Tahap berikutnya F11.92 — Tree Generation System.
+**Status proyek:** Rilis terbaru F11.94.2 adalah hotfix incremental di atas F11.94.1 untuk memperbaiki scope sampler climate transition dan sambungan tali kail ke model tangan pemain. World identity v16, harvesting server-authoritative lima hit, chunk tuning, save `{hits,cut}`, koordinat, slot panen, item/reward ID, dan otoritas server tetap dipertahankan; dunia v1–v15 tetap kompatibel tanpa migrasi paksa. Tahap roadmap formal berikutnya tetap F11.95 — Resource Node System.
 
 > **FILE CATATAN TUNGGAL.** File ini adalah satu-satunya file Markdown baru yang dipakai sebagai pelacak status utama proyek. Semua status selesai, belum selesai, sedang dikerjakan, temuan audit, keputusan teknis, dan pekerjaan tersisa harus diperbarui di file ini. Jangan membuat file `.md` status/laporan/roadmap baru pada rilis berikutnya. Dokumentasi `.md` lama yang sudah ada di proyek tetap dipertahankan, tidak dihapus atau dipindah.
 
@@ -860,4 +860,87 @@ Status per 31 Desember 2026. Fondasi yang sudah ditemukan tidak otomatis berarti
 - `data/` (4 file), `backup/` (115), `node_modules/` (566), dan `public/` (12) diverifikasi byte-identik dengan baseline F11.92.
 - **Arsip lengkap:** `raft-survival-F11.93-plants-grass-ground-cover-full.zip` berisi semua file baseline ditambah satu tes baru; CRC, jumlah entri, dan SHA-256 diperiksa setelah pengemasan.
 
-**Tahap berikutnya:** F11.94 — Tree Interaction & Harvesting.
+**Tahap berikutnya:** F11.95 — Resource Node System.
+
+---
+
+## F11.94 — Tree Interaction & Harvesting
+
+**Status: SELESAI — dibangun incremental dari F11.93.**
+
+### Identitas dunia dan kompatibilitas
+
+- F11.94 memperkenalkan world identity **v16** dengan marker `treeInteractionVersion: 2`. Validasi identity bersifat ketat dan memerlukan seluruh marker kumulatif sebelumnya sampai v16; identitas campuran atau rusak ditolak.
+- Identity v1–v15 tetap diterima tanpa migrasi paksa. Dunia lama mempertahankan perilaku penebangan sebelumnya; interaksi lima hit hanya aktif pada identity v16.
+- Bootstrap server/client memeriksa marker `treeInteractionVersion` sebelum bergabung. Cache-busting startup, generator, dan `raft.js` diperbarui ke F11.94.
+
+### Server-authoritative tree interaction
+
+- Modul baru `game/raft/js/tree-interaction-core.js` menyediakan profil interaksi berdasarkan sembilan family pohon (coconut, banyan, mango, banana, bamboo, mangrove, hardwood, conifer, generic) dan tahap pertumbuhan (juvenile, young, mature, old-growth).
+- Dunia v16 menggunakan lima hit tervalidasi untuk menebang satu pohon. Server tetap menentukan pulau/slot target, jangkauan, alat, durability, kapasitas inventori, state hit, state cut, dampak, dan arah/durasi tumbang. Klien tidak dapat memutuskan reward atau status akhir pohon.
+- Setiap hit menghasilkan metadata dampak dan tahap kerusakan batang. Hit final menghasilkan `fallMotion` deterministik dari seed dunia serta identitas pulau/slot; klien hanya mempresentasikan animasi berdasarkan data server.
+- Reward menggunakan ID item yang sudah tersedia. Kayu diberikan melalui transaksi panen server; bonus daun/buah dibatasi dan deterministik berdasarkan family/pertumbuhan. Tidak ada item ID, loot table, durability tool, atau schema reward baru.
+- Format state pohon yang disimpan tetap additive/kompatibel `{hits,cut}`. Kunci panen tetap menggunakan pulau dan slot pohon dasar.
+- Cooldown server v16: kapak 560 ms dan kapak besi 460 ms. Cooldown dilacak per account UID di server, bukan hanya per socket, sehingga reconnect tidak menghapus jeda aksi. Map cooldown memiliki pruning dan batas ukuran; cooldown bukan progres save dan tidak diklaim persisten setelah server restart.
+- Server membroadcast hasil hit melalui event `TH`. Client memperlihatkan bekas tebas, impact, tumbang, dan tunggul; tunggul dipulihkan dari state pohon yang sudah tersimpan ketika sinkronisasi/hydration.
+
+### Renderer dan integrasi
+
+- `tree-shake-core.js` menambahkan animasi tumbang dengan durasi/rotasi terbatas dan flag penyelesaian, sambil mempertahankan perilaku shake legacy.
+- `raft.js` menambahkan bekas kerusakan batang, animasi tumbang dan stump dekoratif yang mengikuti status server. Pohon tidak dihapus secara optimistik sebelum event server final diterima.
+- Metadata `treeGenerationLayout()` dari F11.92 hanya digunakan untuk profil visual family/pertumbuhan; koordinat, slot, dan harvest key tetap bersumber dari `treeLayout()` lama. Server authority tidak menggunakan layout dekorasi untuk menentukan slot panen.
+- Three.js r128, aset GLB existing, dan sistem chunk/render yang sudah ada tetap dipakai; tidak ada dependency eksternal baru.
+
+### Pengujian dan batas verifikasi
+
+- Tes baru `tests/raft-f1194-tree-interaction-harvesting.test.js` terdaftar di `package.json`. Tes mencakup identity v16 dan kompatibilitas v15, sembilan family, tahap kerusakan, reward/fall deterministik, animasi Three.js r128, cooldown, lima hit server-authoritative, pemeliharaan state `{hits,cut}`, reward legacy v15, sinkronisasi renderer/stump/damage, dan cooldown lintas reconnect.
+- Seluruh **138** skrip tes unik yang terdaftar pada `package.json` lulus ketika dijalankan dalam batch atau secara individual. Tes berat `server-integration` dijalankan tersendiri dan lulus, termasuk panen pohon/flora, validasi server, anti-replay setelah restart, dan persistensi multiplayer. Ini bukan klaim bahwa satu invocation gabungan `npm test` selesai dalam satu proses.
+- Seluruh **445** file JavaScript dalam arsip kerja, termasuk dependency dan backup, lulus `node --check`.
+- Tes fokus akhir untuk F11.94, world identity, startup-auth, tree-shake, dan server integration dijalankan ulang dan lulus.
+- Belum dilakukan visual QA browser/screenshot, animasi tumbang manual di browser, benchmark FPS/GPU fisik Mali-G615, pengukuran suhu/baterai, atau multiplayer lintas perangkat fisik. Animasi dan sinkronisasi diverifikasi lewat tes otomatis dan integrasi server, bukan klaim QA visual/perangkat fisik.
+
+### Preservasi dan rilis
+
+- Semua **1.090** file baseline F11.93 dipertahankan tanpa penghapusan.
+- Tepat dua file baru ditambahkan: `game/raft/js/tree-interaction-core.js` dan `tests/raft-f1194-tree-interaction-harvesting.test.js`.
+- Sebanyak **52** file baseline kode/bootstrap/tes/konfigurasi dimodifikasi; `PROJECT_STATUS.md` yang sudah ada ikut diperbarui sehingga total 53 file baseline berubah. Tidak ada file Markdown baru atau file Markdown lama yang dihapus.
+- `data/` (4 file), `backup/` (115), `node_modules/` (566), dan `public/` (12) dipertahankan byte-identik dengan baseline F11.93.
+- **Arsip lengkap:** `raft-survival-F11.94-tree-interaction-harvesting-full.zip` berisi seluruh baseline F11.93, dua file baru, dan semua perubahan F11.94; CRC, jumlah entri, perbandingan byte, serta SHA-256 diperiksa setelah pengemasan.
+
+
+## F11.94.1 — Tree Chunk Render Tuning
+
+- **Status tahap:** SELESAI sebagai hotfix incremental di atas F11.94; tidak menggantikan milestone roadmap F11.95.
+- **Baseline:** `raft-survival-F11.94-tree-interaction-harvesting-full.zip`; SHA-256 `0df2fdb758b5c55e11a2a6a3cf0c8864ab6556133da185f765c02917ab6e6398`.
+- **Kebijakan ukuran chunk runtime:** desktop memakai ukuran 120 unit (sebelumnya 112); perangkat coarse/touch tetap memakai 128 unit. Nilai default `createTreeChunks(layout)` yang dipakai test/consumer lama tidak diubah.
+- **Diagnostik:** `RAFT_WORLD_RENDER_STATS` sekarang mempublikasikan `treeChunkSize` dan jumlah tree aktif selain total/visible/culled chunks, per-tree checks/changes, dan interval LOD.
+- **Cache:** key `raft.js` diperbarui dengan `f1194.1=tree-chunk-render-tuning`; referensi startup-auth, halaman Raft, serta ekspektasi urutan modul pada tes diperbarui.
+- **Benchmark layout deterministik:** 16 pulau katalog menghasilkan 12.064 slot pohon. Ukuran 112 menghasilkan 468 chunk dan 4.720 objek batch InstancedMesh terestimasi; ukuran desktop 120 menghasilkan 423 chunk dan 4.220 batch mesh terestimasi (turun 9,6% dan 10,6%); ukuran coarse 128 menghasilkan 384 chunk dan 3.850 batch mesh terestimasi. P95 occupancy berturut-turut 96, 103, dan 114 pohon per chunk. Hitungan batch merupakan analisis konstruksi objek dari layout dan bukan pengukuran draw call GPU/FPS.
+- **Preservasi gameplay:** semua slot pohon tetap muncul tepat satu kali pada setiap variasi; posisi world X/Z tetap berasal dari `treeLayout()`; key `island:slot`, harvest, regrowth state, damage, stump, reward, multiplayer, dan save tidak berubah. Tidak ada dependency baru.
+- **File tambahan:** `tests/raft-f1194-1-tree-chunk-render-tuning.test.js` dan `tools/f1194-1-tree-chunk-benchmark.js`. Semua catatan rilis tetap digabungkan ke file status tunggal ini; tidak ada file Markdown baru.
+- **Tes:** seluruh 139 skrip yang terdaftar di `package.json` lulus bila dijalankan individual; tes `server-integration.test.js` lulus pada eksekusi terpisah. Satu pemanggilan gabungan `npm test` mencapai batas waktu 300 detik saat menjalankan server integration sehingga tidak diklaim lulus sebagai satu proses. Pemeriksaan sintaks `node --check` lulus untuk 270 file JavaScript di luar `node_modules/`.
+- **Smoke test lokal:** `/game/raft/`, `raft.js` dengan cache key F11.94.1, dan `foliage-core.js` merespons HTTP 200 pada server lokal dengan direktori data sementara.
+- **Batas verifikasi:** belum ada browser visual QA/screenshot interaktif, GPU timer capture aktual, benchmark FPS fisik Mali-G615 MC2, pengukuran suhu/baterai, atau multiplayer perangkat fisik. Ukuran 120 dipilih sebagai kompromi hitungan chunk/batch dari katalog; tuning final pada perangkat nyata tetap perlu diverifikasi.
+- **Langkah berikutnya:** F11.95 — Resource Node System, sesuai roadmap formal.
+
+**Tahap berikutnya:** F11.95 — Resource Node System.
+
+## F11.94.2 — Climate Scope & Hook Rope Attachment Hotfix
+
+- **Status tahap:** SELESAI sebagai hotfix incremental di atas F11.94.1; milestone roadmap formal berikutnya tetap F11.95 — Resource Node System.
+- **Baseline:** `raft-survival-F11.94.1-tree-chunk-render-tuning-full.zip`; SHA-256 `9a4259dbde8944a6da817276fd0d0748c59d9a536b86fd17ebc2dcac5eebc4b4`.
+- **Root cause climate:** `sampleLocalBiomeTransitionClimate()` dideklarasikan di dalam IIFE navigasi/cerita, sedangkan loop simulasi cuaca di lingkup luar memanggil identifier privat tersebut secara langsung. Saat `step()` berjalan, browser melempar `ReferenceError` dan bagian pembaruan cuaca/atmosfer pada tick itu terhenti.
+- **Perbaikan climate:** IIFE pemilik fungsi sekarang memublikasikan API sempit `window.RAFT_BIOME_TRANSITION_CLIMATE.sample`; loop simulasi memanggil API tersebut secara optional dan menggunakan `null` saat modul tidak tersedia. Fungsi tetap mempertahankan pemilihan pulau terdekat, sampling biome field, serta interval cache 0,8 detik. Tidak ada perubahan identity, seed, climate field, atau save.
+- **Root cause rope/viewmodel:** endpoint tali sebelumnya diambil dari koordinat telapak bagian dalam, bukan anchor yang jelas pada area genggaman jari. Hook dan endpoint juga dihitung melalui jalur transformasi yang kurang eksplisit.
+- **Perbaikan rope:** ditambahkan `raftHookRopeHandAnchor` sebagai `Object3D` anak model tangan, pada area ujung jari. `hookStep()` mengambil posisi world anchor setelah `camera.updateMatrixWorld(true)` setiap tick; penempatan hook ketika dipegang menggunakan anchor yang sama; garis tali berakhir pada eye/loop hook (local Y 0,29). Segmen silinder overlap 6% untuk mengurangi celah visual akibat batas antarsegmen.
+- **Visibilitas tangan:** geometri tangan/pra-lengan yang sebelumnya disembunyikan tetap tersembunyi saat tidak memegang kail. Geometri tersebut ditampilkan ketika kail dipilih atau masih aktif/terlempar, sehingga titik awal tali benar-benar berimpit dengan model tangan; kembali disembunyikan setelah kail tidak aktif dan item lain dipilih.
+- **Cache:** `raft.js` runtime key dan bootstrap halaman Raft diperbarui ke `f1194.2=climate-rope-hotfix`, sehingga browser tidak memakai salinan F11.94.1 yang masih memiliki pemanggilan climate lintas-scope.
+- **Regresi baru:** `tests/raft-f1194-2-climate-rope-hotfix.test.js` menguji pemanggilan API climate lintas-IIFE, sampling climate dan cache cadence, posisi/transformasi anchor menggunakan Three.js r128, pemunculan model tangan saat kail aktif, keterhubungan hook/rope, serta cache key baru. Tes didaftarkan pada `npm test`.
+- **Pengujian:** seluruh **140** skrip yang terdaftar lulus ketika dijalankan individual/berkelompok. Dua tes berat, `server-integration.test.js` dan `raft-f1171-server-integration.test.js`, dijalankan terpisah dan keduanya lulus. Pemanggilan gabungan `npm test` tidak menyelesaikan seluruh rantai dalam jendela 300 detik; tidak diklaim lulus sebagai satu proses. Pemeriksaan sintaks `node --check` lulus untuk **271** file JavaScript di luar `node_modules/`.
+- **Smoke test:** server lokal dengan direktori data sementara berhasil menyajikan `/game/raft/`, `raft.js` dengan cache key F11.94.2, dan `startup-auth.js` (HTTP 200). Server dihentikan setelah pemeriksaan; data proyek tidak dipakai/ditimpa.
+- **Preservasi:** seluruh **1.094** file baseline F11.94.1 tetap ada; tidak ada file hilang. Satu file JavaScript tes baru ditambahkan. `data/`, `backup/`, `node_modules/`, `public/`, dan `package-lock.json` byte-identik dengan baseline. Tidak ada dependency baru, save/world schema baru, perubahan protokol multiplayer, atau file Markdown status kedua.
+- **Batas verifikasi:** belum dilakukan visual QA browser interaktif atau pengujian fisik tali pada perangkat Android/Mali-G615 MC2. Tes geometri/transformasi dan wiring tidak membuktikan persepsi visual akhir pada layar perangkat. Runtime pengujian tersedia Node v22.16.0, lebih rendah dari batas minimum package (`^22.23.4 || ^24.22.1 || ^26.12.1`); ulangi pemeriksaan rilis pada runtime yang didukung.
+- **Arsip lengkap:** `raft-survival-F11.94.2-climate-and-hook-rope-hotfix-full.zip`; SHA-256 dicatat setelah pengemasan dan verifikasi CRC.
+- **Langkah berikutnya:** F11.95 — Resource Node System.
+
+**Tahap berikutnya:** F11.95 — Resource Node System.

@@ -17,6 +17,7 @@ const IDENTITY_KEYS_V12 = Object.freeze(['biomeVersion', 'coastVersion', 'create
 const IDENTITY_KEYS_V13 = Object.freeze(['biomeBlendVersion', 'biomeVersion', 'coastVersion', 'createdAt', 'geologyVersion', 'id', 'jungleVersion', 'mountainVersion', 'rareVersion', 'seed', 'shapeVersion', 'source', 'swampVersion', 'terrainVersion', 'tropicalVersion', 'version', 'volcanoVersion']);
 const IDENTITY_KEYS_V14 = Object.freeze(['biomeBlendVersion', 'biomeVersion', 'coastVersion', 'createdAt', 'geologyVersion', 'id', 'jungleVersion', 'mountainVersion', 'rareVersion', 'seed', 'shapeVersion', 'source', 'swampVersion', 'terrainVersion', 'treeVersion', 'tropicalVersion', 'version', 'volcanoVersion']);
 const IDENTITY_KEYS_V15 = Object.freeze(['biomeBlendVersion', 'biomeVersion', 'coastVersion', 'createdAt', 'geologyVersion', 'id', 'jungleVersion', 'mountainVersion', 'plantVersion', 'rareVersion', 'seed', 'shapeVersion', 'source', 'swampVersion', 'terrainVersion', 'treeVersion', 'tropicalVersion', 'version', 'volcanoVersion']);
+const IDENTITY_KEYS_V16 = Object.freeze(['biomeBlendVersion', 'biomeVersion', 'coastVersion', 'createdAt', 'geologyVersion', 'id', 'jungleVersion', 'mountainVersion', 'plantVersion', 'rareVersion', 'seed', 'shapeVersion', 'source', 'swampVersion', 'terrainVersion', 'treeInteractionVersion', 'treeVersion', 'tropicalVersion', 'version', 'volcanoVersion']);
 
 function isValidIdentity(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -36,22 +37,24 @@ function isValidIdentity(value) {
   const v13 = keys.length === IDENTITY_KEYS_V13.length && keys.every((key, index) => key === IDENTITY_KEYS_V13[index]);
   const v14 = keys.length === IDENTITY_KEYS_V14.length && keys.every((key, index) => key === IDENTITY_KEYS_V14[index]);
   const v15 = keys.length === IDENTITY_KEYS_V15.length && keys.every((key, index) => key === IDENTITY_KEYS_V15[index]);
-  if (!v1 && !v2 && !v3 && !v4 && !v5 && !v6 && !v7 && !v8 && !v9 && !v10 && !v11 && !v12 && !v13 && !v14 && !v15) return false;
-  if (value.version !== (v15 ? 15 : v14 ? 14 : v13 ? 13 : v12 ? 12 : v11 ? 11 : v10 ? 10 : v9 ? 9 : v8 ? 8 : v7 ? 7 : v6 ? 6 : v5 ? 5 : v4 ? 4 : v3 ? 3 : v2 ? 2 : 1)) return false;
-  if ((v2 || v3 || v4 || v5 || v6 || v7 || v8 || v9 || v10 || v11 || v12 || v13 || v14 || v15) && value.shapeVersion !== 2) return false;
-  if ((v3 || v4 || v5 || v6 || v7 || v8 || v9 || v10 || v11 || v12 || v13 || v14 || v15) && value.terrainVersion !== 2) return false;
-  if ((v4 || v5 || v6 || v7 || v8 || v9 || v10 || v11 || v12 || v13 || v14 || v15) && value.coastVersion !== 2) return false;
-  if ((v5 || v6 || v7 || v8 || v9 || v10 || v11 || v12 || v13 || v14 || v15) && value.geologyVersion !== 2) return false;
-  if ((v6 || v7 || v8 || v9 || v10 || v11 || v12 || v13 || v14 || v15) && value.biomeVersion !== 2) return false;
-  if ((v7 || v8 || v9 || v10 || v11 || v12 || v13 || v14 || v15) && value.tropicalVersion !== 2) return false;
-  if ((v8 || v9 || v10 || v11 || v12 || v13 || v14 || v15) && value.jungleVersion !== 2) return false;
-  if ((v9 || v10 || v11 || v12 || v13 || v14 || v15) && value.mountainVersion !== 2) return false;
-  if ((v10 || v11 || v12 || v13 || v14 || v15) && value.swampVersion !== 2) return false;
-  if ((v11 || v12 || v13 || v14 || v15) && value.volcanoVersion !== 2) return false;
-  if ((v12 || v13 || v14 || v15) && value.rareVersion !== 2) return false;
-  if ((v13 || v14 || v15) && value.biomeBlendVersion !== 2) return false;
-  if ((v14 || v15) && value.treeVersion !== 2) return false;
-  if (v15 && value.plantVersion !== 2) return false;
+  const v16 = keys.length === IDENTITY_KEYS_V16.length && keys.every((key, index) => key === IDENTITY_KEYS_V16[index]);
+  if (!v1 && !v2 && !v3 && !v4 && !v5 && !v6 && !v7 && !v8 && !v9 && !v10 && !v11 && !v12 && !v13 && !v14 && !v15 && !v16) return false;
+  if (value.version !== (v16 ? 16 : v15 ? 15 : v14 ? 14 : v13 ? 13 : v12 ? 12 : v11 ? 11 : v10 ? 10 : v9 ? 9 : v8 ? 8 : v7 ? 7 : v6 ? 6 : v5 ? 5 : v4 ? 4 : v3 ? 3 : v2 ? 2 : 1)) return false;
+  if ((v2 || v3 || v4 || v5 || v6 || v7 || v8 || v9 || v10 || v11 || v12 || v13 || v14 || v15 || v16) && value.shapeVersion !== 2) return false;
+  if ((v3 || v4 || v5 || v6 || v7 || v8 || v9 || v10 || v11 || v12 || v13 || v14 || v15 || v16) && value.terrainVersion !== 2) return false;
+  if ((v4 || v5 || v6 || v7 || v8 || v9 || v10 || v11 || v12 || v13 || v14 || v15 || v16) && value.coastVersion !== 2) return false;
+  if ((v5 || v6 || v7 || v8 || v9 || v10 || v11 || v12 || v13 || v14 || v15 || v16) && value.geologyVersion !== 2) return false;
+  if ((v6 || v7 || v8 || v9 || v10 || v11 || v12 || v13 || v14 || v15 || v16) && value.biomeVersion !== 2) return false;
+  if ((v7 || v8 || v9 || v10 || v11 || v12 || v13 || v14 || v15 || v16) && value.tropicalVersion !== 2) return false;
+  if ((v8 || v9 || v10 || v11 || v12 || v13 || v14 || v15 || v16) && value.jungleVersion !== 2) return false;
+  if ((v9 || v10 || v11 || v12 || v13 || v14 || v15 || v16) && value.mountainVersion !== 2) return false;
+  if ((v10 || v11 || v12 || v13 || v14 || v15 || v16) && value.swampVersion !== 2) return false;
+  if ((v11 || v12 || v13 || v14 || v15 || v16) && value.volcanoVersion !== 2) return false;
+  if ((v12 || v13 || v14 || v15 || v16) && value.rareVersion !== 2) return false;
+  if ((v13 || v14 || v15 || v16) && value.biomeBlendVersion !== 2) return false;
+  if ((v14 || v15 || v16) && value.treeVersion !== 2) return false;
+  if ((v15 || v16) && value.plantVersion !== 2) return false;
+  if (v16 && value.treeInteractionVersion !== 2) return false;
   return typeof value.id === 'string' && ID_PATTERN.test(value.id)
     && Number.isInteger(value.seed) && value.seed >= 0 && value.seed <= 0xffffffff
     && Number.isSafeInteger(value.createdAt) && value.createdAt >= 0
@@ -76,6 +79,7 @@ function normalizeIdentity(value) {
     ...(version >= 13 ? { biomeBlendVersion: 2 } : {}),
     ...(version >= 14 ? { treeVersion: 2 } : {}),
     ...(version >= 15 ? { plantVersion: 2 } : {}),
+    ...(version >= 16 ? { treeInteractionVersion: 2 } : {}),
     createdAt: value.createdAt, source: value.source });
 }
 
@@ -104,9 +108,9 @@ function generatedIdentity(cryptoImpl, now = Date.now()) {
   if (!cryptoImpl || typeof cryptoImpl.randomBytes !== 'function') throw new TypeError('Sumber random yang aman tidak tersedia untuk identitas dunia.');
   const id = cryptoImpl.randomBytes(16).toString('hex');
   const seed = cryptoImpl.randomBytes(4).readUInt32BE(0);
-  // F11.93 creates schema v15 worlds with additive decorative plant/ground-cover rendering.
-  // Existing v1-v14 identities are deliberately not migrated, preserving tree/flora slots and harvest keys.
-  const identity = { version: 15, id, seed, shapeVersion: 2, terrainVersion: 2, coastVersion: 2, geologyVersion: 2, biomeVersion: 2, tropicalVersion: 2, jungleVersion: 2, mountainVersion: 2, swampVersion: 2, volcanoVersion: 2, rareVersion: 2, biomeBlendVersion: 2, treeVersion: 2, plantVersion: 2,
+  // F11.94 creates schema v16 with server-authoritative tree interaction and presentation metadata.
+  // Existing v1-v15 identities are deliberately not migrated, preserving legacy tree/flora harvest behavior.
+  const identity = { version: 16, id, seed, shapeVersion: 2, terrainVersion: 2, coastVersion: 2, geologyVersion: 2, biomeVersion: 2, tropicalVersion: 2, jungleVersion: 2, mountainVersion: 2, swampVersion: 2, volcanoVersion: 2, rareVersion: 2, biomeBlendVersion: 2, treeVersion: 2, plantVersion: 2, treeInteractionVersion: 2,
     createdAt: Number.isSafeInteger(now) && now >= 0 ? now : Date.now(), source: 'generated' };
   return normalizeIdentity(identity);
 }

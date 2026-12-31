@@ -459,6 +459,7 @@ async function nextJson(reader, predicate, timeout = 5000) {
     }
     await delay(115);
     for (let hit = 1; hit <= 5; hit++) {
+      if (hit > 1) await delay(590); // F11.94: jeda kapak divalidasi server dan tetap berlaku lintas reconnect.
       await refreshIslandPosition(firstTreePosition);
       const chopped = await worldTxn(`b2_tree_chop_${String(hit).padStart(4, '0')}`, worldItemRevision, 'chopTree', { island: 0, slot: firstTreeSlot, weapon: 'kapak' });
       assert.equal(chopped.ok, true, `pukulan pohon ${hit} divalidasi server: ${chopped.reason || 'alasan tidak tersedia'}`);

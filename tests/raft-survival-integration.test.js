@@ -12,7 +12,7 @@ const survival = read('game/raft/js/survival.js');
 const validation = read('game/raft/js/server-validation-core.js');
 
 assert.ok(startup.indexOf("'./js/survival-core.js'") < startup.indexOf("'./js/survival.js'"), 'core survival dimuat sebelum registrasi modul');
-assert.ok(startup.indexOf("'./js/survival.js'") < startup.indexOf("'./js/raft.js?v=f1181-terrain-heightfield-geology-runtime&f1182=coastline-beach-formation&f1183=island-geological-layers&f1184=biome-architecture&f1185=tropical-island-biome&f1186=dense-jungle-biome&f1187=mountain-rocky-biome&f1188=mangrove-swamp-biome&f1189=volcanic-island-biome&f1190=mysterious-rare-island-biome&f1191=biome-blending-transition&f1192=tree-generation-system&f1193=plants-grass-ground-cover'"), 'integrasi survival dimuat sebelum game utama');
+assert.ok(startup.indexOf("'./js/survival.js'") < startup.indexOf("'./js/raft.js?v=f1181-terrain-heightfield-geology-runtime&f1182=coastline-beach-formation&f1183=island-geological-layers&f1184=biome-architecture&f1185=tropical-island-biome&f1186=dense-jungle-biome&f1187=mountain-rocky-biome&f1188=mangrove-swamp-biome&f1189=volcanic-island-biome&f1190=mysterious-rare-island-biome&f1191=biome-blending-transition&f1192=tree-generation-system&f1193=plants-grass-ground-cover&f1194=tree-interaction-harvesting&f1194.1=tree-chunk-render-tuning&f1194.2=climate-rope-hotfix'"), 'integrasi survival dimuat sebelum game utama');
 assert.doesNotMatch(html, /id="bs"|id="bst"|id="bSprint"/, 'meter stamina dan tombol petir tidak ditampilkan di HUD');
 assert.doesNotMatch(css, /#bSprint\{|\.fs\{/, 'style khusus bar/tombol stamina tidak ada');
 assert.match(game, /SURVIVAL\.advance\(st,dt/);

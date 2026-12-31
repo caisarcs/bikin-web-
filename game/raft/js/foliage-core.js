@@ -268,6 +268,11 @@
     return { grass, shrubs, beachGrass, biome, forestBiome };
   }
 
+  // Runtime chunk sizes balance per-chunk culling precision against instanced-batch count.
+  // Coarse/touch devices keep the larger bucket to limit scene-graph and draw submission overhead.
+  const TREE_CHUNK_SIZE = Object.freeze({ desktop: 120, coarse: 128 });
+  function treeChunkSize(coarse) { return coarse ? TREE_CHUNK_SIZE.coarse : TREE_CHUNK_SIZE.desktop; }
+
   // Deterministic spatial buckets for trees. Trees keep their original slot identity
   // so harvesting, multiplayer sync and saved cut keys remain unchanged.
   function createTreeChunks(layout, chunkSize = 48) {
@@ -279,7 +284,7 @@
       const x = Math.cos(angle) * radius, z = Math.sin(angle) * radius;
       const ix = Math.floor(x / size), iz = Math.floor(z / size), key = ix + ':' + iz;
       let bucket = buckets.get(key);
-      if (!bucket) { bucket = { key, ix, iz, x: (ix + .5) * size, z: (iz + .5) * size, slots: [], placements: [], radius: Math.SQRT2 * size * .5 }; buckets.set(key, bucket); }
+      if (!bucket) { bucket = { key, ix, iz, size, x: (ix + .5) * size, z: (iz + .5) * size, slots: [], placements: [], radius: Math.SQRT2 * size * .5 }; buckets.set(key, bucket); }
       const height = Math.max(1, Number.isFinite(tree.height) ? tree.height * (Number.isFinite(tree.scale) ? tree.scale : 1) : 1);
       bucket.radius = Math.max(bucket.radius, Math.SQRT2 * size * .5 + height * .8);
       bucket.slots.push(slot); bucket.placements.push({ slot, key, x, z, localX: x - bucket.x, localZ: z - bucket.z });
@@ -287,5 +292,5 @@
     return Array.from(buckets.values()).sort((a, b) => a.ix - b.ix || a.iz - b.iz);
   }
 
-  return Object.freeze({ createPalmCanopy, createBranchingCanopy, createRockGeometry, groundScatter, createTreeChunks });
+  return Object.freeze({ createPalmCanopy, createBranchingCanopy, createRockGeometry, groundScatter, createTreeChunks, treeChunkSize, TREE_CHUNK_SIZE });
 });

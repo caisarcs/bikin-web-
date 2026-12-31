@@ -38,7 +38,7 @@ assert.equal(Identity.isValidIdentity(v10), true, 'F11.88 v10 identities remain 
 assert.equal(Identity.normalizeIdentity(v10).volcanoVersion, undefined, 'v10 worlds do not silently acquire volcanic terrain');
 assert.equal(Identity.isValidIdentity({ ...v10, volcanoVersion: 2 }), false, 'volcanoVersion is exclusive to v11');
 const fresh = Identity.generatedIdentity(makeCrypto(), createdAt);
-assert.equal(fresh.version, 15);
+assert.equal(fresh.version, 16);
 assert.equal(fresh.biomeBlendVersion, 2, 'fresh worlds include the cumulative biome blending version');
 assert.equal(fresh.swampVersion, 2, 'latest identity retains F11.88 wetland support');
 assert.equal(fresh.volcanoVersion, 2);
@@ -150,7 +150,7 @@ const startup = fs.readFileSync(startupPath, 'utf8');
 const renderer = fs.readFileSync(rendererPath, 'utf8');
 const html = fs.readFileSync(htmlPath, 'utf8');
 assert.match(identitySource, /const IDENTITY_KEYS_V11/);
-assert.match(identitySource, /version: 15, id, seed[\s\S]*volcanoVersion: 2, rareVersion: 2, biomeBlendVersion: 2, treeVersion: 2, plantVersion: 2/);
+assert.match(identitySource, /version: 16, id, seed[\s\S]*volcanoVersion: 2, rareVersion: 2, biomeBlendVersion: 2, treeVersion: 2, plantVersion: 2, treeInteractionVersion: 2/);
 assert.match(startup, /identity\.version === 11[\s\S]*identity\.volcanoVersion === 2/);
 assert.match(startup, /identity\.version >= 11 \? \{ volcanoVersion: 2 \} : \{\}/);
 assert.match(generatorSource, /function volcanicProfile/);

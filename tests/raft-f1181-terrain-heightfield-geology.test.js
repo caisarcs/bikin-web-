@@ -105,7 +105,7 @@ const bootstrap = fs.readFileSync(path.join(root, 'game/raft/js/startup-auth.js'
 const html = fs.readFileSync(path.join(root, 'game/raft/index.html'), 'utf8');
 const renderer = fs.readFileSync(path.join(root, 'game/raft/js/raft.js'), 'utf8');
 assert.match(identitySource, /const IDENTITY_KEYS_V3/);
-assert.match(identitySource, /version: 15, id, seed, shapeVersion: 2, terrainVersion: 2, coastVersion: 2, geologyVersion: 2, biomeVersion: 2, tropicalVersion: 2, jungleVersion: 2, mountainVersion: 2, swampVersion: 2, volcanoVersion: 2, rareVersion: 2, biomeBlendVersion: 2, treeVersion: 2, plantVersion: 2/);
+assert.match(identitySource, /version: 16, id, seed, shapeVersion: 2, terrainVersion: 2, coastVersion: 2, geologyVersion: 2, biomeVersion: 2, tropicalVersion: 2, jungleVersion: 2, mountainVersion: 2, swampVersion: 2, volcanoVersion: 2, rareVersion: 2, biomeBlendVersion: 2, treeVersion: 2, plantVersion: 2, treeInteractionVersion: 2/);
 assert.match(bootstrap, /identity\.version === 3 && identity\.shapeVersion === 2 && identity\.terrainVersion === 2/);
 assert.match(bootstrap, /terrainVersion: 2/);
 assert.match(bootstrap, /f1181-terrain-heightfield-geology/);

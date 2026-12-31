@@ -33,6 +33,6 @@ assert.match(source, /send\(\{t:'P',me:pers\(\)\}\)/,
   'profil dikirim pada jalur penyimpanan periodik');
 assert.match(html, /startup-auth\.js/, 'gerbang autentikasi memulai urutan modul game');
 const moduleOrder = Array.from(startup.matchAll(/['"](\.\/js\/[^'"]+|\.\/assets\/vendor\/[^'"]+|\.\/shaders\/[^'"]+)['"]/g), m => m[1]);
-assert.ok(moduleOrder.indexOf('./js/player-state-core.js') < moduleOrder.indexOf('./js/raft.js?v=f1181-terrain-heightfield-geology-runtime&f1182=coastline-beach-formation&f1183=island-geological-layers&f1184=biome-architecture&f1185=tropical-island-biome&f1186=dense-jungle-biome&f1187=mountain-rocky-biome&f1188=mangrove-swamp-biome&f1189=volcanic-island-biome&f1190=mysterious-rare-island-biome&f1191=biome-blending-transition&f1192=tree-generation-system&f1193=plants-grass-ground-cover'),
+assert.ok(moduleOrder.indexOf('./js/player-state-core.js') < moduleOrder.indexOf('./js/raft.js?v=f1181-terrain-heightfield-geology-runtime&f1182=coastline-beach-formation&f1183=island-geological-layers&f1184=biome-architecture&f1185=tropical-island-biome&f1186=dense-jungle-biome&f1187=mountain-rocky-biome&f1188=mangrove-swamp-biome&f1189=volcanic-island-biome&f1190=mysterious-rare-island-biome&f1191=biome-blending-transition&f1192=tree-generation-system&f1193=plants-grass-ground-cover&f1194=tree-interaction-harvesting&f1194.1=tree-chunk-render-tuning&f1194.2=climate-rope-hotfix'),
   'helper profil dimuat sebelum kode gameplay');
 console.log('player-state-core: 10 pemeriksaan lulus');

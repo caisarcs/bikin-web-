@@ -13,7 +13,7 @@ const moduleCore = require('../game/raft/js/vessel-navigation-core.js');
 const MPSEC = require('../game/raft/js/multiplayer-security-core.js');
 
 const modules = Array.from(startup.matchAll(/["'](\.\/js\/[^"']+)["']/g), match => match[1]);
-assert.ok(modules.indexOf('./js/vessel-navigation-core.js?v=f1167-vessel-helm-wind-engine') < modules.indexOf('./js/raft.js?v=f1181-terrain-heightfield-geology-runtime&f1182=coastline-beach-formation&f1183=island-geological-layers&f1184=biome-architecture&f1185=tropical-island-biome&f1186=dense-jungle-biome&f1187=mountain-rocky-biome&f1188=mangrove-swamp-biome&f1189=volcanic-island-biome&f1190=mysterious-rare-island-biome&f1191=biome-blending-transition&f1192=tree-generation-system&f1193=plants-grass-ground-cover'),
+assert.ok(modules.indexOf('./js/vessel-navigation-core.js?v=f1167-vessel-helm-wind-engine') < modules.indexOf('./js/raft.js?v=f1181-terrain-heightfield-geology-runtime&f1182=coastline-beach-formation&f1183=island-geological-layers&f1184=biome-architecture&f1185=tropical-island-biome&f1186=dense-jungle-biome&f1187=mountain-rocky-biome&f1188=mangrove-swamp-biome&f1189=volcanic-island-biome&f1190=mysterious-rare-island-biome&f1191=biome-blending-transition&f1192=tree-generation-system&f1193=plants-grass-ground-cover&f1194=tree-interaction-harvesting&f1194.1=tree-chunk-render-tuning&f1194.2=climate-rope-hotfix'),
   'vessel navigation core loads before the game runtime');
 assert.match(raft, /D:0,i:0,r:\[\],cut:\[\],e:\[\],pc:\{\},X:0,H:0,rd:0,tr:\.5,th:1,rv:2/);
 assert.match(raft, /navCore\?\.advance\(/, 'route simulation uses the vessel physics core');

@@ -5,6 +5,7 @@ const Inventory = require('./item-inventory-core.js');
 const ItemSystem = require('./item-system-core.js');
 const IslandWorld = require('./island-world-core.js');
 const VesselEngine = require('./vessel-engine-authority-core.js');
+const TreeInteraction = require('./tree-interaction-core.js');
 
 const BUILD_COSTS = Object.freeze([
   { kayu: 2, plastik: 1 },
@@ -206,18 +207,31 @@ function applyTreeChop(harvestedTrees, inventoryState, request, context = {}) {
   const instance = (inventoryState.slots || []).find(slot => slot.id === weapon && Inventory.isDurable(weapon));
   if (!instance) return { ok: false, reason: 'Kapak tidak tersedia di inventaris server.' };
   const nextHits = previous.hits + 1, cut = nextHits >= 5;
-  const rewards = { kayu: 1 };
-  const random = typeof context.random === 'function' ? context.random : Math.random;
-  if (random() < .4) rewards.daun = 1;
-  if (cut) { rewards.kayu += 3; if (random() < .5) rewards.kelapa = 1; }
+  const identity = context.identity || globalThis.RAFT_WORLD_IDENTITY || null;
+  const treeMeta = typeof IslandWorld.treeGenerationLayout === 'function'
+    ? IslandWorld.treeGenerationLayout(request.island, seed)[request.slot] : null;
+  const interactionProfile = TreeInteraction.profileFor(treeMeta || spec, identity);
+  let rewards, impact, fallMotion = null;
+  if (interactionProfile) {
+    rewards = TreeInteraction.rewardFor(treeMeta || spec, { identity, seed, island: request.island, slot: request.slot, hit: nextHits });
+    impact = TreeInteraction.impactFor(treeMeta || spec, nextHits, identity);
+    if (cut) fallMotion = TreeInteraction.fallMotion(seed, request.island, request.slot, treeMeta || spec, identity);
+  } else {
+    // Keep the exact legacy reward randomness and item counts for identity v1-v15.
+    rewards = { kayu: 1 };
+    const random = typeof context.random === 'function' ? context.random : Math.random;
+    if (random() < .4) rewards.daun = 1;
+    if (cut) { rewards.kayu += 3; if (random() < .5) rewards.kelapa = 1; }
+  }
   const added = addRewardMap(inventoryState, rewards, context);
   if (!added.ok) return added;
   const damaged = Inventory.damage(added.state, instance.uid, 1);
   if (!damaged.ok) return damaged;
   const state = { ...damaged.state, revision: inventoryState.revision };
+  const treeUpdate = { island: request.island, slot: request.slot, hits: nextHits, cut, key,
+    ...(impact ? { interactionVersion: TreeInteraction.VERSION, ...impact, ...(fallMotion ? { fallMotion } : {}) } : {}) };
   return { ok: true, inventoryState: state, harvestedTrees: { ...(harvestedTrees || {}), [key]: { hits: nextHits, cut } },
-    treeUpdate: { island: request.island, slot: request.slot, hits: nextHits, cut, key },
-    damage: { itemId: weapon, instanceUid: instance.uid, durability: damaged.durability, broken: damaged.broken }, reward: rewards };
+    treeUpdate, damage: { itemId: weapon, instanceUid: instance.uid, durability: damaged.durability, broken: damaged.broken }, reward: rewards };
 }
 function applyFloraGather(harvestedFlora, inventoryState, request, context = {}) {
   if (!Inventory.validate(inventoryState) || !request || !Number.isSafeInteger(request.island) || request.island < 0

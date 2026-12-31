@@ -453,6 +453,7 @@
       ...(BIOME_BLEND_VERSION >= 2 ? { biomeBlendVersion: BIOME_BLEND_VERSION } : {}),
       ...(TREE_GENERATION_VERSION >= 2 ? { treeVersion: TREE_GENERATION_VERSION } : {}),
       ...(PLANT_GROUND_COVER_VERSION >= 2 ? { plantVersion: PLANT_GROUND_COVER_VERSION } : {}),
+      ...(root.RAFT_WORLD_IDENTITY?.treeInteractionVersion === 2 ? { treeInteractionVersion: 2 } : {}),
       ...(VOLCANIC_VERSION >= 2 && volcanicProfile(index, seed)?.eligible ? { environmentBiome: 'volcanic' }
         : RARE_ISLAND_VERSION >= 2 && rareIslandProfile(index, seed)?.eligible ? { environmentBiome: 'mysterious', rarity: rareIslandProfile(index, seed).rarity, rareTheme: rareIslandProfile(index, seed).theme } : {}),
       worldLayer: island.worldLayer || (island.infinite ? 'procedural' : 'catalogue')

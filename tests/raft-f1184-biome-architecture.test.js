@@ -61,7 +61,7 @@ assert.equal(Identity.isValidIdentity({ ...v6, biomeVersion: undefined }), false
 const freshIdentity = Identity.generatedIdentity({ randomBytes(size) {
   return Buffer.from(size === 16 ? 'abcdef0123456789abcdef0123456789' : '6a84f118', 'hex');
 } }, createdAt);
-assert.equal(freshIdentity.version, 15, 'new worlds advance through tree-generation schema while v6 fixtures below stay historical');
+assert.equal(freshIdentity.version, 16, 'new worlds advance through F11.94 interaction schema while v6 fixtures below stay historical');
 assert.equal(freshIdentity.biomeBlendVersion, 2, 'new worlds include spatial biome blending');
 assert.equal(freshIdentity.jungleVersion, 2);
 assert.equal(freshIdentity.mountainVersion, 2);
@@ -140,7 +140,7 @@ assert.ok(startup.indexOf("'./js/biome-architecture-core.js?v=f1184-biome-archit
 assert.match(startup, /identity\.version === 6 && identity\.shapeVersion === 2 && identity\.terrainVersion === 2 && identity\.coastVersion === 2 && identity\.geologyVersion === 2 && identity\.biomeVersion === 2/);
 assert.match(startup, /identity\.version === 7 && identity\.shapeVersion === 2 && identity\.terrainVersion === 2 && identity\.coastVersion === 2 && identity\.geologyVersion === 2 && identity\.biomeVersion === 2 && identity\.tropicalVersion === 2/);
 assert.match(identitySource, /const IDENTITY_KEYS_V6/);
-assert.match(identitySource, /version: 15, id, seed, shapeVersion: 2, terrainVersion: 2, coastVersion: 2, geologyVersion: 2, biomeVersion: 2, tropicalVersion: 2, jungleVersion: 2, mountainVersion: 2, swampVersion: 2, volcanoVersion: 2, rareVersion: 2, biomeBlendVersion: 2, treeVersion: 2, plantVersion: 2/);
+assert.match(identitySource, /version: 16, id, seed, shapeVersion: 2, terrainVersion: 2, coastVersion: 2, geologyVersion: 2, biomeVersion: 2, tropicalVersion: 2, jungleVersion: 2, mountainVersion: 2, swampVersion: 2, volcanoVersion: 2, rareVersion: 2, biomeBlendVersion: 2, treeVersion: 2, plantVersion: 2, treeInteractionVersion: 2/);
 assert.match(generatorSource, /function biomeArchitectureProfile/);
 assert.match(generatorSource, /function biomeFieldSample/);
 assert.match(renderer, /IWC\.BIOME_VERSION>=2&&IWC\.biomeFieldSample/);

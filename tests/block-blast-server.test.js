@@ -54,7 +54,7 @@ async function stopServer(child) {
     assert.equal(fs.existsSync(raftWorldPath), true, 'server boot persists the Raft world identity before gameplay');
     const raftWorldAtBoot = fs.readFileSync(raftWorldPath, 'utf8');
     const raftIdentityAtBoot = JSON.parse(raftWorldAtBoot).worldIdentity;
-    assert.equal(raftIdentityAtBoot?.version, 15, 'fresh server data receives F11.93 plant/ground-cover identity');
+    assert.equal(raftIdentityAtBoot?.version, 16, 'fresh server data receives F11.94 tree-interaction identity');
     assert.equal(raftIdentityAtBoot?.jungleVersion, 2, 'fresh server data retains dense jungle v2');
     assert.equal(raftIdentityAtBoot?.mountainVersion, 2, 'fresh server data retains mountain terrain v2');
     assert.equal(raftIdentityAtBoot?.swampVersion, 2, 'fresh server data opts into mangrove wetland v2');
