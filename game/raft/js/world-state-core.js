@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
 
-  const DYNAMIC_PROP_FIELDS = Object.freeze(['storage', 'crop', 'job', 'dryJob', 'res', 'cook']);
+  const DYNAMIC_PROP_FIELDS = Object.freeze(['storage', 'crop', 'job', 'dryJob', 'res', 'cook', 'tank', 'fuel']);
 
   function stableValue(value) {
     if (Array.isArray(value)) return value.map(stableValue);

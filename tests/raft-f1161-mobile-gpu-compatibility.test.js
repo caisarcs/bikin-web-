@@ -96,9 +96,9 @@ assert.match(graphics, /gpuBudget\.reflectionIntervalMs/);
 assert.match(graphics, /gpuBudget\.maxAnisotropy/);
 assert.match(graphics, /gpuBudget\.pbrTextureSize/);
 assert.match(graphics, /Proteksi GPU mobile/);
-assert.match(boot, /graphics-core\.js\?v=f1161-portable-mobile-gpu-budget/);
-assert.match(boot, /graphics\.js\?v=f1161-mobile-gpu-guardrails/);
-assert.match(boot, /raft\.js\?v=f1168-directional-vessel-visuals/);
-assert.match(index, /startup-auth\.js\?v=f1168-directional-vessel-visuals/);
+assert.match(boot, /graphics-core\.js\?v=f1175-mali-gpu-optimization/);
+assert.match(boot, /graphics\.js\?v=f1175-mali-gpu-optimization/);
+assert.match(boot, /raft\.js\?v=f1175-2-cache-bust-fix/);
+assert.match(index, /startup-auth\.js\?v=f1175-2-cache-bust-fix/);
 
 console.log('raft-f1161-mobile-gpu-compatibility: PASS');

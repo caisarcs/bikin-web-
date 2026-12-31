@@ -27,6 +27,7 @@ assert.equal(S.validIslandTravelDistance(0, 750), true, 'pulau awal baru dapat d
 assert.equal(S.validIslandTravelDistance(15, 0), false, 'pulau jauh tidak bisa diklaim saat rakit masih di awal rute');
 assert.equal(S.validIslandTravelDistance(8, 2320), true, 'pulau eksplorasi cocok dengan jarak rute baru yang diperlebar');
 assert.equal(S.MESSAGE_INTERVALS.E, 350, 'klaim peti memiliki rate limit khusus');
+assert.equal(S.MESSAGE_INTERVALS.N, 90, 'input navigasi kapal memiliki rate limit server tersendiri');
 assert.equal(S.validMovement({ x: 0, z: 0 }, { x: 2, z: 0 }, 200), true);
 assert.equal(S.validMovement({ x: 0, z: 0 }, { x: 20, z: 0 }, 200), false, 'teleport ditolak');
 assert.equal(S.validMovement(null, { x: 2, z: 3 }, 0), true, 'posisi awal boleh');

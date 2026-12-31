@@ -70,3 +70,35 @@
 - `infinite-archipelago.test.js` — verifies stable coordinate-paired island IDs, broad safe-integer world bounds, deterministic climate/terrain/tree/rock/flora/understory generation, 260-island sample coverage, harvestable slots, and multiplayer authority on generated islands.
 - `raft-infinite-open-world.test.js` — verifies nearby-only island streaming, foliage attach/detach, stable ID lookup, free-sailing transition after the campaign, and dynamic harvest persistence/validation wiring.
 - `navigation-core.test.js`, `raft-navigation.test.js`, and `raft-five-island-phase.test.js` also cover expanded exploration bounds while preserving the original campaign spine.
+
+
+## F11.70 — Server-authoritative vessel attachments
+
+- `raft-f1170-server-authoritative-vessel-attachments.test.js` — local/world attachment round-trip, deck bounds, Three.js r128 matrix parity, item-drop and death-crate validation/persistence, server-owned attachment derivation, multiplayer snapshot wiring, and client visual sync.
+- `server-integration.test.js` — F11.70 additions create a deck-attached item drop and death crate, ignore a forged client attachment, verify periodic death-crate sync, and check both attachment records survive server restart.
+
+## F11.71 — Server-authoritative engine and fuel
+
+- `raft-f1171-server-authoritative-engine-fuel.test.js` — pure authority checks for server-side fuel capacity/clamping, throttle and travel envelope, sail/wind contribution, anchor behavior, fuel depletion, snapshot merge protection, rotated vessel-local interaction coordinates, and removal of duplicate reserve-inventory drain.
+- `raft-f1171-server-integration.test.js` — isolated two-client WebSocket integration: verifies rotated-frame refuel, host-only navigation input, server-calculated vessel movement, rejection of client position/heading spoofing and non-host steering, server fuel burn, snapshot tamper rejection, and vessel/fuel persistence after shutdown/restart. This test is also the F11.72 multiplayer integration regression.
+
+
+## F11.72 — Server-authoritative vessel simulation
+
+- `raft-f1172-server-authoritative-vessel-simulation.test.js` — pure simulation checks for bounded host navigation input, deterministic 10 Hz-compatible movement steps, automatic course steering, canonical rudder/heading/coordinates, engine fuel burn, empty tank, anchor, world bounds, and server/client wiring.
+- `raft-f1171-server-integration.test.js` — extended end-to-end test covers host-only navigation, ignored client coordinates in legacy story packets, non-host steering rejection, physics-derived movement, fuel synchronization, snapshot protection, and vessel/fuel restoration after server restart.
+- `raft-navigation.test.js`, `raft-f1167-vessel-navigation.test.js`, `raft-f1169-full-vessel-coordinate-frame.test.js`, `raft-f1170-server-authoritative-vessel-attachments.test.js`, and `raft-f1171-server-authoritative-engine-fuel.test.js` remain in the regression suite.
+
+
+## F11.73 — Vessel session recovery and host handoff
+
+- `raft-f1173-session-recovery.test.js` — welcome payload validation, canonical world/story restore planning, same-revision dynamic raft-property refresh, reconnect cache wiring, and replaced-session host exclusion.
+- `raft-f1173-session-recovery-integration.test.js` — two-client WebSocket integration for same-account reconnect while the old socket is still live, canonical vessel snapshot on welcome, host handoff, non-host steering rejection, continued server movement, and persistence.
+- `raft-f1171-server-integration.test.js` and `raft-f1172-server-authoritative-vessel-simulation.test.js` remain in the regression suite for fuel persistence and server-authored movement.
+
+- `raft-f1175-mali-gpu-optimization.test.js` — F11.75: profil Mali-G615, adaptive resolution berbasis waktu GPU agar beban CPU tidak salah ditangani sebagai tekanan GPU, benchmark terbatas, dan timer-query WebGL1/2.
+- `raft-f1175-2-cache-busting.test.js` — F11.75.2: memastikan entrypoint dan loader mengambil `raft.js` hasil patch dengan cache key baru, helper koordinat kapal tetap global, serta loop tali kail tetap dipanggil.
+
+## F11.75 — Mali GPU optimization & benchmark
+
+Runtime diagnostic API tersedia lewat `window.RAFT_PERFORMANCE_DIAGNOSTICS`: `snapshot()` membaca metrik berjalan, `startBenchmark(15000, 'nama-skenario')` memulai capture 1–60 detik, dan `stopBenchmark()` mengambil hasil saat ini. Capture juga selesai otomatis setelah durasi. Hasil terakhir ada di `snapshot().benchmark.last` dan mencakup frame-time/FPS, CPU/render/GPU time, draw calls, triangles, renderer resource counters, serta stage timing. GPU time bersifat opsional dan hanya tersedia jika timer-query extension didukung; temperatur, baterai, dan RAM sistem tidak dapat diukur dari API ini.

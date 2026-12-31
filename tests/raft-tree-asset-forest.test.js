@@ -78,7 +78,7 @@ const treeIndex = startup.indexOf("'./js/tree.js");
 const managerIndex = startup.indexOf("'./js/tree-asset-forest.js");
 const raftIndex = startup.indexOf("'./js/raft.js");
 assert.ok(treeIndex >= 0 && managerIndex > treeIndex && raftIndex > managerIndex, 'wind renderer dan tree asset manager dimuat sebelum raft.js');
-assert.match(html, /startup-auth\.js\?v=f1168-directional-vessel-visuals/);
+assert.match(html, /startup-auth\.js\?v=f1175-2-cache-bust-fix/);
 assert.match(manager, /new T\.InstancedMesh/);
 assert.match(raft, /rangeX:5200,rangeD:5800,maxKeepDistance:9000,maxLoaded:40/, 'runtime streaming covers the extended open-world view');
 assert.match(raft, /setRGB\(\.92\+\(\(variant\*7\+index\)%5\)\*\.012,1\.02\+\(shade-\.84\)\*\.42,\.88\+\(\(index\+variant\*3\)%4\)\*\.018\)/, 'shrub tint preserves leaf albedo with a healthy green multiplier');

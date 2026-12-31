@@ -33,6 +33,6 @@ assert.match(source, /send\(\{t:'P',me:pers\(\)\}\)/,
   'profil dikirim pada jalur penyimpanan periodik');
 assert.match(html, /startup-auth\.js/, 'gerbang autentikasi memulai urutan modul game');
 const moduleOrder = Array.from(startup.matchAll(/['"](\.\/js\/[^'"]+|\.\/assets\/vendor\/[^'"]+|\.\/shaders\/[^'"]+)['"]/g), m => m[1]);
-assert.ok(moduleOrder.indexOf('./js/player-state-core.js') < moduleOrder.indexOf('./js/raft.js?v=f1168-directional-vessel-visuals'),
+assert.ok(moduleOrder.indexOf('./js/player-state-core.js') < moduleOrder.indexOf('./js/raft.js?v=f1175-2-cache-bust-fix'),
   'helper profil dimuat sebelum kode gameplay');
 console.log('player-state-core: 10 pemeriksaan lulus');

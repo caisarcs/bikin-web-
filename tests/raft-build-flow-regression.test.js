@@ -10,7 +10,7 @@ const client = fs.readFileSync(path.join(root, 'game/raft/js/raft.js'), 'utf8');
 // Any valid raft snapshot is sent directly through server validation and charged
 // to the player who submitted it; host/player confirmation is no longer required.
 const worldHandlerStart = server.indexOf("} else if (m.t === 'W')");
-const worldHandlerEnd = server.indexOf("} else if (m.t === 'S')", worldHandlerStart);
+const worldHandlerEnd = server.indexOf("} else if (m.t === 'N')", worldHandlerStart);
 assert.ok(worldHandlerStart >= 0 && worldHandlerEnd > worldHandlerStart, 'server world snapshot handler exists');
 const worldHandler = server.slice(worldHandlerStart, worldHandlerEnd);
 assert.match(worldHandler, /if \(!okRaft\(m\.w\)\) return sendWorldCorrection\(c/);

@@ -26,8 +26,8 @@ assert.match(streamingSource, /rangeX = Number\.isFinite\(options\.rangeX\) \? M
 assert.match(streamingSource, /rangeD = Number\.isFinite\(options\.rangeD\) \? Math\.max\(0, options\.rangeD\) : 5800/);
 assert.match(streamingSource, /maxKeepDistance = Number\.isFinite\(options\.maxKeepDistance\) \? Math\.max\(100, options\.maxKeepDistance\) : 9000/);
 assert.ok(startup.indexOf("'./js/open-world-generator-core.js?v=f1159-visual-performance-validation'") < startup.indexOf("'./js/island-world-core.js?v=f1150-modular-open-world'"), 'generator loads before the compatibility facade');
-assert.ok(startup.indexOf("'./js/open-world-streaming-core.js?v=f1158-adaptive-stream-budget'") < startup.indexOf("'./js/raft.js?v=f1168-directional-vessel-visuals'"), 'streaming manager loads before gameplay');
-assert.match(html, /startup-auth\.js\?v=f1168-directional-vessel-visuals/, 'auth loader cache key is bumped');
+assert.ok(startup.indexOf("'./js/open-world-streaming-core.js?v=f1158-adaptive-stream-budget'") < startup.indexOf("'./js/raft.js?v=f1175-2-cache-bust-fix'"), 'streaming manager loads before gameplay');
+assert.match(html, /startup-auth\.js\?v=f1175-2-cache-bust-fix/, 'auth loader cache key is bumped');
 assert.match(raftSource, /openWorldStreaming=window\.RAFT_OPEN_WORLD_STREAMING\?\.create/);
 assert.match(raftSource, /const ensureInfiniteIslands=\(\)=>\{const profile=ROE\?\.state\?\.\(\)\.tier/);
 assert.match(raftSource, /openWorldStreaming\.setBudget/);

@@ -1,0 +1,29 @@
+RAFT SURVIVAL — F11.75 PRESERVATION REPORT
+=========================================
+
+BASELINE: raft-survival-F11.74-water-surface-refinement-full.zip
+BASELINE SHA-256: 4d1a4ac474d92a4d4d2e4e1fcf847ba022cab5b3d7af89b1ebaacfdeb00e81bd
+
+Final byte-level comparison against the F11.74 archive:
+- Baseline files: 1,186.
+- Final source files: 1,191.
+- Existing baseline files missing: 0.
+- Existing baseline files changed: 45.
+- New files: 5 (F11.75 changelog, Mali GPU optimization guide, test results, preservation report and focused regression test).
+- All baseline files remain present, including unchanged files.
+
+Protected-directory comparison:
+- node_modules/: 566 files; byte-identical to F11.74.
+- data/: 4 files; byte-identical to F11.74, including all existing runtime/save records.
+- backup/: 115 files; byte-identical to F11.74.
+- public/: 12 files; byte-identical to F11.74.
+
+Changed files are limited to the graphics capability and adaptive-resolution core, graphics bridge, runtime diagnostics, runtime startup/cache keys, package test registration, regression tests updated for the current cache key, test documentation and project README. No prior page, asset, dependency, data, backup or game system was removed.
+
+Validation performed:
+- 119 registered test scripts passed in bounded groups.
+- 245 JavaScript files outside node_modules passed node --check.
+- HTTP smoke test passed for the root page, Raft page and F11.75 runtime modules, using an isolated temporary RAFT_DATA_DIR.
+- This archive must pass ZIP CRC validation and SHA-256 verification after packaging.
+
+Not performed: real-browser visual QA, physical Mali-G615 MC2 FPS/frame-time/temperature/battery/RAM testing, manual physical-device multiplayer, or long-duration thermal testing.

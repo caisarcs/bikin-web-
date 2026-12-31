@@ -92,6 +92,6 @@ assert.match(graphics, /gpuBudget\.reflectionIntervalMs : 1500/);
 assert.match(graphics, /ROW\('Refleksi air'/);
 assert.doesNotMatch(graphics, /new T\.CubeCamera/);
 assert.doesNotMatch(graphics, /new T\.WebGLCubeRenderTarget/);
-assert.match(raft, /water:W,rain,started:\(\)=>started/);
+assert.match(raft, /water:W,rain,wind:\(\)=>WS,started:\(\)=>started/);
 assert.match(raft, /new T\.MeshPhysicalMaterial/);
 console.log('raft-reflection-regression: water surface shader, planar reflection, capture scheduling, restoration, and mobile sizing PASS');

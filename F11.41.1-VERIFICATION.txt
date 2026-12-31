@@ -1,8 +1,0 @@
-F11.41.1 verification
-
-- Restored #nav markup and added a runtime fallback in raft.js.
-- Added regression assertions to raft-startup-auth-gate.test.js.
-- Updated startup-auth.js and raft.js cache-busting query versions.
-- Node syntax checks: raft.js and startup-auth.js passed.
-- Static HTML/CSS/JS wiring check passed.
-- Remaining project test suite and browser/GPU runtime test: pending verification; do not treat these as passed.

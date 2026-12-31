@@ -58,7 +58,7 @@ timer.dispose();
 
 const startup = fs.readFileSync('game/raft/js/startup-auth.js', 'utf8');
 const raft = fs.readFileSync('game/raft/js/raft.js', 'utf8');
-assert.ok(startup.indexOf('./js/render-diagnostics-core.js?v=f1159-render-diagnostics') < startup.indexOf('./js/raft.js?v=f1168-directional-vessel-visuals'), 'diagnostics core loads before renderer bootstrap');
+assert.ok(startup.indexOf('./js/render-diagnostics-core.js?v=f1175-mali-gpu-optimization') < startup.indexOf('./js/raft.js?v=f1175-2-cache-bust-fix'), 'diagnostics core loads before renderer bootstrap');
 assert.match(raft, /RAFT_PERFORMANCE_DIAGNOSTICS/, 'runtime exposes a read-only diagnostics snapshot');
 assert.match(raft, /recordRender\(R\.info/, 'renderer counters are sampled');
 assert.match(raft, /RAFT_GPU_TIMER_QUERY/, 'optional non-blocking GPU timer is wired');

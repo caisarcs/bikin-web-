@@ -22,8 +22,8 @@ assert.match(raft, /recordStage\('treeAssetLod'/);
 assert.match(raft, /recordStage\('treeChunkLod'/);
 assert.match(raft, /recordStage\('treeShake'/);
 assert.match(startup, /tree-asset-forest\.js\?v=f1160-batched-instance-lod/);
-assert.match(startup, /raft\.js\?v=f1168-directional-vessel-visuals/);
-assert.match(html, /startup-auth\.js\?v=f1168-directional-vessel-visuals/);
+assert.match(startup, /raft\.js\?v=f1175-2-cache-bust-fix/);
+assert.match(html, /startup-auth\.js\?v=f1175-2-cache-bust-fix/);
 assert.match(pkg.scripts.test, /raft-f1160-performance-optimization\.test\.js/);
 
 // Equivalence proof for the squared-distance threshold kernel used by both tree LOD paths.

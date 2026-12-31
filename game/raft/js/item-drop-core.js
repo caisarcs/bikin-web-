@@ -3,6 +3,7 @@
 const crypto = require('node:crypto');
 const Inventory = require('./item-inventory-core.js');
 const ItemSystem = require('./item-system-core.js');
+const VesselAttachment = require('./vessel-attachment-core.js');
 const MAX_DROPS = 256;
 const TTL_MS = 30 * 60 * 1000;
 const id = () => crypto.randomBytes(12).toString('hex');
@@ -13,6 +14,7 @@ function validDrop(drop, now = Date.now()) {
     && [drop.x, drop.y, drop.z].every(Number.isFinite)
     && Number.isInteger(drop.island) && drop.island >= -1 && drop.island < 16
     && (drop.floating === undefined || typeof drop.floating === 'boolean')
+    && (drop.attachment === undefined || (VesselAttachment.validAttachment(drop.attachment) && drop.island === -1 && drop.floating !== true))
     && ['vx', 'vz'].every(key => drop[key] === undefined || (Number.isFinite(drop[key]) && Math.abs(drop[key]) <= 3))
     && Number.isSafeInteger(drop.createdAt) && drop.createdAt <= now + 60000 && now - drop.createdAt <= TTL_MS;
 }
@@ -26,7 +28,7 @@ function createDrops(itemId, quantity, position, now = Date.now()) {
     || !Number.isInteger(position.island) || position.island < -1 || position.island >= 16) return [];
   const result = [];
   for (let remaining = quantity; remaining > 0; remaining -= Math.min(remaining, ItemSystem.maxStack(itemId))) {
-    result.push({ id: id(), itemId, quantity: Math.min(remaining, ItemSystem.maxStack(itemId)), x: position.x, y: position.y, z: position.z, island: position.island, floating: position.floating === true, ...(position.floating === true ? { vx: Number.isFinite(position.vx) ? position.vx : 0, vz: Number.isFinite(position.vz) ? position.vz : 0 } : {}), createdAt: now });
+    result.push({ id: id(), itemId, quantity: Math.min(remaining, ItemSystem.maxStack(itemId)), x: position.x, y: position.y, z: position.z, island: position.island, floating: position.floating === true && !position.attachment, ...(position.attachment ? { attachment: { ...position.attachment } } : {}), ...(position.floating === true && !position.attachment ? { vx: Number.isFinite(position.vx) ? position.vx : 0, vz: Number.isFinite(position.vz) ? position.vz : 0 } : {}), createdAt: now });
   }
   return result;
 }

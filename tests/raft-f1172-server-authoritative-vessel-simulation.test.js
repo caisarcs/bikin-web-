@@ -1,0 +1,55 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const Simulation = require('../game/raft/js/vessel-simulation-core.js');
+const Navigation = require('../game/raft/js/vessel-navigation-core.js');
+const Security = require('../game/raft/js/multiplayer-security-core.js');
+const root = path.resolve(__dirname, '..');
+const read = name => fs.readFileSync(path.join(root, name), 'utf8');
+const server = read('index.js');
+const client = read('game/raft/js/raft.js');
+const html = read('game/raft/index.html');
+const startup = read('game/raft/js/startup-auth.js');
+
+const validInput = Simulation.cleanInput({ rd: 0, tr: .5, th: 1, course: Math.PI / 2 });
+assert.ok(validInput, 'bounded steering input is accepted');
+assert.equal(Simulation.cleanInput({ rd: 5, tr: .5, th: 1 }), null, 'out-of-range rudder is rejected');
+assert.equal(Simulation.cleanInput({ rd: 0, tr: .5, th: 1, X: 9999 }), null, 'client coordinates are not accepted as navigation input');
+assert.equal(Simulation.cleanInput({ rd: 0, tr: .5, th: 1, course: null }).course, null, 'course target can be explicitly cleared');
+assert.equal(Security.MESSAGE_INTERVALS.N, 90);
+
+const previous = { D: 0, X: 0, H: 0, i: 0, r: [], cut: [], rd: 0, tr: .5, th: 0, rv: 2 };
+const raft = { props: [{ t: 26, level: 0, x: 6, z: 6, fuel: 100 }, { t: 17, x: 0, z: 0 }] };
+const first = Simulation.step(previous, validInput, 100, raft);
+assert.equal(first.ok, true);
+assert.ok(first.story.H > 0, 'server advances heading gradually toward a course target');
+assert.ok(first.story.rd > 0, 'canonical story exposes the effective server-computed rudder');
+assert.ok(first.story.X > 0 && first.story.D > 0, 'server derives both lateral and forward position from physics');
+assert.ok(first.fuelUsed > 0 && first.fuelAfter < 100, 'fuel burn is calculated by the server tick');
+assert.equal(previous.X, 0, 'simulation does not mutate the previous canonical state');
+
+const same = Simulation.step(previous, validInput, 100, raft);
+assert.deepEqual(first.story, same.story, 'identical state/input/timestep produces deterministic movement');
+const anchored = Simulation.step(previous, validInput, 100, { props: [...raft.props, { t: 18, x: 0, z: 0 }] });
+assert.equal(anchored.story.X, 0, 'installed anchor blocks server movement');
+assert.equal(anchored.story.D, 0, 'installed anchor blocks server movement on both axes');
+assert.equal(anchored.fuelUsed, 0, 'anchored vessel does not burn engine fuel');
+const fuelEmpty = Simulation.step(previous, { ...validInput, throttle: 0 }, 100, { props: [{ t: 26, fuel: 0 }] });
+assert.equal(fuelEmpty.fuelUsed, 0, 'empty tank cannot burn fuel');
+const blocker = Simulation.step(previous, { ...validInput, course: null }, 100, raft, { maxProgress: .08 });
+assert.ok(blocker.story.D <= .08, 'server docking blocker clamps forward progress');
+assert.equal(Simulation.step(previous, validInput, 0, raft).ok, false, 'zero elapsed time is rejected');
+assert.equal(Simulation.INPUT_STALE_MS, 1500);
+
+assert.match(server, /setInterval\(\(\) => \{[\s\S]*?VesselSimulation\.step\(world\.s, input, elapsed, world\.w/, 'server owns a fixed-rate vessel simulation loop');
+assert.match(server, /bc\(\{ t: 'S', s: world\.s \}\)/, 'server broadcasts canonical vessel state to all clients');
+assert.match(server, /now - vesselInput\.receivedAt > VesselSimulation\.INPUT_STALE_MS/, 'server detects stale host input');
+assert.match(server, /rudder: 0, trim: Number\.isFinite\(world\.s\.tr\)[\s\S]*throttle: 0, course: null/, 'stale input neutralizes rudder and throttle');
+assert.match(server, /vesselRouteBlocker\(world\.s\)/, 'server calculates the island docking blocker');
+assert.match(client, /const routeAuthority=!window\.MP;/, 'multiplayer client no longer owns vessel position updates');
+assert.match(client, /send\(\{t:'N',v\}\)/, 'host sends navigation input rather than movement coordinates');
+assert.match(client, /a5\+=dt;if\(a5>=\.1\)/, 'host refreshes navigation input at 10 Hz');
+assert.match(html, /startup-auth\.js\?v=f1175-2-cache-bust-fix/);
+assert.match(startup, /raft\.js\?v=f1175-2-cache-bust-fix/);
+console.log('raft-f1172-server-authoritative-vessel-simulation: PASS (27 assertions; fixed-step physics, steering target, fuel, anchor, route clamp, host input and server broadcast)');

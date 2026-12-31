@@ -78,5 +78,5 @@ assert.match(raft, /function addNaturalLakes\(/, 'natural lake meshes are connec
 assert.match(raft, /function addCaveEntrances\(/, 'cave entrance meshes are connected to the island scene');
 assert.match(raft, /addIslandGeography\(i,g\)/, 'island scene bootstraps generated geography');
 assert.match(boot, /open-world-generator-core\.js\?v=f1165-settlement-clearance-polish/, 'world generator cache key updated');
-assert.match(boot, /raft\.js\?v=f1168-directional-vessel-visuals/, 'raft renderer cache key updated');
+assert.match(boot, /raft\.js\?v=f1175-2-cache-bust-fix/, 'raft renderer cache key updated');
 console.log(`raft-island-geography: PASS (rivers=${riverCount}, natural lakes=${lakeCount}, cave entrances=${caveCount}, biome patches=${patchCount}; legacy tree/flora slot prefix unchanged; shrubs appended)`);

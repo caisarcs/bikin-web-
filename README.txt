@@ -49,3 +49,9 @@ F11.9 — PERAHU KECIL & TOMBOL PETA:
 - Upgrade: Level 2 membutuhkan 20 Kayu, 12 Besi Bekas, 8 Ingot Logam, 6 Baut. Level 3 membutuhkan 16 Ingot Logam, 10 Baut, 8 Papan Sirkuit, 12 Besi Bekas. Resep lengkap dan syarat riset tersedia di game.
 - Mesin level 3 memakai Bahan Bakar; 2 unit memberikan 150 detik operasi.
 - Tombol Peta kini berada di baris keempat toolbar kanan-atas; pintasan M tetap tersedia setelah peta dibuka di Menara Radio.
+
+
+F11.75 — OPTIMISASI GPU MOBILE & BENCHMARK RAFT:
+- Profil Mali-G615 diterapkan hanya bila renderer WebGL mengungkap identitasnya; bila disembunyikan, sistem memakai capability budget umum. Profil Mali menjaga native DPR, shadow 512, refleksi level 1, dan pembaruan refleksi lebih jarang.
+- Resolusi adaptif dapat memakai timer GPU asynchronous untuk membedakan tekanan GPU dari bottleneck CPU. Tanpa timer query, fallback FPS sebelumnya tetap aktif.
+- Benchmark manual tersedia melalui window.RAFT_PERFORMANCE_DIAGNOSTICS: startBenchmark(15000, 'nama-skenario'), stopBenchmark(), dan snapshot(). Hasil berisi frame-time/FPS, CPU/render/GPU time, draw calls, triangles, jumlah resource renderer, dan stage timing. Tidak mengukur suhu, baterai, atau RAM sistem. Lihat F11.75-MALI-GPU-OPTIMIZATION.md.

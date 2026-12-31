@@ -7,7 +7,7 @@ const startup = fs.readFileSync('game/raft/js/startup-auth.js', 'utf8');
 const server = fs.readFileSync('index.js', 'utf8');
 assert.match(html, /startup-auth\.js/, 'bootstrap auth mengontrol pemuatan scene');
 const moduleOrder = Array.from(startup.matchAll(/[\"'](\.\/js\/[^\"']+|\.\/assets\/vendor\/[^\"']+|\.\/shaders\/[^\"']+)[\"']/g), m => m[1]);
-assert.ok(moduleOrder.indexOf('./js/shark-motion-core.js') < moduleOrder.indexOf('./js/raft.js?v=f1168-directional-vessel-visuals'), 'core interpolasi dimuat sebelum scene utama');
+assert.ok(moduleOrder.indexOf('./js/shark-motion-core.js') < moduleOrder.indexOf('./js/raft.js?v=f1175-2-cache-bust-fix'), 'core interpolasi dimuat sebelum scene utama');
 assert.match(raft, /localShadowCaster.*castShadow=true/s, 'pemain first-person memiliki shadow caster');
 assert.match(raft, /shadowSurfaceY.*island\.R\*\.98/s, 'shadow caster tetap aktif saat berdiri di pulau');
 assert.match(raft, /m\.castShadow=true;m\.receiveShadow=true;return m/s, 'mesh pulau melempar dan menerima bayangan');

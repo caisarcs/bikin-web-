@@ -12,7 +12,7 @@ const survival = read('game/raft/js/survival.js');
 const validation = read('game/raft/js/server-validation-core.js');
 
 assert.ok(startup.indexOf("'./js/survival-core.js'") < startup.indexOf("'./js/survival.js'"), 'core survival dimuat sebelum registrasi modul');
-assert.ok(startup.indexOf("'./js/survival.js'") < startup.indexOf("'./js/raft.js?v=f1168-directional-vessel-visuals'"), 'integrasi survival dimuat sebelum game utama');
+assert.ok(startup.indexOf("'./js/survival.js'") < startup.indexOf("'./js/raft.js?v=f1175-2-cache-bust-fix'"), 'integrasi survival dimuat sebelum game utama');
 assert.doesNotMatch(html, /id="bs"|id="bst"|id="bSprint"/, 'meter stamina dan tombol petir tidak ditampilkan di HUD');
 assert.doesNotMatch(css, /#bSprint\{|\.fs\{/, 'style khusus bar/tombol stamina tidak ada');
 assert.match(game, /SURVIVAL\.advance\(st,dt/);

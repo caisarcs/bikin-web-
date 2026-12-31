@@ -84,12 +84,23 @@
       return isPositive(value) ? Math.max(1, Math.min(limit, Math.floor(value))) : 1;
     } catch (_) { return 1; }
   }
-  // Conservative capability budget for touch GPUs. This intentionally uses
-  // portable limits, not vendor-name matching: WebGL renderer strings may be
-  // hidden by browser privacy settings and are not reliable performance data.
+  // Renderer strings are an optional local hint only. Capability limits remain
+  // the primary signal because browsers may mask WEBGL_debug_renderer_info.
+  function detectGpuFamily(renderer) {
+    const value = typeof renderer === 'string' ? renderer.toLowerCase().replace(/\s+/g, ' ').trim() : '';
+    if (/mali[- ]?g615(?:\s|$|-)/.test(value)) return 'mali-g615';
+    if (/mali[- ]?/.test(value)) return 'mali-other';
+    if (/adreno/.test(value)) return 'adreno';
+    if (/powervr/.test(value)) return 'powervr';
+    if (/apple gpu|apple m[0-9]/.test(value)) return 'apple-gpu';
+    return 'unknown';
+  }
+  // Conservative capability budget for touch GPUs. Vendor hints can only
+  // lower the budget; they never upgrade a device beyond measured limits.
   function mobileGpuBudget(capabilities, coarse) {
     const c = capabilities && typeof capabilities === 'object' ? capabilities : {};
-    if (!coarse) return Object.freeze({ coarse: false, tier: 3, label: 'Desktop', fallback: false,
+    const family = detectGpuFamily(c.gpuRenderer || c.renderer);
+    if (!coarse) return Object.freeze({ coarse: false, tier: 3, label: 'Desktop', gpuFamily: family, fallback: false,
       maxNativeScale: 2.25, adaptiveFloorRatio: .6, maxShadowQuality: 4,
       maxReflectionLevel: 2, reflectionBaseSize: 512, reflectionMaxSide: 768,
       reflectionIntervalMs: 1500, maxAnisotropy: 4, pbrTextureSize: 128 });
@@ -115,9 +126,25 @@
       { label: 'Enhanced', adaptiveFloorRatio: .78, maxShadowQuality: 2, maxReflectionLevel: 2, reflectionBaseSize: 448, reflectionMaxSide: 512, reflectionIntervalMs: 3000, maxAnisotropy: 2, pbrTextureSize: 64 },
       { label: 'High capability', adaptiveFloorRatio: .82, maxShadowQuality: 2, maxReflectionLevel: 2, reflectionBaseSize: 512, reflectionMaxSide: 640, reflectionIntervalMs: 2400, maxAnisotropy: 4, pbrTextureSize: 128 }
     ];
-    const selected = tiers[tier];
+    let selected = Object.assign({}, tiers[tier]);
+    // Mali-G615 is treated as a bandwidth-sensitive mobile GPU even when the
+    // CPU/RAM and maximum GL limits look high. Keep native DPR, smaller planar
+    // reflections, 512 shadow maps and slower reflection refreshes by default.
+    if (family === 'mali-g615') {
+      tier = Math.min(tier, 2);
+      selected = Object.assign({}, tiers[tier], {
+        label: 'Mali G615 Balanced', adaptiveFloorRatio: Math.min(selected.adaptiveFloorRatio, .68),
+        maxShadowQuality: Math.min(selected.maxShadowQuality, 1),
+        maxReflectionLevel: Math.min(selected.maxReflectionLevel, 1),
+        reflectionBaseSize: selected.maxReflectionLevel > 0 ? Math.min(selected.reflectionBaseSize, 320) : 0,
+        reflectionMaxSide: selected.maxReflectionLevel > 0 ? Math.min(selected.reflectionMaxSide, 384) : 0,
+        reflectionIntervalMs: Math.max(selected.reflectionIntervalMs, 4800),
+        maxAnisotropy: Math.min(selected.maxAnisotropy, 2),
+        pbrTextureSize: Math.min(selected.pbrTextureSize, 64)
+      });
+    }
     const reportedAnisotropy = valid(c.maxAnisotropy);
-    return Object.freeze(Object.assign({ coarse: true, tier, fallback, maxNativeScale: 1 }, selected, {
+    return Object.freeze(Object.assign({ coarse: true, tier, gpuFamily: family, fallback, maxNativeScale: 1 }, selected, {
       maxAnisotropy: Math.max(1, Math.min(selected.maxAnisotropy, reportedAnisotropy || 1))
     }));
   }
@@ -262,6 +289,7 @@
     return true;
   }
   // Lightweight procedural surface shading; no extra texture fetches or render pass.
+  // F11.74 adds wind-aware whitecaps and sun response while retaining the r128 shader chunks.
   function patchWaterSurfaceShader(shader, uniforms) {
     if (!shader || typeof shader.vertexShader !== 'string' || typeof shader.fragmentShader !== 'string') return false;
     if (!shader.vertexShader.includes('#include <common>') || !shader.vertexShader.includes('#include <project_vertex>') ||
@@ -270,8 +298,8 @@
     Object.assign(shader.uniforms, uniforms || {});
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float raftWaterTime;\nvarying vec3 vRaftWaterWorldPosition;');
     shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvRaftWaterWorldPosition = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float raftWaterTime;\nuniform float raftWaterFoamStrength;\nvarying vec3 vRaftWaterWorldPosition;');
-    shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nvec3 raftWaterViewDir = normalize(vViewPosition);\nfloat raftWaterFacing = clamp(dot(normalize(normal), raftWaterViewDir), 0.0, 1.0);\nfloat raftWaterFresnel = pow(1.0 - raftWaterFacing, 5.0);\nfloat raftWaterDistance = smoothstep(18.0, 145.0, length(vViewPosition));\nvec3 raftWaterShallow = vec3(0.012, 0.19, 0.23);\nvec3 raftWaterDeep = vec3(0.003, 0.045, 0.11);\nvec3 raftWaterBase = mix(raftWaterShallow, raftWaterDeep, raftWaterDistance * 0.82);\nfloat raftWaterWaveA = sin(vRaftWaterWorldPosition.x * 0.11 + vRaftWaterWorldPosition.z * 0.07 + raftWaterTime * 0.72);\nfloat raftWaterWaveB = sin(vRaftWaterWorldPosition.z * 0.17 - vRaftWaterWorldPosition.x * 0.09 - raftWaterTime * 0.58);\nfloat raftWaterCrest = vRaftWaterWorldPosition.y + (raftWaterWaveA * 0.55 + raftWaterWaveB * 0.45) * 0.08;\nfloat raftWaterFoam = smoothstep(0.52, 0.96, raftWaterCrest) * raftWaterFoamStrength * (1.0 - raftWaterDistance * 0.65);\ndiffuseColor.rgb = mix(diffuseColor.rgb, raftWaterBase, 0.16 + raftWaterDistance * 0.18);\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.48, 0.82, 0.85), raftWaterFoam * 0.26);\ndiffuseColor.rgb += vec3(0.025, 0.075, 0.09) * raftWaterFresnel * (0.25 + raftWaterDistance * 0.35);\n#if NUM_DIR_LIGHTS > 0\nvec3 raftWaterHalfDir = normalize(directionalLights[0].direction + raftWaterViewDir);\nfloat raftWaterGlint = pow(max(dot(normalize(normal), raftWaterHalfDir), 0.0), 64.0) * 0.12;\ndiffuseColor.rgb += vec3(0.28, 0.52, 0.62) * raftWaterGlint;\n#endif');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float raftWaterTime;\nuniform float raftWaterFoamStrength;\nuniform float raftWaterWindStrength;\nuniform vec3 raftWaterSunColor;\nuniform float raftWaterSunEnergy;\nvarying vec3 vRaftWaterWorldPosition;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nfloat raftWaterWind = clamp(raftWaterWindStrength, 0.65, 2.0);\nvec3 raftWaterViewDir = normalize(vViewPosition);\nfloat raftWaterFacing = clamp(dot(normalize(normal), raftWaterViewDir), 0.0, 1.0);\nfloat raftWaterFresnel = pow(1.0 - raftWaterFacing, 5.0);\nfloat raftWaterDistance = smoothstep(18.0, 145.0, length(vViewPosition));\nvec3 raftWaterShallow = vec3(0.012, 0.205, 0.245);\nvec3 raftWaterDeep = vec3(0.004, 0.052, 0.125);\nvec3 raftWaterBase = mix(raftWaterShallow, raftWaterDeep, raftWaterDistance * 0.84);\nfloat raftWaterWaveA = sin(vRaftWaterWorldPosition.x * 0.11 + vRaftWaterWorldPosition.z * 0.07 + raftWaterTime * (0.64 + raftWaterWind * 0.12));\nfloat raftWaterWaveB = sin(vRaftWaterWorldPosition.z * 0.17 - vRaftWaterWorldPosition.x * 0.09 - raftWaterTime * (0.52 + raftWaterWind * 0.10));\nfloat raftWaterWaveSignal = raftWaterWaveA * 0.56 + raftWaterWaveB * 0.44;\nfloat raftWaterCrest = clamp(0.18 + vRaftWaterWorldPosition.y * 0.30 + raftWaterWaveSignal * 0.38, 0.0, 1.0);\nfloat raftWaterFoamEdge = smoothstep(0.52, 0.86, raftWaterCrest);\nfloat raftWaterFoamPattern = smoothstep(0.16, 0.78, 0.5 + 0.5 * raftWaterWaveA * raftWaterWaveB);\nfloat raftWaterFoam = raftWaterFoamEdge * mix(0.62, 1.0, raftWaterFoamPattern) * raftWaterFoamStrength * clamp((raftWaterWind - 0.72) * 1.35, 0.25, 1.25) * (1.0 - raftWaterDistance * 0.58);\ndiffuseColor.rgb = mix(diffuseColor.rgb, raftWaterBase, 0.20 + raftWaterDistance * 0.24);\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.58, 0.86, 0.88), clamp(raftWaterFoam, 0.0, 0.9) * 0.34);\ndiffuseColor.rgb += vec3(0.025, 0.082, 0.105) * raftWaterFresnel * (0.22 + raftWaterDistance * 0.32);\n#if NUM_DIR_LIGHTS > 0\nvec3 raftWaterHalfDir = normalize(directionalLights[0].direction + raftWaterViewDir);\nfloat raftWaterGlint = pow(max(dot(normalize(normal), raftWaterHalfDir), 0.0), 76.0) * 0.18 * clamp(raftWaterSunEnergy, 0.0, 1.25);\ndiffuseColor.rgb += raftWaterSunColor * raftWaterGlint;\n#endif');
     return true;
   }
   function shouldCaptureReflection(started, active) { return !!started && (typeof active !== 'function' || !!active()); }
@@ -295,7 +323,7 @@
   function createAdaptive() {
     let t0 = 0, frames = 0, last = -1e9, hold = 0;
     return {
-      reset(now, holdMs) { t0 = 0; frames = 0; hold = now + (holdMs == null ? 4000 : holdMs); },
+      reset(now, holdMs) { t0 = 0; frames = 0; hold = now + (holdMs == null ? 4000 : holdMs); last = -1e9; },
       idle() { t0 = 0; frames = 0; },
       sample(now, st) {
         if (!t0) { t0 = now; frames = 0; return null; }
@@ -304,13 +332,22 @@
         const fps = frames * 1000 / el; t0 = now; frames = 0;
         if (now < hold || now - last < 3000) return null;
         let q = st.pr;
-        if (fps < st.target * .8 && st.pr > st.floor) q = Math.max(st.floor, Math.round((st.pr - .15) * 1000) / 1000);
-        else if (fps > st.target * .95 && st.pr < st.cap) q = Math.min(st.cap, Math.round((st.pr + .1) * 1000) / 1000);
+        const gpuReliable = st.gpuTimerAvailable === true && Number.isFinite(st.gpuP95) &&
+          st.gpuSamples >= 8 && st.gpuP95 >= 0;
+        if (gpuReliable) {
+          // Do not lower resolution for a CPU-bound frame. Only use GPU timings
+          // when enough non-blocking timer-query samples have accumulated.
+          if (st.gpuP95 > st.target * .92 && st.pr > st.floor) q = Math.max(st.floor, Math.round((st.pr - .12) * 1000) / 1000);
+          else if (st.gpuP95 < st.target * .68 && fps > st.target * .92 && st.pr < st.cap) q = Math.min(st.cap, Math.round((st.pr + .08) * 1000) / 1000);
+        } else {
+          if (fps < st.target * .8 && st.pr > st.floor) q = Math.max(st.floor, Math.round((st.pr - .15) * 1000) / 1000);
+          else if (fps > st.target * .95 && st.pr < st.cap) q = Math.min(st.cap, Math.round((st.pr + .1) * 1000) / 1000);
+        }
         if (q === st.pr) return null;
-        last = now; return { pr: q, fps };
+        last = now; return { pr: q, fps, source: gpuReliable ? 'gpu-timer' : 'frame-rate', gpuP95: gpuReliable ? st.gpuP95 : null };
       }
     };
   }
   return { KEY, KEY_OLD, KEY_OLD_CUSTOM, PRESET_IDS, PRESET_LABEL, PROFILE_IDS, PROFILE_LABEL, AUTO_PRESETS, FPS_OPTIONS, SHADOW, SCHEMA, PLANNED, PRESETS, SUPERSAMPLE,
-    clampSetting, clampRenderDistance, maxAnisotropy, mobileGpuBudget, applyMobileBudget, sanitizeValues, defaultConfig, defaultCustom, normalizeConfig, migrate, recommendPreset, resolveProfile, resolve, resolutionPercent, resolutionScale, pixelRatioCap, devicePixelRatioCap, adaptiveFloor, snapShadowCenter, reflectionTargetDimensions, reflectPointY, reflectDirectionY, reflectionMaterialSide, patchWaterReflectionShader, patchWaterSurfaceShader, shouldCaptureReflection, adaptiveTarget, createLimiter, createAdaptive };
+    clampSetting, clampRenderDistance, maxAnisotropy, detectGpuFamily, mobileGpuBudget, applyMobileBudget, sanitizeValues, defaultConfig, defaultCustom, normalizeConfig, migrate, recommendPreset, resolveProfile, resolve, resolutionPercent, resolutionScale, pixelRatioCap, devicePixelRatioCap, adaptiveFloor, snapShadowCenter, reflectionTargetDimensions, reflectPointY, reflectDirectionY, reflectionMaterialSide, patchWaterReflectionShader, patchWaterSurfaceShader, shouldCaptureReflection, adaptiveTarget, createLimiter, createAdaptive };
 });

@@ -21,7 +21,7 @@ assert.doesNotMatch(window.RAFT_SHADERS['sky.frag'], /\$\{/);
 
 const startup = fs.readFileSync('game/raft/js/startup-auth.js', 'utf8');
 const shaderTag = startup.indexOf("'./shaders/sky.js?v=f1155-atmosphere-lighting'");
-const raftTag = startup.indexOf("'./js/raft.js?v=f1168-directional-vessel-visuals'");
+const raftTag = startup.indexOf("'./js/raft.js?v=f1175-2-cache-bust-fix'");
 assert.ok(shaderTag >= 0 && raftTag > shaderTag, 'shader dimuat berurutan setelah autentikasi dan sebelum js/raft.js');
 
 const raft = fs.readFileSync('game/raft/js/raft.js', 'utf8');

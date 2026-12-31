@@ -32,6 +32,6 @@ assert.match(world, /TREE_BASE_DENSITY/);
 assert.match(world, /TREE_TARGET_DENSITY/);
 assert.match(world, /landAreaEstimate/);
 assert.match(world, /landAreaEstimate\(index, seed\) \* 0\.00056/);
-assert.ok(startup.indexOf("'./js/foliage-core.js?v=f1151-dense-ground-cover'") < startup.indexOf("'./js/raft.js?v=f1168-directional-vessel-visuals'"));
-assert.ok(startup.indexOf("'./js/island-collision-core.js'") < startup.indexOf("'./js/raft.js?v=f1168-directional-vessel-visuals'"));
+assert.ok(startup.indexOf("'./js/foliage-core.js?v=f1151-dense-ground-cover'") < startup.indexOf("'./js/raft.js?v=f1175-2-cache-bust-fix'"));
+assert.ok(startup.indexOf("'./js/island-collision-core.js'") < startup.indexOf("'./js/raft.js?v=f1175-2-cache-bust-fix'"));
 console.log('raft-island-visual-upgrade: PASS (PBR terrain/ocean, beach blend, instanced grass, organic structures and collision wiring)');

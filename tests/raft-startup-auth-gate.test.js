@@ -16,7 +16,7 @@ assert.ok(raft.includes('window.RAFT_START_SHADER_PRELOAD=()=>'), 'raft renderer
 assert.ok(auth.includes('window.RAFT_BOOT_MODULES_READY = true'), 'bootstrap marks module completion before releasing render loop');
 assert.ok(auth.includes("setLoadingProgress(percent, 'Memuat modul "), 'module progress is rendered on the loading screen');
 assert.match(raft, /const nav=\$\('nav'\)\|\|\(\(\)=>\{const el=document\.createElement\('div'\)/, 'navigation HUD has a defensive fallback if its markup is missing');
-assert.match(html, /src="\.\/js\/startup-auth\.js\?v=f1168-directional-vessel-visuals" defer/, 'versioned bootstrap handles pre-auth flow');
+assert.match(html, /src="\.\/js\/startup-auth\.js\?v=f1175-2-cache-bust-fix" defer/, 'versioned bootstrap handles pre-auth flow');
 assert.doesNotMatch(html, /<script[^>]+src="\.\/(?:js\/raft\.js|assets\/vendor\/three\.r128\.min\.js|js\/shader-preloader\.js)/, 'no 3D engine or game module is loaded directly before auth');
 assert.match(auth, /api\('\/api\/raft\/auth\/me'\)/, 'startup checks the authenticated session first');
 assert.match(auth, /'\/api\/raft\/auth\/' \+ \(mode === 'register' \? 'register' : 'login'\)/, 'startup login and registration use the existing server endpoints');
@@ -24,7 +24,7 @@ assert.match(auth, /api\('\/api\/raft\/auth\/change-password'/, 'mandatory passw
 const inspect = auth.slice(auth.indexOf('async function inspectSession()'), auth.indexOf("form.addEventListener('submit'"));
 assert.ok(inspect.indexOf("await api('/api/raft/auth/me')") < inspect.indexOf('await bootGame()'), 'session verification precedes the call that loads game modules');
 assert.ok(auth.indexOf('for (let i = 0; i < gameScripts.length; i++) await loadOne') > auth.indexOf('async function bootGame()'), 'game modules load sequentially after auth');
-assert.ok(auth.indexOf("'./assets/vendor/three.r128.min.js'") < auth.indexOf("'./js/raft.js?v=f1168-directional-vessel-visuals'"), 'Three.js r128 is preserved and loads before raft.js');
+assert.ok(auth.indexOf("'./assets/vendor/three.r128.min.js'") < auth.indexOf("'./js/raft.js?v=f1175-2-cache-bust-fix'"), 'Three.js r128 is preserved and loads before raft.js');
 assert.doesNotMatch(raft, /Akun awal admin:\s*admin\s*\/\s*admin|admin\/admin harus/i, 'fallback auth UI no longer exposes the bootstrap password');
 
 function makeElement() {
@@ -91,7 +91,7 @@ async function runScenario({ me, login, change, submitMode }) {
   assert.equal(window.RAFT_BOOT_MODULES_READY, true, 'bootstrap marks all modules ready before rendering');
   assert.equal(scripts[0], './js/error-log-core.js');
   assert.equal(scripts[2], './assets/vendor/three.r128.min.js');
-  assert.ok(scripts.indexOf('./js/raft.js?v=f1168-directional-vessel-visuals') > scripts.indexOf('./js/shader-preloader.js'));
+  assert.ok(scripts.indexOf('./js/raft.js?v=f1175-2-cache-bust-fix') > scripts.indexOf('./js/shader-preloader.js'));
   assert.equal(window.RAFT_AUTHENTICATED, true);
   return calls;
 }

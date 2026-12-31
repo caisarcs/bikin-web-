@@ -31,9 +31,9 @@ const startup = fs.readFileSync(path.join(root, 'game/raft/js/startup-auth.js'),
 const html = fs.readFileSync(path.join(root, 'game/raft/index.html'), 'utf8');
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 assert.match(startup, /atmosphere-lighting-core\.js\?v=f1155-atmosphere-lighting/);
-assert.ok(startup.indexOf("'./js/atmosphere-lighting-core.js?v=f1155-atmosphere-lighting'") < startup.indexOf("'./js/raft.js?v=f1168-directional-vessel-visuals'"), 'pure core loads before raft renderer');
+assert.ok(startup.indexOf("'./js/atmosphere-lighting-core.js?v=f1155-atmosphere-lighting'") < startup.indexOf("'./js/raft.js?v=f1175-2-cache-bust-fix'"), 'pure core loads before raft renderer');
 assert.match(startup, /sky\.js\?v=f1155-atmosphere-lighting/);
-assert.match(html, /startup-auth\.js\?v=f1168-directional-vessel-visuals/);
+assert.match(html, /startup-auth\.js\?v=f1175-2-cache-bust-fix/);
 assert.match(raft, /RAFT_ATMOSPHERE_LIGHTING\?\.evaluate/);
 assert.match(raft, /U\.sh\.value=atm\.shafts/);
 assert.match(raft, /U\.ha\.value=atm\.horizonHaze/);

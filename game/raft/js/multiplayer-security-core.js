@@ -35,7 +35,7 @@ const WEAPONS = Object.freeze({
   pedangbesi: Object.freeze({ damage: 36, range: 4, cooldown: 500 })
 });
 const MESSAGE_INTERVALS = Object.freeze({
-  s: 45, m: 90, h: 200, c: 400, A: 1000, vc: 300, V: 50, W: 250, S: 400, P: 200, E: 350, T: 1200, IT: 180
+  s: 45, m: 90, h: 200, c: 400, A: 1000, vc: 300, V: 50, W: 250, S: 400, N: 90, P: 200, E: 350, T: 1200, IT: 180
 });
 
 function plainObject(value) {

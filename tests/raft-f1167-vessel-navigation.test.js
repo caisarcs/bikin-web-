@@ -13,7 +13,7 @@ const moduleCore = require('../game/raft/js/vessel-navigation-core.js');
 const MPSEC = require('../game/raft/js/multiplayer-security-core.js');
 
 const modules = Array.from(startup.matchAll(/["'](\.\/js\/[^"']+)["']/g), match => match[1]);
-assert.ok(modules.indexOf('./js/vessel-navigation-core.js?v=f1167-vessel-helm-wind-engine') < modules.indexOf('./js/raft.js?v=f1168-directional-vessel-visuals'),
+assert.ok(modules.indexOf('./js/vessel-navigation-core.js?v=f1167-vessel-helm-wind-engine') < modules.indexOf('./js/raft.js?v=f1175-2-cache-bust-fix'),
   'vessel navigation core loads before the game runtime');
 assert.match(raft, /D:0,i:0,r:\[\],cut:\[\],e:\[\],pc:\{\},X:0,H:0,rd:0,tr:\.5,th:1,rv:2/);
 assert.match(raft, /navCore\?\.advance\(/, 'route simulation uses the vessel physics core');
@@ -31,8 +31,10 @@ assert.match(security, /value\.H === undefined/);
 assert.match(security, /value\.rd === undefined/);
 assert.match(security, /value\.tr === undefined/);
 assert.match(security, /value\.th === undefined/);
-assert.match(server, /world\.s && world\.s\.rv === 2 && !MPSEC\.validVesselTravel\(/, 'server rate-limits normal displacement while allowing one bounded legacy-save migration');
-assert.match(server, /H: Number\.isFinite\(m\.s\.H\)/);
+assert.match(server, /VesselSimulation\.step\(world\.s, input, elapsed, world\.w/, 'server ticks vessel physics from server-held navigation input');
+assert.match(server, /m\.t === 'N'[\s\S]*?host !== c[\s\S]*?VesselSimulation\.cleanInput\(m\.v\)/, 'only the current host can submit bounded navigation input');
+assert.match(server, /m\.t === 'S'[\s\S]*?metadata cerita saja; koordinat kapal tidak pernah diterima dari client/, 'story snapshots no longer own vessel coordinates');
+assert.doesNotMatch(server.match(/m\.t === 'S'[\s\S]*?else if \(m\.t === 'P'\)/)?.[0] || '', /m\.s\.X|m\.s\.D|m\.s\.H/, 'host story metadata cannot overwrite server-computed position or heading');
 
 assert.equal(MPSEC.validStory({ D: -100, i: 0, r: [], X: 4, H: Math.PI, rd: -1, tr: 1, th: 0, rv: 2 }), true,
   'signed world route and bounded navigation controls validate');

@@ -1,0 +1,44 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const Recovery = require('../game/raft/js/vessel-session-recovery-core.js');
+const root = path.resolve(__dirname, '..');
+const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+const startup = read('game/raft/js/startup-auth.js');
+const html = read('game/raft/index.html');
+const client = read('game/raft/js/raft.js');
+const server = read('index.js');
+const pkg = JSON.parse(read('package.json'));
+
+const story = { D: 12.5, X: -4.25, H: 1.2, i: 2, r: [1, 1, 0], cut: ['0:1'], rd: .2, tr: .6, th: .8, rv: 2 };
+const world = { cells: ['0,0'], floors: [], decks: [], fences: [], props: [], rg: {} };
+const plan = Recovery.planWelcomeRecovery({ t: 'w', rev: 8, w: world, s: story }, 6);
+assert.equal(plan.ok, true, 'valid server welcome accepted');
+assert.equal(plan.worldRevision, 8, 'recovery adopts canonical server revision');
+assert.equal(plan.revisionChanged, true, 'changed world revision detected');
+assert.equal(plan.restoreWorld, true, 'server world snapshot is always reapplied on an active-session reconnect');
+assert.equal(plan.restoreStory, true, 'canonical vessel/story state is reapplied on reconnect');
+assert.equal(plan.source, 'server-welcome');
+
+const sameRevision = Recovery.planWelcomeRecovery({ t: 'w', rev: 8, w: world, s: story }, 8);
+assert.equal(sameRevision.revisionChanged, false, 'same revision is recognised');
+assert.equal(sameRevision.restoreWorld, true, 'world is reapplied even with equal revision to recover dynamic properties that do not bump rev');
+assert.equal(Recovery.planWelcomeRecovery({ t: 'W', rev: 8, w: world, s: story }, 8).ok, false, 'non-welcome frame cannot trigger session recovery');
+assert.equal(Recovery.planWelcomeRecovery({ t: 'w', rev: -1, w: world, s: story }, 8).ok, false, 'negative server revision rejected');
+assert.equal(Recovery.planWelcomeRecovery({ t: 'w', rev: Number.MAX_SAFE_INTEGER + 1, w: world, s: story }, 8).ok, false, 'unsafe server revision rejected');
+assert.equal(Recovery.planWelcomeRecovery({ t: 'w', rev: 8, w: world, s: { ...story, X: 'teleport' } }, 8).restoreStory, false, 'malformed story is not applied');
+assert.equal(Recovery.planWelcomeRecovery({ t: 'w', rev: 8, w: [], s: story }, 8).restoreWorld, false, 'array is not accepted as world snapshot');
+assert.equal(Recovery.planWelcomeRecovery({ t: 'w', rev: 8, w: world, s: null }, 8).restoreStory, false, 'missing story does not erase active local story');
+assert.equal(Recovery.validStory({ ...story, r: Array(17).fill(0) }), false, 'oversized discovery array rejected');
+assert.equal(Recovery.validStory({ ...story, H: 100 }), false, 'out-of-range heading rejected');
+
+assert.ok(startup.indexOf("'./js/vessel-session-recovery-core.js?v=f1173-session-recovery'") < startup.indexOf("'./js/raft.js?v=f1175-2-cache-bust-fix'"), 'session recovery policy loads before gameplay');
+assert.match(html, /startup-auth\.js\?v=f1175-2-cache-bust-fix/, 'browser bootstrap cache key refreshed');
+assert.match(client, /const recovery=window\.RAFT_SESSION_RECOVERY\?\.planWelcomeRecovery\(m,previousWorldRevision\)/, 'active session consumes canonical welcome recovery plan');
+assert.match(client, /if\(recovery\.restoreWorld\)applyWorld\(m\.w\);if\(recovery\.restoreStory\)\{applyStory\(m\.s\);saveGame\(true\)\}/, 'reconnect reapplies server world, vessel state and persists local mirror');
+assert.match(client, /function applyWorld\(w\)[\s\S]*return true\}catch\(e\)\{console\.error\(e\);return false\}\}/, 'world reconciliation reports whether snapshot restoration succeeded');
+assert.match(server, /o\.replaced = true; o\.s\.destroy\(\)/, 'superseded same-account connection is marked before destroy');
+assert.match(server, /function getHost\(\) \{ return \[\.\.\.cl\.values\(\)\]\.find\(o => o\.j && !o\.replaced\) \|\| null; \}/, 'replaced connection cannot remain vessel host during reconnect race');
+assert.ok(pkg.scripts.test.includes('raft-f1173-session-recovery-integration.test.js'), 'server reconnect integration is part of the registered test suite');
+console.log('raft-f1173-session-recovery: PASS (18 assertions; welcome validation, same-revision dynamic recovery, canonical world/story reapply, cache and host replacement safeguards)');

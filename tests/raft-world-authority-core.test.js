@@ -108,6 +108,24 @@ world = World.advanceWorld(world, 1).world;
 assert.equal(txWorld('collectProcess', { propId: purifierId }).ok, true);
 assert.equal(Inventory.count(ledger.state, 'air'), 1);
 
+// Engine refuelling is a server-owned inventory/world transaction with a fixed cost and output.
+const engineWorld = { cells: ['0,0'], props: [prop(26, 0, 1, { fuel: 20 })] };
+const engineInventory = stateFrom({ bahanbakar: 4 });
+const engineRefuel = World.applyPropAction(engineWorld, engineInventory,
+  { action: 'refuelEngine', propId: propId(26, 0, 1), fuel: 999999 }, { canUseProp: () => true, capacity: 5000 });
+assert.equal(engineRefuel.ok, true, 'server accepts refuelling for the real engine prop');
+assert.equal(World.getProp(engineRefuel.world, propId(26, 0, 1)).fuel, 100, 'server adds exactly 80 seconds regardless of forged client amount');
+assert.equal(Inventory.count(engineRefuel.inventoryState, 'bahanbakar'), 2, 'server consumes exactly two bahan bakar');
+const insufficientFuel = World.applyPropAction(engineWorld, stateFrom({ bahanbakar: 1 }),
+  { action: 'refuelEngine', propId: propId(26, 0, 1) }, { canUseProp: () => true });
+assert.equal(insufficientFuel.ok, false, 'refuelling without two fuel items is rejected');
+const fullEngine = World.applyPropAction({ cells: ['0,0'], props: [prop(26, 0, 1, { fuel: 7200 })] }, engineInventory,
+  { action: 'refuelEngine', propId: propId(26, 0, 1) }, { canUseProp: () => true });
+assert.equal(fullEngine.ok, false, 'server rejects refuelling a full tank');
+const wrongStation = World.applyPropAction(engineWorld, engineInventory,
+  { action: 'refuelEngine', propId: propId(11, 1, 0) }, { canUseProp: () => true });
+assert.equal(wrongStation.ok, false, 'ordinary stations cannot be used as engines');
+
 // Storage transfers are atomic, capacity/type-limited and use the same ledger.
 const chestId = propId(13, 1, -1);
 const beforeDeposit = Inventory.count(ledger.state, 'kayu');

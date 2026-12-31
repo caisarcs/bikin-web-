@@ -23,7 +23,7 @@ const startup = fs.readFileSync('game/raft/js/startup-auth.js', 'utf8');
 const raft = fs.readFileSync('game/raft/js/raft.js', 'utf8');
 const assets = fs.readFileSync('game/raft/js/tree-asset-forest.js', 'utf8');
 const stream = fs.readFileSync('game/raft/js/open-world-streaming-core.js', 'utf8');
-assert.ok(startup.indexOf('./js/render-lod-core.js?v=f1158-adaptive-world-render') < startup.indexOf('./js/raft.js?v=f1168-directional-vessel-visuals'), 'adaptive render budget loads before gameplay');
+assert.ok(startup.indexOf('./js/render-lod-core.js?v=f1158-adaptive-world-render') < startup.indexOf('./js/raft.js?v=f1175-2-cache-bust-fix'), 'adaptive render budget loads before gameplay');
 assert.ok(startup.includes('./js/tree-asset-forest.js?v=f1160-batched-instance-lod'), 'asset forest cache key is refreshed');
 assert.match(raft, /RLOD\?\.budget\?\.\(ROE\?\.state\?\.\(\)\.tier,COARSE\)/, 'tree and shadow work use the adaptive profile');
 assert.match(raft, /inFrustum=inRange&&\(!RLOD\|\|RLOD\.pointVisible\(cx,cy\+5,cz,state\.radius\+16,now\)\)/, 'tree chunks are culled as a single conservative sphere before per-tree work');

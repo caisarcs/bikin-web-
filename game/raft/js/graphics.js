@@ -36,10 +36,16 @@
       const precision = gl && gl.getShaderPrecisionFormat && gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT);
       if (precision) fragmentHighp = Number(precision.precision) > 0 && Number(precision.rangeMax) > 0;
     } catch (_) { fragmentHighp = null; }
-    let webgl2 = null;
+    let webgl2 = null, gpuRenderer = '';
     try { webgl2 = !!(gl && typeof gl.texStorage2D === 'function' && typeof gl.createVertexArray === 'function'); } catch (_) { webgl2 = null; }
+    // Optional local-only renderer hint; never transmitted or persisted. If the
+    // browser masks this extension, capability-based mobile budgeting remains.
+    try {
+      const debugInfo = gl && gl.getExtension && gl.getExtension('WEBGL_debug_renderer_info');
+      if (debugInfo && gl.getParameter) gpuRenderer = String(gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL) || '').slice(0, 160);
+    } catch (_) { gpuRenderer = ''; }
     return {
-      deviceMemory: n.deviceMemory, hardwareConcurrency: n.hardwareConcurrency,
+      gpuRenderer, deviceMemory: n.deviceMemory, hardwareConcurrency: n.hardwareConcurrency,
       maxTextureSize: parameter('MAX_TEXTURE_SIZE'), maxRenderbufferSize: parameter('MAX_RENDERBUFFER_SIZE'),
       maxTextureImageUnits: parameter('MAX_TEXTURE_IMAGE_UNITS'), maxCombinedTextureImageUnits: parameter('MAX_COMBINED_TEXTURE_IMAGE_UNITS'),
       maxVertexTextureImageUnits: parameter('MAX_VERTEX_TEXTURE_IMAGE_UNITS'), maxSamples: parameter('MAX_SAMPLES'),
@@ -230,7 +236,10 @@
     const T = ctx.T;
     waterUniforms = {
       raftWaterTime: { value: 0 },
-      raftWaterFoamStrength: { value: coarse() ? .38 : .72 }
+      raftWaterFoamStrength: { value: coarse() ? .34 : .68 },
+      raftWaterWindStrength: { value: 1 },
+      raftWaterSunColor: { value: new T.Color(0xffe0ba) },
+      raftWaterSunEnergy: { value: .55 }
     };
     const previousCompile = material.onBeforeCompile;
     const previousKey = typeof material.customProgramCacheKey === 'function' ? material.customProgramCacheKey.bind(material) : null;
@@ -238,7 +247,7 @@
       if (typeof previousCompile === 'function') previousCompile.call(this, shader, renderer);
       if (!Core.patchWaterSurfaceShader(shader, waterUniforms) && window.console && console.warn) console.warn('[RAFT] Shader permukaan air tidak kompatibel; memakai material dasar.');
     };
-    material.customProgramCacheKey = () => 'raft-water-surface-v1' + (previousKey ? previousKey() : '');
+    material.customProgramCacheKey = () => 'raft-water-surface-v2' + (previousKey ? previousKey() : '');
     material.userData.raftWaterSurfaceUniforms = waterUniforms;
     material.userData.raftWaterSurfaceInstalled = true;
     material.needsUpdate = true;
@@ -501,10 +510,24 @@
   }
   const gate = now => limiter.pass(now);
   function frame(now) {
-    if (waterUniforms) waterUniforms.raftWaterTime.value = now * .001;
+    if (waterUniforms) {
+      waterUniforms.raftWaterTime.value = now * .001;
+      if (ctx && ctx.sun) {
+        if (ctx.sun.color && waterUniforms.raftWaterSunColor.value.copy) waterUniforms.raftWaterSunColor.value.copy(ctx.sun.color);
+        waterUniforms.raftWaterSunEnergy.value = Math.max(0, Math.min(1.25, (Number(ctx.sun.intensity) || 0) / 1.68));
+      }
+      if (ctx && typeof ctx.wind === 'function') {
+        try { const wind = Number(ctx.wind()); waterUniforms.raftWaterWindStrength.value = Number.isFinite(wind) ? Math.max(.65, Math.min(2, wind)) : 1; } catch (_) { waterUniforms.raftWaterWindStrength.value = 1; }
+      }
+    }
     if (softboxRig && ctx && ctx.sun) softboxRig.update(ctx.sun);
     if (!ctx || !cur.adaptiveResolution) { adaptive.idle(); return; }
-    const r = adaptive.sample(now, { pr: PR, cap, floor: Core.adaptiveFloor(cap, coarse(), window.devicePixelRatio || 1, gpuBudget), target: Core.adaptiveTarget(cfg.fps) });
+    const perf = window.RAFT_PERF_STATS || null, gpu = perf && perf.gpuMs;
+    const r = adaptive.sample(now, {
+      pr: PR, cap, floor: Core.adaptiveFloor(cap, coarse(), window.devicePixelRatio || 1, gpuBudget),
+      target: Core.adaptiveTarget(cfg.fps), gpuTimerAvailable: !!(perf && perf.gpuTimerAvailable),
+      gpuP95: gpu && gpu.p95, gpuSamples: gpu && gpu.samples
+    });
     if (r) { PR = r.pr; ctx.R.setPixelRatio(PR); ctx.R.setSize(innerWidth, innerHeight); }
   }
   const idle = () => adaptive.idle();
@@ -557,7 +580,7 @@
     h += '<div style="opacity:.8;font-size:13px;margin-top:8px">Preset grafis</div>' + Core.PRESET_IDS.map(id => '<button data-p="' + id + '" style="' + BS + (current === id ? ON : OFF) + '">' + Core.PRESET_LABEL[id] + '</button>').join('');
     h += '<div style="opacity:.65;font-size:12px;margin:2px 4px">Memilih preset grafis akan mengaktifkan Manual.</div>';
     const nativeDpr = window.devicePixelRatio || 1;
-    h += '<div style="opacity:.65;font-size:12px;margin:2px 4px">Resolusi aktif ' + Math.round(PR / nativeDpr * 100) + '% dari native (' + PR.toFixed(2) + '× DPR).</div>' + (coarse() ? '<div style="opacity:.72;font-size:12px;margin:3px 4px">Proteksi GPU mobile: ' + gpuBudget.label + ' · refleksi maks ' + gpuBudget.maxReflectionLevel + ' · shadow maks ' + Core.SHADOW[gpuBudget.maxShadowQuality].size + ' · DPR tidak melebihi native.</div>' : '');
+    h += '<div style="opacity:.65;font-size:12px;margin:2px 4px">Resolusi aktif ' + Math.round(PR / nativeDpr * 100) + '% dari native (' + PR.toFixed(2) + '× DPR).</div>' + (coarse() ? '<div style="opacity:.72;font-size:12px;margin:3px 4px">Proteksi GPU mobile: ' + gpuBudget.label + ' · refleksi maks ' + gpuBudget.maxReflectionLevel + ' · shadow maks ' + Core.SHADOW[gpuBudget.maxShadowQuality].size + ' · DPR tidak melebihi native · profil ' + (gpuBudget.gpuFamily || 'generic') + '.</div>' : '');
     h += '<div style="opacity:.8;font-size:13px;margin-top:8px">Jarak render dunia</div>' + ROW('Jarak maksimum', RNG('renderDistance', { min: 100, max: 4800, step: 20 }, cfg.renderDistance)) + '<div style="opacity:.65;font-size:11px;margin:2px 4px">100–4800 unit. Objek di luar jarak atau arah kamera tidak digambar; LOD, culling, dan animasi bertahap tetap aktif.</div>' + '<div style="opacity:.8;font-size:13px">Batas FPS</div>' + Core.FPS_OPTIONS.map(f => '<button data-f="' + f + '" style="' + BS + (cfg.fps === f ? ON : OFF) + ';padding:9px 11px">' + (f || 'Bebas') + '</button>').join('');
     if (current === 'custom') {
       const c = cfg.custom;

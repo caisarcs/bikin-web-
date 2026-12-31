@@ -29,7 +29,7 @@ assert.equal(sharedMaterial.disposed, 0, 'material bersama tetap hidup');
 assert.equal(uniqueMaterial.disposed, 1, 'material khusus objek ikut dibersihkan');
 assert.match(html, /startup-auth\.js/, 'modul gameplay menunggu gerbang autentikasi');
 const moduleOrder = Array.from(startup.matchAll(/[\"'](\.\/js\/[^\"']+|\.\/assets\/vendor\/[^\"']+|\.\/shaders\/[^\"']+)[\"']/g), m => m[1]);
-assert.ok(moduleOrder.indexOf('./js/demolition-core.js') < moduleOrder.indexOf('./js/raft.js?v=f1168-directional-vessel-visuals'), 'helper bongkar dimuat sebelum gameplay');
+assert.ok(moduleOrder.indexOf('./js/demolition-core.js') < moduleOrder.indexOf('./js/raft.js?v=f1175-2-cache-bust-fix'), 'helper bongkar dimuat sebelum gameplay');
 assert.match(source, /demolitionMode/,
   'gameplay punya state mode bongkar');
 assert.match(source, /document\.querySelectorAll\('#bb button\[data-i\]'\)/,

@@ -12,7 +12,7 @@ const raft=fs.readFileSync('game/raft/js/raft.js','utf8');
 const graphics=fs.readFileSync('game/raft/js/graphics.js','utf8');
 const preloader=fs.readFileSync('game/raft/js/shader-preloader.js','utf8');
 const lod=fs.readFileSync('game/raft/js/render-lod-core.js','utf8');
-assert.ok(startup.indexOf("'./js/render-lod-core.js?v=f1158-adaptive-world-render'")<startup.indexOf("'./js/raft.js?v=f1168-directional-vessel-visuals'"),'LOD core loaded before runtime');
+assert.ok(startup.indexOf("'./js/render-lod-core.js?v=f1158-adaptive-world-render'")<startup.indexOf("'./js/raft.js?v=f1175-2-cache-bust-fix'"),'LOD core loaded before runtime');
 assert.match(graphics,/setRenderDistance|clampRenderDistance|data-k="renderDistance/,'render distance control and API are restored');
 assert.match(graphics,/ctx\.S\.fog\.density = Math\.max\(\.000055, \.30 \/ cfg\.renderDistance\)/,'graphics settings use the softened render-distance fog curve');
 assert.match(graphics,/FX\.rf = cur\.reflection \| 0/,'planar reflection follows the selected graphics preset');

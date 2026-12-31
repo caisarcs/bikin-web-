@@ -36,13 +36,15 @@ assert.equal(Object.hasOwn(incoming[0], 'job'), false, 'input tidak dimutasi');
 assert.equal(Object.hasOwn(merged[0], 'job'), false, 'field yang tidak diketahui tidak ditambahkan');
 assert.equal(existing[0].storage.kayu, 8, 'data existing tidak dimutasi');
 assert.deepEqual(WORLD.mergeMissingProps([], existing), []);
-assert.match(raftSource, /const hs=\(\)=>\{const w=wsn\(\);w\.props=\(w\.props\|\|\[\]\)\.map\(p=>\{const q=\{\.\.\.p\};for\(const key of \['storage','crop','job','dryJob','cook','tank'\]\)delete q\[key\];return q\}\);return RAFT_WORLD_STATE\.signature\(w\)\}/, 'hash snapshot mengecualikan timer dan state item yang dikuasai server agar tidak memicu broadcast rakit berulang');
+const engineMerged = WORLD.mergeMissingProps([{ t: 26, x: 1, z: 0 }], [{ t: 26, x: 1, z: 0, fuel: 123 }]);
+assert.equal(engineMerged[0].fuel, 123, 'legacy snapshot keeps server-owned engine fuel only when the incoming field is absent');
+assert.match(raftSource, /const hs=\(\)=>\{const w=wsn\(\);w\.props=\(w\.props\|\|\[\]\)\.map\(p=>\{const q=\{\.\.\.p\};for\(const key of \['storage','crop','job','dryJob','cook','tank','fuel'\]\)delete q\[key\];return q\}\);return RAFT_WORLD_STATE\.signature\(w\)\}/, 'hash snapshot mengecualikan timer dan state item yang dikuasai server agar tidak memicu broadcast rakit berulang');
 assert.match(raftSource, /w\.props=RAFT_WORLD_STATE\.mergeMissingProps\(w\.props\|\|\[\],props\)/, 'snapshot remote diperlakukan sebagai sumber utama');
 assert.doesNotMatch(raftSource, /if\(o\[k\]!==undefined\)p\[k\]=o\[k\]/, 'state lokal lama tidak menimpa state server');
 assert.match(raftHtml, /startup-auth\.js/, 'bootstrap auth mengendalikan urutan modul');
 const moduleOrder = Array.from(startup.matchAll(/[\"'](\.\/js\/[^\"']+|\.\/assets\/vendor\/[^\"']+|\.\/shaders\/[^\"']+)[\"']/g), m => m[1]);
-assert.ok(moduleOrder.indexOf('./js/world-state-core.js') < moduleOrder.indexOf('./js/raft.js?v=f1168-directional-vessel-visuals'), 'helper dimuat sebelum gameplay');
+assert.ok(moduleOrder.indexOf('./js/world-state-core.js') < moduleOrder.indexOf('./js/raft.js?v=f1175-2-cache-bust-fix'), 'helper dimuat sebelum gameplay');
 
 assert.match(raftSource, /decks:\[\.\.\.decks\]/, 'save dunia menyimpan dek lantai dua');
 assert.match(raftSource, /level:p\.level\|\|0/, 'save dunia menyimpan level bangunan');
-console.log('world-state-core: 16 pemeriksaan lulus');
+console.log('world-state-core: 17 pemeriksaan lulus');

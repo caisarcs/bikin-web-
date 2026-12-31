@@ -5,13 +5,14 @@ const Core=window.RAFT_DEATH_CORE,Hazard=window.RAFT_HAZARD_CORE;
 if(!Core)throw new Error('RAFT_DEATH_CORE belum dimuat');
 if(!Hazard)throw new Error('RAFT_HAZARD_CORE belum dimuat');
 const KEY='rakit_survival_death_drops_v1',visuals=new Map();
-let localDrops=[],deathHandled=false,deathToastTimer=0,nearId=null,lastPoisonAt=0;
+let localDrops=[],deathHandled=false,deathToastTimer=0,nearId=null,lastPoisonAt=0,persistedSignature='';
 const panel=document.createElement('button');
 panel.id='raftDeathChestAction';panel.type='button';panel.textContent='📦 Ambil isi peti kematian';
 panel.style.cssText='position:fixed;left:50%;bottom:calc(142px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:100005;display:none;padding:12px 16px;border:1px solid #d6b36a;border-radius:12px;background:#243b32;color:#fff;font:700 14px system-ui;box-shadow:0 6px 24px #0008;max-width:90vw';
 document.body.appendChild(panel);
-function persist(){try{localStorage.setItem(KEY,JSON.stringify(Core.expireDrops(localDrops)))}catch(e){console.warn('[F10.2] Gagal menyimpan peti lokal:',e)}}
-function readLocal(){try{const d=JSON.parse(localStorage.getItem(KEY)||'[]');localDrops=Core.expireDrops(d)}catch(_){localDrops=[]}}
+function persistenceSignature(drops){return JSON.stringify(Core.expireDrops(drops).map(drop=>{if(!drop.attachment)return drop;const stable={...drop};delete stable.x;delete stable.y;delete stable.z;return stable}))}
+function persist(){try{const clean=Core.expireDrops(localDrops),signature=persistenceSignature(clean);if(signature===persistedSignature)return;localStorage.setItem(KEY,JSON.stringify(clean));persistedSignature=signature}catch(e){console.warn('[F10.2] Gagal menyimpan peti lokal:',e)}}
+function readLocal(){try{const d=JSON.parse(localStorage.getItem(KEY)||'[]');localDrops=Core.expireDrops(d);persistedSignature=persistenceSignature(localDrops)}catch(_){localDrops=[];persistedSignature='[]'}}
 function currentIsland(){
   if(window.RAFT_EXPLORATION&&typeof window.RAFT_EXPLORATION.getIsland==='function'){
     const i=window.RAFT_EXPLORATION.getIsland();if(Number.isInteger(i)&&i>=0)return i;
@@ -21,13 +22,14 @@ function currentIsland(){
   return -1;
 }
 function dropPosition(drop){
+  if(drop.attachment?.type==='vessel'&&window.RAFT_VESSEL_FRAME?.toWorld){const q=window.RAFT_VESSEL_FRAME.toWorld(drop.attachment);return {parent:S,x:q.x,y:Math.max(1.1,q.y||1.1),z:q.z,wx:q.x,wz:q.z}}
   if(drop.island>=0){const q=window.ISX?.[drop.island];if(!q?.g)return null;return {parent:q.g,x:drop.x,y:Math.max(1.68,drop.y||1.68),z:drop.z,wx:q.g.position.x+drop.x,wz:q.g.position.z+drop.z}}
   return {parent:S,x:drop.x,y:Math.max(1.1,drop.y||1.1),z:drop.z,wx:drop.x,wz:drop.z};
 }
 function destroyVisual(id){const g=visuals.get(id);if(!g)return;g.parent?.remove(g);g.traverse(o=>{o.geometry?.dispose?.();if(Array.isArray(o.material))o.material.forEach(m=>m.dispose?.());else o.material?.dispose?.()});visuals.delete(id)}
 function drawDrop(drop){
   if(!Core.validDrop(drop))return;const pos=dropPosition(drop);if(!pos)return;
-  destroyVisual(drop.id);
+  const existing=visuals.get(drop.id);if(existing){if(existing.parent!==pos.parent)pos.parent.add(existing);existing.position.set(pos.x,pos.y,pos.z);return;}
   const g=new T.Group(),wood=new T.MeshStandardMaterial({color:0x80522e,roughness:.9}),dark=new T.MeshStandardMaterial({color:0x3b281c,roughness:.9}),metal=new T.MeshStandardMaterial({color:0xb5a36c,metalness:.55,roughness:.45});
   const add=(geo,mat,x,y,z)=>{const m=new T.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;g.add(m)};
   add(new T.BoxGeometry(.88,.5,.7),wood,0,.28,0);add(new T.BoxGeometry(.94,.12,.76),dark,0,.58,0);add(new T.BoxGeometry(.08,.32,.08),metal,-.32,.28,.37);add(new T.BoxGeometry(.08,.32,.08),metal,.32,.28,.37);add(new T.BoxGeometry(.12,.12,.04),metal,0,.48,.39);
@@ -36,8 +38,8 @@ function drawDrop(drop){
 function allDrops(){return [...localDrops]}
 function addLocal(drop){if(!Core.validDrop(drop))return false;localDrops=Core.expireDrops([...localDrops.filter(d=>d.id!==drop.id),drop]);drawDrop(drop);persist();return true}
 function syncServerDrops(drops){
-  for(const id of [...visuals.keys()])destroyVisual(id);
   localDrops=Core.expireDrops(Array.isArray(drops)?drops:[]);
+  const keep=new Set(localDrops.map(drop=>drop.id));for(const id of [...visuals.keys()])if(!keep.has(id))destroyVisual(id);
   localDrops.forEach(drawDrop);persist();
 }
 function removeDrop(id){localDrops=localDrops.filter(d=>d.id!==id);destroyVisual(id);persist();if(nearId===id)nearId=null}
@@ -62,7 +64,9 @@ function playerDeath(){
   if(!sentToServer&&Object.keys(contents).length){
     const id='local_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,9);
     const pos=island>=0?{x:P.p.x-window.ISX[island].g.position.x,z:P.p.z-window.ISX[island].g.position.z}:{x:P.p.x,z:P.p.z};
-    const drop=Core.createDrop({id,owner:'Penyintas',items:contents,x:pos.x,y:P.p.y,z:pos.z,island,now:Date.now()});if(drop)addLocal(drop);
+    const frame=window.RAFT_VESSEL_FRAME,local= island<0&&frame?.isOnDeck?.(P.p)?frame.toLocal(P.p):null;
+    const attachment=local?{type:'vessel',version:1,x:local.x,y:local.y,z:local.z}:undefined;
+    const drop=Core.createDrop({id,owner:'Penyintas',items:contents,x:pos.x,y:P.p.y,z:pos.z,island,attachment,now:Date.now()});if(drop)addLocal(drop);
   }
   Object.keys(inv).forEach(k=>inv[k]=0);
   st.hp=0;saveGame(true);ui();
@@ -103,7 +107,7 @@ function tick(){
   const valid=Core.expireDrops(localDrops,now),validIds=new Set(valid.map(d=>d.id));
   for(const id of [...visuals.keys()])if(!validIds.has(id))destroyVisual(id);
   if(valid.length!==localDrops.length){localDrops=valid;persist()}
-  for(const d of localDrops)if(!visuals.has(d.id))drawDrop(d);
+  for(const d of localDrops){if(!visuals.has(d.id))drawDrop(d);else if(d.attachment?.type==='vessel'){const pos=dropPosition(d),g=visuals.get(d.id);if(pos&&g)g.position.set(pos.x,pos.y,pos.z)}}
   const d=started&&!menu&&!paused?nearDrop():null;
   if(d){nearId=d.id;const left=Math.max(0,Math.ceil((d.expiresAt-now)/60000));panel.textContent=`📦 Ambil isi peti (${Object.keys(d.items).length} jenis · ${left} menit)`;panel.style.display='block'}
   else{nearId=null;panel.style.display='none';panel.disabled=false;panel.textContent='📦 Ambil isi peti kematian'}

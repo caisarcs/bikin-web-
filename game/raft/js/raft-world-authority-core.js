@@ -4,6 +4,7 @@ const Catalogue = require('./items.js');
 const Inventory = require('./item-inventory-core.js');
 const ItemSystem = require('./item-system-core.js');
 const IslandWorld = require('./island-world-core.js');
+const VesselEngine = require('./vessel-engine-authority-core.js');
 
 const BUILD_COSTS = Object.freeze([
   { kayu: 2, plastik: 1 },
@@ -143,6 +144,20 @@ function applyPropAction(snapshot, inventoryState, request, context = {}) {
       if (prop.t !== 10 || prop.cook) result = { ok: false, reason: 'Pemurni sedang digunakan.' };
       else { const paid = consume({ airAsin: 1, kayu: 1 }); if (!paid.ok) result = paid; else { prop.cook = { out: 'air', name: 'Pemurnian', remaining: 30, total: 30, ownerUid: context.uid || '' }; result = { ok: true }; } }
     } else result = { ok: false, reason: 'Jenis proses tidak didukung.' };
+  } else if (request.action === 'refuelEngine') {
+    const currentFuel = Number.isFinite(prop.fuel) ? Math.max(0, Math.min(VesselEngine.FUEL_CAPACITY, prop.fuel)) : 0;
+    const capacity = VesselEngine.FUEL_CAPACITY;
+    if (prop.t !== 26) result = { ok: false, reason: 'Objek ini bukan mesin kapal.' };
+    else if (currentFuel >= capacity) result = { ok: false, reason: 'Tangki mesin sudah penuh.' };
+    else {
+      const paid = consume({ bahanbakar: VesselEngine.REFUEL_ITEM_COST });
+      if (!paid.ok) result = paid;
+      else {
+        prop.fuel = Math.min(capacity, currentFuel + VesselEngine.REFUEL_AMOUNT);
+        extra.fuel = prop.fuel;
+        result = { ok: true };
+      }
+    }
   } else if (request.action === 'collectProcess') {
     const field = prop.cook ? 'cook' : prop.job ? 'job' : prop.dryJob ? 'dryJob' : null;
     const job = field && prop[field];

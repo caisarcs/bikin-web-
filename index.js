@@ -27,6 +27,10 @@ require('./game/raft/js/item-recipes-core.js');
 const ItemTransactions = require('./game/raft/js/item-transaction-core.js');
 const ItemDrops = require('./game/raft/js/item-drop-core.js');
 const ItemDropVisibility = require('./game/raft/js/item-drop-visibility-core.js');
+const VesselAttachment = require('./game/raft/js/vessel-attachment-core.js');
+const VesselCoordinates = require('./game/raft/js/vessel-coordinate-core.js');
+const VesselEngineAuthority = require('./game/raft/js/vessel-engine-authority-core.js');
+const VesselSimulation = require('./game/raft/js/vessel-simulation-core.js');
 const WorldAuthority = require('./game/raft/js/raft-world-authority-core.js');
 const SharkTargets = require('./game/raft/js/shark-target-core.js');
 const SharkMotion = require('./game/raft/js/shark-motion-core.js');
@@ -152,9 +156,23 @@ function addRewards(profile, rewards, uid) {
   syncInventoryProfile(profile, ledger);
   return { ok: true, ledger };
 }
+function vesselLocalPlayerPosition(c) {
+  if (!world.w || !c || !Number.isFinite(c.x) || !Number.isFinite(c.z)) return null;
+  const current = VesselAttachment.frameFor(world.w, Number.isFinite(world.s?.H) ? world.s.H : 0);
+  if (!current) return null;
+  const local = VesselCoordinates.worldToLocal({ x: c.x, z: c.z }, current.frame);
+  return { x: local.x + current.center.x, z: local.z + current.center.z };
+}
 function playerDropPosition(c) {
   const island = c.il && Date.now() - c.il.t <= 1500 ? c.il.i : -1;
-  return { x: island >= 0 ? c.il.x : c.x, y: Math.max(-20, Math.min(20, Number(c.y) || 1)), z: island >= 0 ? c.il.z : c.z, island, floating: island < 0 && c.safeSurface !== true };
+  const position = { x: island >= 0 ? c.il.x : c.x, y: Math.max(-20, Math.min(20, Number(c.y) || 1)), z: island >= 0 ? c.il.z : c.z, island };
+  // The server derives vessel-local attachment from its accepted player position,
+  // the current validated raft footprint, and the server-owned sailing heading.
+  if (island < 0 && world.w && Number.isFinite(position.x) && Number.isFinite(position.y) && Number.isFinite(position.z)) {
+    const attachment = VesselAttachment.createAttachment(world.w, world.s?.H || 0, position);
+    if (attachment) return { ...position, floating: false, attachment };
+  }
+  return { ...position, floating: island < 0 && c.safeSurface !== true };
 }
 function sanitiseItemGear(gear, state) {
   const next = gear && typeof gear === 'object' && !Array.isArray(gear) ? { ...gear } : {};
@@ -481,6 +499,7 @@ let shuttingDown = false;
 function shutdown() {
   if (shuttingDown) return;
   shuttingDown = true;
+  if (vesselTickTimer) clearInterval(vesselTickTimer);
   if (typeof mons !== 'undefined') persistFauna();
   const persisted = flush();
   for (const client of cl.values()) client.s.destroy();
@@ -506,8 +525,17 @@ function controlFrame(opcode, payload = Buffer.alloc(0)) {
 const ok = c => !c.s.destroyed && c.s.writableLength < 2e6;
 const tx = (c, o) => { if (ok(c)) c.s.write(frame(JSON.stringify(o))); };
 const bc = (o, ex) => { const f = frame(JSON.stringify(o)); cl.forEach(c => { if (c !== ex && c.j && ok(c)) c.s.write(f); }); };
-function clientItemDropSnapshot(client, now = Date.now()) { return ItemDropVisibility.selectForClient(world.itemDrops, client, now, 82, 48); }
-function sendItemDropNearby(drop, now = Date.now()) { for (const client of cl.values()) if (client.j && ItemDropVisibility.isVisibleToClient(drop, client, now, 90)) tx(client, { t: 'ID', drop }); }
+function resolveVesselDrop(drop) { return VesselAttachment.resolveDrop(drop, world.w, world.s?.H || 0) || { ...drop }; }
+function clientItemDropSnapshot(client, now = Date.now()) {
+  const projected = world.itemDrops.map(resolveVesselDrop).filter(Boolean);
+  return ItemDropVisibility.selectForClient(projected, client, now, 82, 48);
+}
+function deathDropSnapshot() { return world.deaths.map(resolveVesselDrop).filter(Boolean); }
+function sendItemDropNearby(drop, now = Date.now()) {
+  const projected = resolveVesselDrop(drop);
+  if (!projected) return;
+  for (const client of cl.values()) if (client.j && ItemDropVisibility.isVisibleToClient(projected, client, now, 90)) tx(client, { t: 'ID', drop: projected });
+}
 
 server.on('upgrade', (req, s) => {
   const k = req.headers['sec-websocket-key'], token = ck(req.headers.cookie).raft_session;
@@ -525,7 +553,7 @@ server.on('upgrade', (req, s) => {
     || !connectionTokens.includes('upgrade') || !okId(uid)) return s.destroy();
   s.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' +
     crypto.createHash('sha1').update(k + GUID).digest('base64') + '\r\n\r\n');
-  const c = { id: nid++, uid, username: account.username, role: account.role, s, buf: Buffer.alloc(0), frameState: { chunks: null, bytes: 0, fragments: 0 }, alive: 1, j: 0, n: '', x: 0, y: 0, z: 0, r: 0, safeSurface: false, il: null, lastIsland: -1, lastIslandAt: 0, lp: 0, lh: 0, rl: Object.create(null), msgWindowAt: 0, msgCount: 0 };
+  const c = { id: nid++, uid, username: account.username, role: account.role, s, replaced: false, buf: Buffer.alloc(0), frameState: { chunks: null, bytes: 0, fragments: 0 }, alive: 1, j: 0, n: '', x: 0, y: 0, z: 0, r: 0, safeSurface: false, il: null, lastIsland: -1, lastIslandAt: 0, lp: 0, lh: 0, rl: Object.create(null), msgWindowAt: 0, msgCount: 0 };
   cl.set(c.id, c); s.setNoDelay(true);
   s.on('data', d => onData(c, d)); s.on('error', () => {});
   s.on('close', () => { cl.delete(c.id); if (c.j) {
@@ -553,20 +581,24 @@ function join(c, m) {
   const p = players[c.uid];
   if (!p || !c.username) return tx(c, { t: 'e', m: 'Profil akun belum siap. Muat ulang halaman.' });
   p.n = c.username;
-  cl.forEach(o => { if (o.uid === c.uid && o !== c) o.s.destroy(); }); // satu akun = satu sesi
+  cl.forEach(o => { if (o.uid === c.uid && o !== c) {
+    // Mark the superseded connection before closing it so it cannot briefly remain the vessel host.
+    if (getHost() === o) { vesselInput = null; vesselInputHostId = 0; lastVesselHostId = 0; }
+    o.replaced = true; o.s.destroy();
+  } }); // satu akun = satu sesi
   if ([...cl.values()].filter(o => o.j && o.uid !== c.uid).length >= MAXP) return tx(c, { t: 'e', m: 'Server penuh.' });
   c.n = c.username; c.j = 1;
   const ledger = p.me ? inventoryLedger(c.uid, p) : null;
   if (ledger) syncInventoryProfile(p, ledger);
   tx(c, { t: 'w', id: c.id, n: c.n, role: c.role, isAdmin: c.role === 'admin', host: getHost() ? getHost().id : c.id, me: p.me,
     inventoryState: ledger ? ledger.state : null, w: world.w, rev: world.rev, s: world.s, e: world.e, proceduralCaches: world.proceduralCaches, itemDrops: clientItemDropSnapshot(c),
-    harvestedTrees: world.harvestedTrees, harvestedFlora: world.harvestedFlora, deaths: world.deaths, shark: world.shark,
+    harvestedTrees: world.harvestedTrees, harvestedFlora: world.harvestedFlora, deaths: deathDropSnapshot(), shark: world.shark,
     mt: MTC, vc: [...cl.values()].filter(o => o.j && o.vc).map(o => o.id) });
   tx(c, { t: 'hi', id: c.id, n: c.n, o: [...cl.values()].filter(o => o !== c && o.j).map(o => ({ t: 'p', id: o.id, n: o.n, x: o.x, y: o.y, z: o.z, r: o.r })) });
   bc({ t: 'c', n: 'Server', m: c.n + ' bergabung.' }, c);
 }
 
-function getHost() { return [...cl.values()].find(o => o.j) || null; }
+function getHost() { return [...cl.values()].find(o => o.j && !o.replaced) || null; }
 function sendWorldCorrection(c, note = 'Snapshot rakit tertinggal; dunia disinkronkan ulang.') {
   const profile = players[c.uid];
   const ledger = profile && profile.me && isPlayerState(profile.me) ? inventoryLedger(c.uid, profile) : null;
@@ -579,8 +611,12 @@ function sendWorldCorrection(c, note = 'Snapshot rakit tertinggal; dunia disinkr
 }
 function acceptWorld(c, snapshot, payerUid = c.uid) {
   if (!world.w) {
-    // First world import preserves existing/offline raft saves; every subsequent delta is charged by the server.
-    world.w = snapshot;
+    // First world import preserves existing/offline raft saves, but server clamps each engine to its supported tank capacity.
+    const imported = JSON.parse(JSON.stringify(snapshot));
+    for (const prop of imported.props || []) if (prop && prop.t === 26) {
+      prop.fuel = Math.max(0, Math.min(VesselEngineAuthority.FUEL_CAPACITY, Number.isFinite(prop.fuel) ? prop.fuel : 0));
+    }
+    world.w = imported;
   } else {
     const payer = players[payerUid];
     if (!payer || !payer.me || !isPlayerState(payer.me)) {
@@ -628,7 +664,7 @@ function handleItemTransaction(c, request, now = Date.now()) {
     return;
   }
   const ledger = inventoryLedger(c.uid, profile);
-  const worldActions = new Set(['plantCrop', 'fertilizeCrop', 'harvestCrop', 'collectSaltWater', 'startStation', 'collectProcess', 'storageTransfer', 'chopTree', 'gatherFlora']);
+  const worldActions = new Set(['plantCrop', 'fertilizeCrop', 'harvestCrop', 'collectSaltWater', 'startStation', 'collectProcess', 'storageTransfer', 'chopTree', 'gatherFlora', 'refuelEngine']);
   const isWorldAction = worldActions.has(request.action);
   const transaction = { requestId: request.requestId, baseRevision: request.baseRevision, action: isWorldAction ? 'world' : request.action,
     worldAction: isWorldAction ? request.action : undefined, itemId: request.itemId, quantity: request.quantity, recipeId: request.recipeId, offerId: request.offerId,
@@ -649,7 +685,8 @@ function handleItemTransaction(c, request, now = Date.now()) {
   }
   let pickupDrop = null;
   if (request.action === 'pickup') {
-    pickupDrop = world.itemDrops.find(row => row.id === request.dropId) || null;
+    const storedDrop = world.itemDrops.find(row => row.id === request.dropId) || null;
+    pickupDrop = storedDrop ? resolveVesselDrop(storedDrop) : null;
     const hookPickup = request.pickupMethod === 'hook';
     const pickupRange = hookPickup ? ((profile.me.gear || {}).jangkar ? 48 : 34) : 3.5;
     // Floating drops use the actual world position, not island-local coordinates.
@@ -689,9 +726,11 @@ function handleItemTransaction(c, request, now = Date.now()) {
         }
         return WorldAuthority.applyFloraGather(world.harvestedFlora, state, txRequest, { ...common, position });
       }
+      const vesselPlayer = vesselLocalPlayerPosition(c);
       return WorldAuthority.applyPropAction(world.w, state, { ...txRequest, action: txRequest.worldAction }, {
         ...common,
-        canUseProp: prop => (!c.il || now - c.il.t > 1500) && Math.hypot(prop.x - c.x, prop.z - c.z) <= 8
+        canUseProp: prop => (!c.il || now - c.il.t > 1500) && !!vesselPlayer
+          && Math.hypot(prop.x - vesselPlayer.x, prop.z - vesselPlayer.z) <= 8
       });
     },
     commitWorld: applied => {
@@ -727,7 +766,12 @@ function handleItemTransaction(c, request, now = Date.now()) {
 }
 let activeAdminDockTarget = -1;
 let adminRouteOverrideUntil = 0;
-let lastHostVesselAt = Date.now();
+let vesselInput = null;
+let vesselInputHostId = 0;
+let lastVesselHostId = 0;
+let lastVesselTickAt = Date.now();
+let lastVesselFuelSyncAt = 0;
+let lastVesselSaveAt = Date.now();
 function clearAdminDockIfDiscovered(story) {
   if (activeAdminDockTarget < 0 || !Array.isArray(story?.r) || story.r[activeAdminDockTarget] !== 1) return false;
   activeAdminDockTarget = -1;
@@ -765,7 +809,7 @@ function msg(c, t) {
       tr: Number.isFinite(previous.tr) ? previous.tr : .5, th: Number.isFinite(previous.th) ? previous.th : 1, rv: 2 };
     activeAdminDockTarget = command.index;
     adminRouteOverrideUntil = now + 10000;
-    lastHostVesselAt = now;
+    vesselInput = null; vesselInputHostId = 0; lastVesselHostId = 0; lastVesselTickAt = now;
     world.s = next; save();
     // Target dulu agar klien tahu story berikutnya adalah perpindahan admin, bukan progres rute biasa.
     bc({ t: 'AT', i: command.index });
@@ -838,20 +882,23 @@ function msg(c, t) {
     const ledger = inventoryLedger(c.uid, player);
     const contents = DeathCore.cleanItems(ItemInventory.toLegacy(ledger.state, profile.inventory));
     if (!Object.keys(contents).length) { c.deathAt = now; profile.status = { ...profile.status, hp: 70, f: 60, w: 60, s: 100 }; save(); tx(c, { t: 'KD', ok: true, drop: null, inventory: profile.inventory, m: 'Kamu tumbang, tetapi tidak membawa item.' }); return; }
-    const island = c.il && now - c.il.t <= 1500 ? c.il.i : -1;
-    const x = island >= 0 ? c.il.x : c.x, z = island >= 0 ? c.il.z : c.z;
-    const drop = DeathCore.createDrop({ id: crypto.randomBytes(12).toString('hex'), owner: c.n, items: contents, x, y: num(m.y), z, island, now });
+    const dropPosition = playerDropPosition(c);
+    const drop = DeathCore.createDrop({ id: crypto.randomBytes(12).toString('hex'), owner: c.n, items: contents,
+      x: dropPosition.x, y: dropPosition.y, z: dropPosition.z, island: dropPosition.island, attachment: dropPosition.attachment, now });
     if (!drop) return tx(c, { t: 'KD', ok: false, m: 'Peti kematian gagal dibuat; inventaris belum diubah.' });
     c.deathAt = now; world.deaths = DeathCore.expireDrops([...world.deaths, drop], now);
     ledger.state = ItemInventory.createEmpty(ledger.state.revision + 1);
     syncInventoryProfile(player, ledger);
     profile.status = { ...profile.status, hp: 70, f: 60, w: 60, s: 100 };
-    save(); tx(c, { t: 'KD', ok: true, drop, inventory: profile.inventory, inventoryState: ledger.state, m: 'Peti kematian dibuat. Akan hilang dalam 15 menit.' });
-    bc({ t: 'GD', drop }, c);
+    save(); const projectedDrop = resolveVesselDrop(drop);
+    tx(c, { t: 'KD', ok: true, drop: projectedDrop || drop, inventory: profile.inventory, inventoryState: ledger.state, m: 'Peti kematian dibuat. Akan hilang dalam 15 menit.' });
+    bc({ t: 'GD', drop: projectedDrop || drop }, c);
   } else if (m.t === 'Y') {                            // claim death chest: server checks island, distance, TTL and inventory merge
     if (typeof m.id !== 'string') return tx(c, { t: 'YD', ok: false, m: 'ID peti tidak valid.' });
-    const drop = world.deaths.find(q => q.id === m.id);
-    if (!drop || !DeathCore.validDrop(drop, now)) { world.deaths = DeathCore.expireDrops(world.deaths, now); save(); return tx(c, { t: 'YD', ok: false, id: m.id, m: 'Peti sudah kedaluwarsa atau tidak ditemukan.' }); }
+    const storedDrop = world.deaths.find(q => q.id === m.id);
+    if (!storedDrop || !DeathCore.validDrop(storedDrop, now)) { world.deaths = DeathCore.expireDrops(world.deaths, now); save(); return tx(c, { t: 'YD', ok: false, id: m.id, m: 'Peti sudah kedaluwarsa atau tidak ditemukan.' }); }
+    const drop = resolveVesselDrop(storedDrop);
+    if (!drop) return tx(c, { t: 'YD', ok: false, id: m.id, m: 'Posisi peti pada rakit tidak dapat dipulihkan.' });
     const onIsland = !!(c.il && now - c.il.t <= 1500);
     const nearDrop = drop.island >= 0 ? (onIsland && drop.island === c.il.i && Math.hypot(drop.x - c.il.x, drop.z - c.il.z) <= 3.5)
       : (!onIsland && Math.hypot(drop.x - c.x, drop.z - c.z) <= 3.5);
@@ -990,22 +1037,27 @@ function msg(c, t) {
     // Persetujuan pemain/host tidak diperlukan. Server tetap memeriksa delta,
     // material, riset, batas struktur, dan refund berdasarkan inventaris pemilik aksi.
     acceptWorld(c, m.w, c.uid);
-  } else if (m.t === 'S') {                            // host mengatur pelayaran; semua pemain boleh melaporkan penemuan di pulau yang sedang diinjak
+  } else if (m.t === 'N') {                            // input navigasi; server menghitung gerak dan heading kapal
+    const host = getHost();
+    if (host !== c || now < adminRouteOverrideUntil) return;
+    const input = VesselSimulation.cleanInput(m.v);
+    if (!input) return;
+    const course = Object.prototype.hasOwnProperty.call(m.v, 'course') ? input.course : (vesselInputHostId === c.id ? vesselInput?.course ?? null : null);
+    vesselInput = { ...input, course, receivedAt: now };
+    vesselInputHostId = c.id;
+  } else if (m.t === 'S') {                            // metadata cerita saja; koordinat kapal tidak pernah diterima dari client
     const host = getHost();
     if (!validStory(m.s)) return;
     if (host === c) {
       if (now < adminRouteOverrideUntil && world.s) return tx(c, { t: 'S', s: world.s });
-      const elapsed = Math.max(1, now - lastHostVesselAt);
-      if (world.s && world.s.rv === 2 && !MPSEC.validVesselTravel({ ...world.s, X: Number.isFinite(world.s.X) ? world.s.X : 0 }, m.s, elapsed)) return tx(c, { t: 'S', s: world.s });
-      const s = { D: Math.max(-MPSEC.MAX_WORLD_DISTANCE, Math.min(MPSEC.MAX_WORLD_DISTANCE, m.s.D)), i: Math.max(0, Math.min(ACTIVE_ISLAND_COUNT, m.s.i)),
-        r: m.s.r.map(v => (v ? 1 : 0)), cut: Array.isArray(m.s.cut) ? [...new Set(m.s.cut)] : [],
-        X: Number.isFinite(m.s.X) ? Math.max(-MPSEC.MAX_WORLD_COURSE, Math.min(MPSEC.MAX_WORLD_COURSE, m.s.X)) : 0,
-        H: Number.isFinite(m.s.H) ? Math.max(-Math.PI, Math.min(Math.PI, m.s.H)) : 0,
-        rd: Number.isFinite(m.s.rd) ? Math.max(-1, Math.min(1, m.s.rd)) : 0,
-        tr: Number.isFinite(m.s.tr) ? Math.max(0, Math.min(1, m.s.tr)) : .5,
-        th: Number.isFinite(m.s.th) ? Math.max(0, Math.min(1, m.s.th)) : 1, rv: 2 };
-      lastHostVesselAt = now;
-      world.s = s; save(); bc({ t: 'S', s }, c); clearAdminDockIfDiscovered(s);
+      const current = world.s || { D: 0, i: 0, r: [], cut: [], X: 0, H: 0, rd: 0, tr: .5, th: 0, rv: 2 };
+      const r = Array.from({ length: Math.min(16, ACTIVE_ISLAND_COUNT) }, (_, index) => current.r?.[index] || m.s.r[index] ? 1 : 0);
+      const cut = Array.isArray(current.cut) ? current.cut.slice(0, MPSEC.MAX_TREE_CUTS) : [];
+      for (const key of m.s.cut || []) if (cut.length < MPSEC.MAX_TREE_CUTS && !cut.includes(key)) cut.push(key);
+      const next = { ...current, i: Math.max(0, Math.min(ACTIVE_ISLAND_COUNT, Math.max(current.i || 0, m.s.i || 0))), r, cut, rv: 2 };
+      if (!world.s || JSON.stringify(next.r) !== JSON.stringify(current.r || []) || JSON.stringify(next.cut) !== JSON.stringify(current.cut || []) || next.i !== current.i) {
+        world.s = next; save(); bc({ t: 'S', s: next }); clearAdminDockIfDiscovered(next);
+      }
     } else if (c.il && now - c.il.t <= 1200) {
       const islandIndex = c.il.i, current = world.s || { D: 0, i: 0, r: [], cut: [], X: 0, H: 0, rd: 0, tr: .5, th: 1 };
       const next = { D: current.D || 0, i: current.i || 0, r: current.r.slice(), cut: Array.isArray(current.cut) ? current.cut.slice() : [],
@@ -1042,6 +1094,73 @@ function msg(c, t) {
     }
   }
 }
+
+
+// ===== simulasi kapal otoritatif server (10x/detik) =====
+const STORY_REQUIRED_GEAR = Object.freeze(['', 'penerima', 'penerima', 'antena', 'antena', 'mesin', 'mesin', 'kemudi']);
+function vesselRouteBlocker(story) {
+  if (!story || story.i >= 8) return null;
+  let best = null;
+  for (let index = 0; index < Math.min(8, ACTIVE_ISLAND_COUNT); index++) {
+    if (story.r?.[index]) continue;
+    const island = IslandWorld.getIsland(index);
+    if (!island) continue;
+    const clearance = IslandWorld.dockClearance(index, island.x - (story.X || 0), 8);
+    if (clearance === null) continue;
+    const progress = Math.max(0, island.distance - clearance);
+    if (progress < story.D - .5) continue;
+    if (!best || progress < best.progress) best = { index, progress };
+  }
+  return best;
+}
+function vesselRequiresGear(story, host) {
+  if (!story || story.i >= 8) return false;
+  const required = STORY_REQUIRED_GEAR[Math.max(0, Math.min(7, story.i || 0))];
+  if (!required) return false;
+  const profile = host && players[host.uid];
+  return !profile?.me?.gear?.[required];
+}
+let vesselTickTimer = setInterval(() => {
+  const now = Date.now(), host = getHost();
+  const elapsed = Math.max(0, Math.min(250, now - lastVesselTickAt));
+  lastVesselTickAt = now;
+  if (!host || !world.s || now < adminRouteOverrideUntil || elapsed <= 0) {
+    if (!host) { vesselInput = null; vesselInputHostId = 0; lastVesselHostId = 0; }
+    return;
+  }
+  if (lastVesselHostId !== host.id) {
+    lastVesselHostId = host.id; vesselInput = null; vesselInputHostId = host.id;
+    return;
+  }
+  if (!vesselInput || vesselInputHostId !== host.id || !Number.isFinite(vesselInput.receivedAt)) return;
+  const stale = now - vesselInput.receivedAt > VesselSimulation.INPUT_STALE_MS;
+  const input = stale ? { rudder: 0, trim: Number.isFinite(world.s.tr) ? world.s.tr : .5, throttle: 0, course: null } : vesselInput;
+  const blocker = vesselRouteBlocker(world.s);
+  const docked = !!(host.il && now - host.il.t <= 1200 && world.s.r?.[host.il.i]
+    && Math.hypot(host.il.x, host.il.z) > 14 && IslandWorld.isLand(host.il.i, host.il.x, host.il.z));
+  const result = VesselSimulation.step(world.s, input, elapsed, world.w, {
+    anchored: vesselRequiresGear(world.s, host) || docked,
+    maxProgress: blocker ? blocker.progress : undefined,
+    maxCourse: MPSEC.MAX_WORLD_COURSE, maxDistance: MPSEC.MAX_WORLD_DISTANCE
+  });
+  if (!result.ok) return;
+  const previous = world.s;
+  world.s = { ...result.story, i: previous.i || 0, r: previous.r || [], cut: previous.cut || [], rv: 2 };
+  if (input.course !== null && result.targetReached && vesselInput) vesselInput = { ...vesselInput, course: null };
+  if (result.fuelUsed > 0 && result.engineId && world.w?.props) {
+    const engine = world.w.props.find(prop => prop && prop.t === 26
+      && `${prop.t}:${Number(prop.level) || 0}:${Number(prop.x).toFixed(3)}:${Number(prop.z).toFixed(3)}` === result.engineId);
+    if (engine) {
+      engine.fuel = Math.max(0, Math.min(VesselEngineAuthority.FUEL_CAPACITY, Number(result.fuelAfter) || 0));
+      if (now - lastVesselFuelSyncAt >= 500) {
+        lastVesselFuelSyncAt = now; bc({ t: 'WU', id: result.engineId, prop: engine });
+      }
+    }
+  }
+  bc({ t: 'S', s: world.s });
+  if (now - lastVesselSaveAt >= 1000) { lastVesselSaveAt = now; save(); }
+}, 100);
+vesselTickTimer.unref?.();
 
 // ===== simulasi fauna (10x/detik): AI sesuai jadwal, reproduksi dan batas populasi =====
 let faunaSaveAt = Date.now(), faunaBreedCheckAt = Date.now() + 5000;
@@ -1143,7 +1262,7 @@ setInterval(() => {
   }
 }, 100);
 
-let worldTickAt = Date.now(), worldProcessAt = worldTickAt, sharkSyncAt = 0, nextOceanLootAt = Date.now() + 9000, itemDropSyncAt = 0;
+let worldTickAt = Date.now(), worldProcessAt = worldTickAt, sharkSyncAt = 0, nextOceanLootAt = Date.now() + 9000, itemDropSyncAt = 0, deathDropSyncAt = 0;
 let sharkVelocity = { x: 0, z: 0 }, sharkTargetUid = null, oceanMotionSaveAt = 0;
 const MAX_OCEAN_DROPS = 36;
 setInterval(() => {
@@ -1164,6 +1283,12 @@ setInterval(() => {
   if (now - itemDropSyncAt >= 1000) {
     itemDropSyncAt = now;
     for (const client of connected) tx(client, { t: 'DS', drops: clientItemDropSnapshot(client, now) });
+  }
+  // Reproject deck-bound death crates from their persisted local coordinates whenever heading changes.
+  if (now - deathDropSyncAt >= 1000) {
+    deathDropSyncAt = now;
+    const drops = deathDropSnapshot();
+    if (drops.length) for (const client of connected) tx(client, { t: 'GS', drops });
   }
   const sharkTargets = active.filter(client => AdminCore.canBeAttackedByMob(client) && SharkTargets.canBeTargeted(client, world.w));
   const shark = world.shark;

@@ -1,0 +1,30 @@
+RAFT SURVIVAL — F11.75.2 PRESERVATION REPORT
+=========================================
+
+BASELINE: F11.75.1 vessel scope fix full ZIP
+
+Source tree audit:
+- Baseline existing files: 1063
+- Final project files: 1066
+- Existing baseline files missing: 0
+- Existing baseline files modified: 40
+- New files: 3
+
+Protected directory audit:
+- node_modules/: baseline 566, missing 0, changed 0, added 0
+- data/: baseline 4, missing 0, changed 0, added 0
+- backup/: baseline 115, missing 0, changed 0, added 0
+- public/: baseline 12, missing 0, changed 0, added 0
+
+Validation:
+- The HTML entrypoint uses cache key `f1175-2-cache-bust-fix` for startup-auth.js.
+- The startup loader uses the same new release key for raft.js.
+- 246 JavaScript files outside node_modules passed `node --check`.
+- 37 tests touching the updated cache-key path passed.
+- Focused vessel-coordinate, attachment, simulation, and reconnect tests passed.
+- ZIP CRC and SHA-256 are verified after packaging.
+
+Limitations:
+- The complete `npm test` command did not finish within the execution window; it reached `server-integration.test.js` and remained running until the command timeout. No full-suite pass is claimed.
+- No real-browser screenshot or physical Android Mali-G615 visual/FPS test was performed.
+- The relationship between stale runtime cache and missing hook/vessel animation is a source-level diagnosis; it still needs confirmation on the user's server/device after installation.

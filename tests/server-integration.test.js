@@ -173,6 +173,7 @@ async function nextJson(reader, predicate, timeout = 5000) {
   let stdout = '', stderr = '';
   child.stdout.on('data', data => { stdout += data; }); child.stderr.on('data', data => { stderr += data; });
   const readers = [];
+  let restartChild = null;
   try {
     const readyUntil = Date.now() + 4000;
     while (!stdout.includes('berjalan') && Date.now() < readyUntil) await delay(25);
@@ -516,6 +517,41 @@ async function nextJson(reader, predicate, timeout = 5000) {
     assert.deepEqual(deathClaimed.items, { kayu: 4 }, 'item peti kembali ke pemilik yang mengambil');
     await nextJson(b, m => m.t === 'GX' && m.id === deathCreated.drop.id);
 
+    // F11.70: a death crate created over the raft deck is persisted in vessel-local coordinates,
+    // and later snapshots are projected by the server instead of trusting a client attachment.
+    await delay(140); // m memiliki rate-limit 90 ms; pastikan pelepasan status pulau diterima.
+    b.sendJson({ t: 'm', i: -1 });
+    await delay(100);
+    b.sendJson({ t: 's', x: 0, y: 2.5, z: 0, r: 0, safe: true });
+    await delay(100);
+    b.sendJson({ t: 'P', me: { ...combatProfile, status: { ...combatProfile.status, hp: 100 } } });
+    const vesselInventory = await nextJson(b, m => m.t === 'IS' && m.inventoryState && Number.isSafeInteger(m.revision));
+    await delay(200); // transaksi item memakai rate-limit server 180 ms.
+    b.sendJson({ t: 'IT', requestId: 'f1170_deck_drop_01', baseRevision: vesselInventory.revision,
+      action: 'drop', itemId: 'kayu', quantity: 1,
+      attachment: { type: 'vessel', version: 1, x: 400, y: 2, z: 400 } });
+    const vesselItemCreated = await nextJson(b, m => m.t === 'ITR' && m.requestId === 'f1170_deck_drop_01');
+    assert.equal(vesselItemCreated.ok, true, 'server menerima item drop yang dibuat pada deck');
+    const attachedItem = vesselItemCreated.drops?.[0];
+    assert.ok(attachedItem?.attachment?.type === 'vessel', 'server melampirkan item drop ke frame rakit');
+    assert.equal(attachedItem.floating, false, 'item deck tidak menjadi loot laut yang hanyut');
+    assert.ok(Math.abs(attachedItem.attachment.x) < 1e-6 && Math.abs(attachedItem.attachment.z) < 1e-6,
+      'attachment item dihitung dari posisi pemain, bukan payload attachment palsu');
+    await nextJson(a, m => m.t === 'ID' && m.drop?.id === attachedItem.id);
+    b.sendJson({ t: 'X', me: { ...combatProfile, status: { ...combatProfile.status, hp: 0 } } });
+    const vesselDeathCreated = await nextJson(b, m => m.t === 'KD' && m.ok === true && m.drop?.attachment?.type === 'vessel');
+    assert.ok(vesselDeathCreated.drop.attachment, 'death crate on the deck receives a server-computed vessel attachment');
+    assert.equal(vesselDeathCreated.drop.island, -1, 'vessel-attached death crate uses world/ocean island scope');
+    assert.equal(vesselDeathCreated.drop.attachment.version, 1, 'death crate stores the versioned local-frame schema');
+    assert.ok(Math.abs(vesselDeathCreated.drop.attachment.x) < 1e-6 && Math.abs(vesselDeathCreated.drop.attachment.z) < 1e-6,
+      'crate at the one-cell raft center stores the expected local deck coordinate');
+    const vesselDeathSync = await nextJson(b, m => m.t === 'GS' && (m.drops || []).some(row => row.id === vesselDeathCreated.drop.id), 3500);
+    assert.ok(vesselDeathSync.drops.find(row => row.id === vesselDeathCreated.drop.id).attachment,
+      'server periodically broadcasts the persisted local attachment to the owner');
+    await delay(120);
+    b.sendJson({ t: 'm', i: 0, x: firstTreePosition.x, z: firstTreePosition.z });
+    await delay(120); // kembali ke pulau agar tes laporan discovery tetap memeriksa jalur lama.
+
     // A non-host can report discovery only for the island they are currently on.
     await delay(120);
     b.sendJson({ t: 'S', s: { D: 0, i: 0, r: [1, 1], cut: [] } });
@@ -578,11 +614,15 @@ async function nextJson(reader, predicate, timeout = 5000) {
     assert.equal(savedWorld.rev, 3, 'revisi dunia ikut tersimpan');
     assert.equal(savedWorld.v, 2, 'skema dunia F8 tersimpan');
     assert.equal(savedWorld.e[0], 1, 'klaim peti tersimpan setelah server shutdown');
-    assert.deepEqual(savedWorld.deaths, [], 'peti yang sudah diklaim tidak tersimpan lagi setelah shutdown');
+    assert.equal(savedWorld.deaths.length, 1, 'peti yang belum diklaim tetap tersimpan setelah shutdown');
+    assert.equal(savedWorld.deaths[0].id, vesselDeathCreated.drop.id, 'death crate F11.70 tetap memiliki identitas yang sama setelah shutdown');
+    assert.deepEqual(savedWorld.deaths[0].attachment, vesselDeathCreated.drop.attachment, 'attachment lokal peti tersimpan tanpa bergantung pada heading saat server mati');
     assert.ok(savedWorld.itemDrops?.some(row => row.id === persistentDrop.drops[0].id), 'item drop dunia tersimpan saat shutdown');
+    const savedVesselItem = savedWorld.itemDrops.find(row => row.id === attachedItem.id);
+    assert.ok(savedVesselItem && savedVesselItem.attachment?.type === 'vessel', 'item drop deck menyimpan attachment vessel-local setelah shutdown');
     assert.equal(savedWorld.s.r[0], 1, 'penemuan pulau tersimpan di server');
     // Restart on the same save directory: the exact item drop and instance ledger must hydrate.
-    const restart = spawn(process.execPath, ['index.js'], { cwd: path.resolve(__dirname, '..'), env: { ...process.env, NODE_ENV: 'test', RAFT_ALLOW_DEFAULT_ADMIN: '1', PORT: String(port), RAFT_DATA_DIR: dataDir }, stdio: ['ignore', 'pipe', 'pipe'] });
+    const restart = restartChild = spawn(process.execPath, ['index.js'], { cwd: path.resolve(__dirname, '..'), env: { ...process.env, NODE_ENV: 'test', RAFT_ALLOW_DEFAULT_ADMIN: '1', PORT: String(port), RAFT_DATA_DIR: dataDir }, stdio: ['ignore', 'pipe', 'pipe'] });
     let restartOut = ''; restart.stdout.on('data', data => { restartOut += data; });
     const restartUntil = Date.now() + 4000;
     while (!restartOut.includes('berjalan') && Date.now() < restartUntil) await delay(25);
@@ -591,7 +631,10 @@ async function nextJson(reader, predicate, timeout = 5000) {
     resumed.sendJson({ t: 'j' });
     const resumedWelcome = await nextJson(resumed, m => m.t === 'w');
     assert.ok(!(resumedWelcome.itemDrops || []).some(row => row.id === persistentDrop.drops[0].id), 'drop jauh tidak dikirim pada paket join');
-    assert.ok(resumedWelcome.inventoryState && resumedWelcome.inventoryState.revision === persistentDrop.revision, 'server memuat ulang revisi ledger pemain');
+    assert.ok(resumedWelcome.inventoryState && resumedWelcome.inventoryState.revision > persistentDrop.revision, 'server memuat ulang revisi ledger setelah pemindahan item ke peti kematian vessel');
+    assert.ok((resumedWelcome.itemDrops || []).some(row => row.id === attachedItem.id && row.attachment?.type === 'vessel'), 'item drop deck diproyeksikan dan dikirim saat reconnect setelah restart');
+    const resumedVesselDeath = (resumedWelcome.deaths || []).find(row => row.id === vesselDeathCreated.drop.id);
+    assert.ok(resumedVesselDeath && resumedVesselDeath.attachment?.type === 'vessel', 'death crate vessel-local dipulihkan pada welcome setelah restart');
     // Once the reconnecting client reports a nearby island position, its scoped DS snapshot includes the persistent drop.
     resumed.sendJson({ t: 's', x: firstTreePosition.x, y: 1.6, z: firstTreePosition.z, r: 0, safe: true });
     resumed.sendJson({ t: 'm', i: 0, x: firstTreePosition.x, z: firstTreePosition.z });
@@ -608,11 +651,13 @@ async function nextJson(reader, predicate, timeout = 5000) {
     restart.kill('SIGTERM');
     const restartExit = await new Promise((resolve, reject) => { const timer = setTimeout(() => reject(new Error('restart shutdown timeout')), 2500); restart.once('exit', code => { clearTimeout(timer); resolve(code); }); });
     assert.equal(restartExit, 0);
-    console.log('server-integration: server-authoritative storage, crop, cooking, smelting, drying, tree/flora harvest, animal combat validation, loot, crafting, anti-replay across restart, physical drops/pickups, death ledger and multiplayer persistence PASS');
+    console.log('server-integration: server-authoritative storage, crop, cooking, smelting, drying, tree/flora harvest, animal combat validation, loot, crafting, anti-replay across restart, physical drops/pickups, death ledger, F11.70 vessel attachments and multiplayer persistence PASS');
   } finally {
     readers.forEach(reader => reader.close());
     if (child.exitCode === null && !child.killed) child.kill('SIGKILL');
     if (child.exitCode === null) await Promise.race([new Promise(resolve => child.once('exit', resolve)), delay(1000)]);
+    if (restartChild && restartChild.exitCode === null && !restartChild.killed) restartChild.kill('SIGKILL');
+    if (restartChild && restartChild.exitCode === null) await Promise.race([new Promise(resolve => restartChild.once('exit', resolve)), delay(1000)]);
     fs.rmSync(dataDir, { recursive: true, force: true });
   }
 })().catch(error => { console.error(error); process.exitCode = 1; });

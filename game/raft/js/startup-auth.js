@@ -68,14 +68,17 @@
     './js/island-collision-core.js',
     './js/islands.js',
     './js/multiplayer.js',
-    './js/graphics-core.js?v=f1161-portable-mobile-gpu-budget' ,
+    './js/graphics-core.js?v=f1175-mali-gpu-optimization' ,
     './js/pbr-core.js?v=f1147-advanced-bump-mapping',
     './js/softbox-key-light.js?v=f1146-softbox-key-light',
     './js/atmosphere-lighting-core.js?v=f1155-atmosphere-lighting',
-    './js/graphics.js?v=f1161-mobile-gpu-guardrails',
+    './js/graphics.js?v=f1175-mali-gpu-optimization',
     './js/demolition-core.js',
     './js/navigation-core.js?v=f1150-modular-open-world',
     './js/vessel-navigation-core.js?v=f1167-vessel-helm-wind-engine',
+    './js/vessel-coordinate-core.js?v=f1169-vessel-coordinate-frame',
+    './js/vessel-attachment-core.js?v=f1170-server-authoritative-vessel-attachments',
+    './js/vessel-session-recovery-core.js?v=f1173-session-recovery',
     './js/vessel-visual-core.js?v=f1168-directional-vessel-visuals',
     './js/raft-admin-core.js',
     './js/hazard-core.js',
@@ -92,11 +95,11 @@
     './js/gpu-particles.js?v=f1144-glb-worldspace-tree-pbr-atmo-gpu-particles',
     './js/shader-preloader.js',
     './js/raft-optimization-core.js?v=f1154-layered-forest-ecosystem',
-    './js/render-diagnostics-core.js?v=f1159-render-diagnostics',
+    './js/render-diagnostics-core.js?v=f1175-mali-gpu-optimization',
     './js/render-lod-core.js?v=f1158-adaptive-world-render',
-    './js/raft.js?v=f1168-directional-vessel-visuals',
-    './js/death-core.js',
-    './js/f10.2-world.js'
+    './js/raft.js?v=f1175-2-cache-bust-fix',
+    './js/death-core.js?v=f1170-vessel-death-crate-frame',
+    './js/f10.2-world.js?v=f1170-vessel-death-crate-frame'
   ];
 
   function say(message) { if (status) status.textContent = String(message || ''); }

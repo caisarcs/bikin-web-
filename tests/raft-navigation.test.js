@@ -11,7 +11,7 @@ const validator = require('../game/raft/js/server-validation-core.js');
 
 assert.match(html, /startup-auth\.js/, 'bootstrap auth menjadi gerbang pemuatan modul');
 const moduleOrder = Array.from(startup.matchAll(/[\"'](\.\/js\/[^\"']+|\.\/assets\/vendor\/[^\"']+|\.\/shaders\/[^\"']+)[\"']/g), m => m[1]);
-assert.ok(moduleOrder.indexOf('./js/navigation-core.js?v=f1150-modular-open-world') < moduleOrder.indexOf('./js/raft.js?v=f1168-directional-vessel-visuals'), 'navigation core dimuat sebelum raft');
+assert.ok(moduleOrder.indexOf('./js/navigation-core.js?v=f1150-modular-open-world') < moduleOrder.indexOf('./js/raft.js?v=f1175-2-cache-bust-fix'), 'navigation core dimuat sebelum raft');
 assert.match(raft, /j===0\?[\s\S]*PETA NAVIGASI DIPEROLEH/, 'peta diberikan saat pulau cerita pertama ditemukan');
 assert.match(raft, /publishStory\(\);saveGame\(true\);if\(j===0\)refreshMapAccess/, 'hadiah peta dan penemuan pulau langsung disimpan');
 assert.match(raft, /id='raftMapButton'/, 'tombol peta tersedia di UI');
@@ -36,7 +36,8 @@ assert.match(raft, /navCore\?\.advance\(/, 'perjalanan utama memakai model fisik
 assert.match(raft, /a3>\.5[\s\S]*X:window\.RAFT_NAV_CORE\?\.courseX\(SGX\.X\)[\s\S]*H:window\.RAFT_VESSEL_NAV/, 'sinkronisasi periodik MP tidak menghapus haluan');
 assert.match(raft, /publishStory:\(\)=>[\s\S]*X:window\.RAFT_NAV_CORE/, 'publikasi cerita menyertakan haluan');
 assert.match(survival, /entry\[2\]-\(window\.SGX\?\.X\|\|0\)/, 'deteksi pulau dan peti memperhitungkan haluan');
-assert.match(server, /X: Number\.isFinite\(m\.s\.X\)[\s\S]*MPSEC\.MAX_WORLD_COURSE/, 'server menerima haluan terbatas');
+assert.match(server, /VesselSimulation\.cleanInput\(m\.v\)/, 'server accepts only bounded rudder, trim, throttle and course input');
+assert.match(server, /VesselSimulation\.step\(world\.s, input, elapsed, world\.w/, 'server derives canonical heading and coordinates rather than trusting client position snapshots');
 assert.equal(validator.isRaft({ cells: ['0,0'], floors: [], decks: [], fences: [], props: [{ k: '0,0', x: 0, z: 0, t: 31, boatLevel: 2, boatFuel: 120 }], rg: {} }), true, 'server menerima level dan bahan bakar perahu');
 assert.equal(validator.isRaft({ cells: ['0,0'], floors: [], decks: [], fences: [], props: [{ k: '0,0', x: 0, z: 0, t: 31, boatLevel: 4 }], rg: {} }), false, 'server menolak level perahu di luar batas');
 assert.equal(validator.isRaft({ cells: ['0,0'], floors: [], decks: [], fences: [], props: [{ k: '0,0', x: 0, z: 0, t: 32 }], rg: {} }), false, 'server menolak tipe bangunan yang belum dikenal');
