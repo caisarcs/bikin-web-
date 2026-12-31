@@ -1,0 +1,22 @@
+{
+  "benchmark": "distance-kernel-only",
+  "node": "v22.16.0",
+  "pointCount": 30000,
+  "passes": 4,
+  "thresholds": 4,
+  "decisions": 480000,
+  "medianMs": {
+    "hypot": 20.184,
+    "squared": 6.171
+  },
+  "speedup": 3.27,
+  "checksum": 74480,
+  "instanceBufferDirtyMarks": {
+    "treeRecords": 2000,
+    "uniqueLodMeshes": 12,
+    "oldNeedsUpdateAssignments": 24000,
+    "newNeedsUpdateAssignments": 12,
+    "reductionFactor": 2000
+  },
+  "caveat": "CPU microbenchmark and deterministic setter-call accounting only; not rendered FPS or GPU timing."
+}

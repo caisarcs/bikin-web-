@@ -220,19 +220,25 @@
         const foliage = source.alphaTest > 0 || /foliage|leaf/i.test(source.name || '');
         return treeRenderer.windMaterial(T, source, { amplitude: foliage ? .052 : .008, frequency: foliage ? .74 : .42 });
       }
-      return source.clone();
+      const material = source.clone();
+      material.userData = material.userData || {};
+      material.userData.raftTreeForestOwned = true;
+      return material;
     }
 
-    function applyRecord(record, desiredLod) {
+    function applyRecord(record, desiredLod, dirtyMeshes) {
       const active = record.tree.g.visible && !record.tree.lod.culled ? desiredLod : -1;
       if (active === record.appliedLod) return false;
       const bucket = record.bucket;
       for (let lod = 0; lod < 3; lod++) {
         const meshes = bucket.meshes[lod];
         const matrix = active === lod ? record.matrix : zero;
-        for (const mesh of meshes) mesh.setMatrixAt(record.index, matrix);
+        for (const mesh of meshes) {
+          mesh.setMatrixAt(record.index, matrix);
+          if (dirtyMeshes) dirtyMeshes.add(mesh);
+          else mesh.instanceMatrix.needsUpdate = true;
+        }
       }
-      for (const list of bucket.meshes) for (const mesh of list) mesh.instanceMatrix.needsUpdate = true;
       record.appliedLod = active;
       record.lod = desiredLod;
       return true;
@@ -258,7 +264,7 @@
       forest.name = 'RAFT_TREE_ASSET_FOREST_' + island.index;
       forest.userData.raftTreeAssetForest = true;
       island.g.add(forest);
-      const records = [];
+      const records = [], initialDirtyMeshes = new Set();
       for (const asset of loaded) {
         const trees = byName.get(asset.name) || [];
         if (!trees.length) continue;
@@ -267,13 +273,24 @@
         for (let lod = 0; lod < 3; lod++) for (let partIndex = 0; partIndex < asset.lods[lod].length; partIndex++) {
           const part = asset.lods[lod][partIndex];
           let material = windMaterials.get(part.material);
-          if (!material) { material = makeWindMaterial(part.material); windMaterials.set(part.material, material); }
+          if (!material) {
+            material = makeWindMaterial(part.material);
+            material.userData = material.userData || {};
+            material.userData.raftTreeForestOwned = true;
+            windMaterials.set(part.material, material);
+          }
           const mesh = new T.InstancedMesh(part.geometry, material, trees.length);
           mesh.name = asset.name + '_LOD' + lod + '_PART' + partIndex;
           mesh.castShadow = lod === 0;
           mesh.receiveShadow = true;
-          mesh.frustumCulled = false;
+          // r128 does not derive an InstancedMesh bound from instance matrices.
+          // Use one conservative island-local bound so the whole batch can be culled safely.
+          const sourceGeometry = mesh.geometry;
+          mesh.geometry = sourceGeometry.clone();
+          mesh.geometry.boundingSphere = new T.Sphere(new T.Vector3(0, 5, 0), Math.max(12, (Number(island.R) || 48) + 18));
+          mesh.frustumCulled = true;
           mesh.userData.raftTreeAssetBatch = true;
+          mesh.userData.raftConservativeInstanceBounds = true;
           mesh.userData.raftTreeAssetName = asset.name;
           mesh.userData.raftTreeLod = lod;
           mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
@@ -302,17 +319,19 @@
           const sy = Math.max(.42, Math.min(2.8, Math.abs(modelScale.y) || 1));
           const sz = Math.max(.42, Math.min(2.2, Math.abs(modelScale.z) || 1));
           const matrix = new T.Matrix4().compose(position, quaternion, new T.Vector3(sx, sy, sz));
-          const record = { tree, bucket, index, matrix, lod: 0, appliedLod: -2 };
+          const record = { tree, bucket, index, matrix, lod: 0, appliedLod: -2, _world: new T.Vector3() };
           tree.assetVisual = record;
           records.push(record);
-          applyRecord(record, 0);
+          applyRecord(record, 0, initialDirtyMeshes);
         }
       }
+      // Mark each affected GPU instance buffer once after the initial per-tree matrices are complete.
+      for (const mesh of initialDirtyMeshes) mesh.instanceMatrix.needsUpdate = true;
       // Only hide the former procedural tree batches after GLB instances are ready.
       island.g.traverse(object => {
         if (object !== forest && object.userData && object.userData.raftTreeForest && object.isInstancedMesh) object.visible = false;
       });
-      for (const list of forest.children) if (list.isInstancedMesh) list.computeBoundingSphere?.();
+      for (const list of forest.children) if (list.isInstancedMesh && !list.userData.raftConservativeInstanceBounds) list.computeBoundingSphere?.();
       islands.set(island.index, { island, forest, records });
       return { island: island.index, trees: records.length, assets: loaded.map(asset => asset.name), lods: 3 };
     }
@@ -323,23 +342,34 @@
       return applyRecord(record, record.lod >= 0 ? record.lod : 0);
     }
 
-    function update(camera, maxDistance, now) {
+    function update(camera, maxDistance, now, options = {}) {
       if (!camera || !Number.isFinite(maxDistance)) return 0;
       const timestamp = Number.isFinite(now) ? now : (typeof performance !== 'undefined' ? performance.now() : Date.now());
-      if (timestamp - lastUpdate < 240) return 0;
+      const intervalMs = Number.isFinite(options.intervalMs) ? Math.max(160, Math.min(1600, options.intervalMs)) : 240;
+      if (timestamp - lastUpdate < intervalMs) return 0;
       lastUpdate = timestamp;
       const max = Math.max(160, Math.min(5000, maxDistance));
       const lod0Range = Math.min(88, Math.max(58, max * 0.025));
       const lod1Range = Math.min(520, Math.max(260, max * 0.108));
+      const lod0Sq = lod0Range * lod0Range, lod1Sq = lod1Range * lod1Range, lod2Sq = (max + 48) * (max + 48);
       camera.getWorldPosition(worldPos);
       let changed = 0;
-      for (const state of islands.values()) for (const record of state.records) {
-        record.tree.g.getWorldPosition(record._world || (record._world = new T.Vector3()));
-        const d = record._world.distanceTo(worldPos);
-        let lod = d <= lod0Range ? 0 : d <= lod1Range ? 1 : d <= max + 48 ? 2 : -1;
-        if (!record.tree.g.visible || record.tree.lod.culled) lod = -1;
-        if (applyRecord(record, lod)) changed++;
+      const dirtyMeshes = new Set();
+      for (const state of islands.values()) {
+        // A parent island hidden by world distance/frustum needs no per-tree LOD work.
+        if (!state.island || !state.island.g || !state.island.g.visible) continue;
+        for (const record of state.records) {
+          const position = record.tree.g.getWorldPosition(record._world);
+          const dx = position.x - worldPos.x, dy = position.y - worldPos.y, dz = position.z - worldPos.z;
+          const distanceSq = dx * dx + dy * dy + dz * dz;
+          let lod = distanceSq <= lod0Sq ? 0 : distanceSq <= lod1Sq ? 1 : distanceSq <= lod2Sq ? 2 : -1;
+          if (!record.tree.g.visible || record.tree.lod.culled) lod = -1;
+          if (applyRecord(record, lod, dirtyMeshes)) changed++;
+        }
       }
+      // Three.js increments the GPU buffer version when needsUpdate is set. Do that once per
+      // changed instance batch, not once per tree record; setMatrixAt already wrote the data.
+      for (const mesh of dirtyMeshes) mesh.instanceMatrix.needsUpdate = true;
       return changed;
     }
 
@@ -347,6 +377,18 @@
       const state = islands.get(id);
       if (!state) return false;
       for (const record of state.records) record.tree.assetVisual = null;
+      const disposedMaterials = new Set();
+      for (const mesh of state.forest.children || []) {
+        // Each instanced batch owns its cloned geometry; cached GLB source geometry stays shared.
+        if (mesh.userData?.raftConservativeInstanceBounds && mesh.geometry && typeof mesh.geometry.dispose === 'function') mesh.geometry.dispose();
+        const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        for (const material of materials) {
+          if (!material || disposedMaterials.has(material) || !material.userData?.raftTreeForestOwned) continue;
+          disposedMaterials.add(material);
+          if (treeRenderer?.disposeWindMaterial && material.userData.raftTreeWind) treeRenderer.disposeWindMaterial(material);
+          else if (typeof material.dispose === 'function') material.dispose();
+        }
+      }
       state.island.g.remove(state.forest);
       islands.delete(id);
       return true;

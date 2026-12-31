@@ -1,0 +1,37 @@
+F11.68 — TEST RESULTS
+=====================
+
+Registered project test scripts:
+  110/110 scripts passed when executed individually.
+  Execution method: 5 sequential batches of 22 test processes.
+  Each registered script exited successfully. The suite is not reported as
+  one uninterrupted `npm test` run; the environment has a bounded execution
+  window, so the scripts were divided into deterministic batches.
+
+New visual regression coverage:
+  vessel-visual-core.test.js: 28 assertions
+  raft-f1168-vessel-visuals.test.js: 16 assertions
+  Total new assertions: 44
+
+JavaScript syntax:
+  194 non-backup project JavaScript files checked with `node --check`.
+  node_modules/ and backup/ are excluded from this source count.
+  0 syntax failures.
+
+HTTP smoke test (temporary RAFT_DATA_DIR; existing project saves untouched):
+  8/8 expected HTTP responses
+  200 /                                      homepage
+  302 /raft.html                             intentional redirect
+  200 /game/raft/                            Raft page
+  200 /game/raft/index.html                  Raft page alias
+  200 /game/raft/js/vessel-visual-core.js    new visual core
+  200 /game/raft/js/raft.js                 game runtime
+  401 /api/raft/auth/me                      expected unauthenticated response
+  200 /api/block-blast/leaderboard           public endpoint
+  Follow-up check: /raft.html followed its redirect and loaded the F11.68
+  bootstrap cache marker.
+
+No test failure remained. HTTP tests used an isolated temporary data directory,
+which was removed after the smoke test.
+
+ZIP verification is recorded in F11.68-VERIFICATION.txt after packaging.

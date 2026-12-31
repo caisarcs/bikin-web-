@@ -18,12 +18,12 @@
     const onError = typeof options.onError === 'function' ? options.onError : (error, id) => {
       if (root.console && typeof root.console.error === 'function') root.console.error('[RAFT open-world stream]', id, error);
     };
-    const intervalMs = Number.isFinite(options.intervalMs) ? Math.max(100, options.intervalMs) : 850;
+    let intervalMs = Number.isFinite(options.intervalMs) ? Math.max(100, options.intervalMs) : 850;
     const rangeX = Number.isFinite(options.rangeX) ? Math.max(0, options.rangeX) : 5200;
     const rangeD = Number.isFinite(options.rangeD) ? Math.max(0, options.rangeD) : 5800;
     const maxKeepDistance = Number.isFinite(options.maxKeepDistance) ? Math.max(100, options.maxKeepDistance) : 9000;
-    const maxLoaded = Number.isFinite(options.maxLoaded) ? Math.max(1, Math.floor(options.maxLoaded)) : 40;
-    const maxAddPerTick = Number.isFinite(options.maxAddPerTick) ? Math.max(1, Math.floor(options.maxAddPerTick)) : 1;
+    let maxLoaded = Number.isFinite(options.maxLoaded) ? Math.max(1, Math.floor(options.maxLoaded)) : 40;
+    let maxAddPerTick = Number.isFinite(options.maxAddPerTick) ? Math.max(1, Math.floor(options.maxAddPerTick)) : 1;
     const seed = Number.isSafeInteger(options.seed) ? options.seed : world.DEFAULT_SEED;
     let lastTick = -Infinity;
     let queue = [];
@@ -103,8 +103,15 @@
       return { skipped: false, wanted: wanted.length, queued: queue.length, created: createdNow, disposed: disposedNow };
     }
 
+    function setBudget(next = {}) {
+      if (Number.isFinite(next.intervalMs)) intervalMs = Math.max(250, Math.min(5000, Math.round(next.intervalMs)));
+      if (Number.isFinite(next.maxLoaded)) maxLoaded = Math.max(8, Math.min(64, Math.floor(next.maxLoaded)));
+      if (Number.isFinite(next.maxAddPerTick)) maxAddPerTick = Math.max(1, Math.min(3, Math.floor(next.maxAddPerTick)));
+      return budgetState();
+    }
+    function budgetState() { return Object.freeze({ intervalMs, maxLoaded, maxAddPerTick }); }
     function reset() { queue = []; queued.clear(); lastTick = -Infinity; }
-    return Object.freeze({ update, reset, get queuedCount() { return queue.length; },
+    return Object.freeze({ update, reset, setBudget, budgetState, get queuedCount() { return queue.length; },
       get totals() { return Object.freeze({ created, disposed, failures }); } });
   }
 

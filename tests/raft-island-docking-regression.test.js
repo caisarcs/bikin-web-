@@ -23,7 +23,7 @@ assert.match(source, /indices\.push\(a,b,c,b,d,c\)/, 'surface ring winding faces
 assert.match(source, /nz=IWC\.coastRadius\(i,Math\.PI\/2\)\*\.78/, 'island discovery marker follows generated beach contour');
 assert.match(source, /const nextIslandBlocker=\(\)=>/, 'all undiscovered islands are checked as route blockers');
 assert.match(source, /SG\.D>blocker\.progress\+\.5/, 'old saves are corrected before the raft enters land');
-assert.match(source, /Math\.min\(blocker\.progress,SG\.D\+v\*dt\)/, 'raft travel clamps to beach docking progress');
+assert.match(source, /Math\.min\(blocker\.progress,nextD\)/, 'raft forward travel clamps to beach docking progress while preserving lateral steering');
 assert.match(source, /g\.frustumCulled=false;surface\.frustumCulled=false;cliffs\.frustumCulled=false/);
 assert.match(source, /side:T\.DoubleSide/);
 console.log('raft-island-docking-regression: PASS (16 islands, shoreline blockers, recovery clamp and mountain visibility)');

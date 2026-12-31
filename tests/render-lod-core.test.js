@@ -12,7 +12,7 @@ const raft=fs.readFileSync('game/raft/js/raft.js','utf8');
 const graphics=fs.readFileSync('game/raft/js/graphics.js','utf8');
 const preloader=fs.readFileSync('game/raft/js/shader-preloader.js','utf8');
 const lod=fs.readFileSync('game/raft/js/render-lod-core.js','utf8');
-assert.ok(startup.indexOf("'./js/render-lod-core.js'")<startup.indexOf("'./js/raft.js?v=f1154-layered-forest-ecosystem-visuals'"),'LOD core loaded before runtime');
+assert.ok(startup.indexOf("'./js/render-lod-core.js?v=f1158-adaptive-world-render'")<startup.indexOf("'./js/raft.js?v=f1168-directional-vessel-visuals'"),'LOD core loaded before runtime');
 assert.match(graphics,/setRenderDistance|clampRenderDistance|data-k="renderDistance/,'render distance control and API are restored');
 assert.match(graphics,/ctx\.S\.fog\.density = Math\.max\(\.000055, \.30 \/ cfg\.renderDistance\)/,'graphics settings use the softened render-distance fog curve');
 assert.match(graphics,/FX\.rf = cur\.reflection \| 0/,'planar reflection follows the selected graphics preset');
@@ -39,7 +39,8 @@ assert.match(raft,/sky\.position\.copy\(C\.position\);const skyScale=Math\.max\(
 assert.match(raft,/R\.setClearColor\(under\?0x0a2a5e:U\.hz\.value\)/,'clear color matches horizon outside underwater mode');
 assert.match(raft,/PerspectiveCamera\(72,innerWidth\/innerHeight,\.1,10000\)/,'camera starts with safe broad far plane before graphics settings attach');
 assert.match(raft,/Math\.max\(28,Math\.min\(46,\(GFX\.state\?\.\(\)\.renderDistance\|\|900\)\*\.14\)\)/,'shadow LOD follows adjustable render distance');
-assert.match(raft,/threshold=max\*\.52/,'tree LOD detail threshold follows adjustable render distance');
+assert.match(raft,/threshold=max\*budget\.treeDetailRatio/,'tree LOD detail threshold adapts to the active device/render tier');
+assert.ok(Core.budget('performance',true).treeDetailRatio<Core.budget('quality',false).treeDetailRatio,'mobile performance tier reduces the high-detail tree radius');
 assert.match(raft,/renderLodCore\?\.create\(\{THREE:T,camera:C,refreshMs:80\}\)/,'camera-aware LOD avoids traversing the entire scene');
 assert.match(raft,/worldPositionScratch=new T\.Vector3\(\)/,'reusable world-position target avoids Vector3 factory misuse');
 assert.doesNotMatch(raft,/getWorldPosition\(V\)/,'the vector factory is never passed as a getWorldPosition target');

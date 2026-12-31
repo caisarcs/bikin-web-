@@ -1,0 +1,19 @@
+RAFT SURVIVAL — F11.62 ARCHIVE VERIFICATION
+
+Baseline: F11.61 Mobile GPU Optimization & Mali Compatibility
+Baseline archive SHA-256: d456295816ecde8a6c9811194e61e70acb69bec3929d282c8c91c2762ae955e1
+
+Preservation check before packaging:
+- Baseline regular files: 1,100
+- Current regular files: 1,106
+- Existing files removed: 0
+- Existing files modified: 4
+- New files added: 6
+- node_modules: 566 baseline files, byte-identical
+- backup: 115 baseline files, byte-identical
+- public: 12 baseline files, byte-identical
+- data: 4 baseline files restored and byte-identical to F11.61
+- package-lock.json: byte-identical
+- package.json dependency/devDependency/optionalDependency/engine sections unchanged; only the test script gained F11.62 coverage.
+
+The new archive is checked for ZIP CRC integrity, per-file presence, preserved baseline files, and SHA-256 after creation.

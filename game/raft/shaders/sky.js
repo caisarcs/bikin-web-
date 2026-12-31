@@ -14,6 +14,7 @@ varying vec3 v;
 uniform vec3 s, hz, zn;
 uniform float t, cv, ng;
 uniform float rn, fg, ws;
+uniform float sh, ha, mi;
 
 #if RAFT_SKY_LOW == 1
 float lowHash(vec2 p) {
@@ -42,7 +43,7 @@ void main() {
   float mieG = 0.76;
   float miePhase = (1.0 - mieG * mieG) / (pow(max(1.0 + mieG * mieG - 2.0 * sd * mieG, 0.08), 1.5) * (2.0 + mieG * mieG));
   vec3 betaR = vec3(0.0058, 0.0135, 0.0331);
-  vec3 betaM = vec3(0.0040, 0.0040, 0.0040);
+  vec3 betaM = vec3(0.0040, 0.0040, 0.0040) * clamp(mi, 0.75, 1.6);
   vec3 transmittance = exp(-(betaR + betaM) * airDepth * 0.12);
   float daylight = clamp(s.y * 2.0 + 0.2, 0.0, 1.0);
   vec3 inScatter = (betaR * rayleighPhase * vec3(0.72, 0.86, 1.0)
@@ -62,7 +63,7 @@ void main() {
   cloudColor = mix(cloudColor, hz, fog * 0.48);
   cloudColor *= 1.0 - ng * 0.22;
   c = mix(c, cloudColor, cloudMask * mix(0.42, 0.98, coverage));
-  c = mix(c, hz, fog * 0.26 * smoothstep(0.0, 0.48, 1.0 - y));
+  c = mix(c, hz, clamp(fog * 0.26 * smoothstep(0.0, 0.48, 1.0 - y) + ha * 0.12 * pow(1.0 - y, 5.0), 0.0, 0.82));
   c *= 1.0 - rain * 0.075;
 
   float star = step(0.9975, fract(sin(dot(floor(d.xz * 250.0), vec2(127.1, 311.7))) * 43758.5))
@@ -138,7 +139,7 @@ void main() {
   float mieG = 0.76;
   float miePhase = (1.0 - mieG * mieG) / (pow(max(1.0 + mieG * mieG - 2.0 * sd * mieG, 0.08), 1.5) * (2.0 + mieG * mieG));
   vec3 betaR = vec3(0.0058, 0.0135, 0.0331);
-  vec3 betaM = vec3(0.0040, 0.0040, 0.0040);
+  vec3 betaM = vec3(0.0040, 0.0040, 0.0040) * clamp(mi, 0.75, 1.6);
   vec3 transmittance = exp(-(betaR + betaM) * airDepth * 0.12);
   float daylight = clamp(s.y * 2.0 + 0.2, 0.0, 1.0);
   vec3 inScatter = (betaR * rayleighPhase * vec3(0.72, 0.86, 1.0)
@@ -201,7 +202,21 @@ void main() {
     lit *= 1.0 - ng * 0.18;
     c = mix(c, lit, cloudMask * mix(0.24, 0.96, coverage));
   }
-  c = mix(c, hz, pow(1.0 - y, 5.0) * (0.7 + fog * 0.22));
+  // Directional crepuscular shafts: one analytic angular pattern, no extra render pass.
+  // Cloud gaps reveal the light; storm rain and night fade the effect naturally.
+  if (sh > 0.001 && d.y > -0.02) {
+    vec3 sunAxis = normalize(s + vec3(0.0, 0.0001, 0.0));
+    vec3 rayRight = normalize(cross(sunAxis, vec3(0.0, 1.0, 0.0)) + vec3(0.0001, 0.0, 0.0));
+    vec3 rayUp = normalize(cross(rayRight, sunAxis));
+    float rayAngle = atan(dot(d, rayUp), dot(d, rayRight));
+    float rayNoise = n(vec2(rayAngle * 3.1 + d.y * 4.0, rayAngle * 1.7 - d.x * 2.0) * 6.0);
+    float rayPattern = pow(max(0.0, 0.5 + 0.5 * sin(rayAngle * 24.0 + rayNoise * 3.2)), 9.0);
+    float rayCone = pow(sd, 5.0);
+    float cloudBreakup = smoothstep(0.10, 0.38, coverage) * (1.0 - smoothstep(0.78, 0.98, coverage));
+    float rayEnergy = rayPattern * rayCone * cloudBreakup * sh * (1.0 - rain * 0.72) * (1.0 - ng * 0.72);
+    c += vec3(1.0, 0.78, 0.55) * rayEnergy * 0.19;
+  }
+  c = mix(c, hz, clamp(pow(1.0 - y, 5.0) * (0.7 + fog * 0.22) + ha * pow(1.0 - y, 4.2) * 0.14, 0.0, 0.9));
   c *= 1.0 - rain * 0.09;
   gl_FragColor = vec4(c, 1.0);
 }

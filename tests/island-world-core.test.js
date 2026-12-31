@@ -42,7 +42,8 @@ for (let i = 0; i < 16; i++) {
   const flora = I.floraLayout(i);
   assert.ok(flora.length >= 36, `vegetasi pulau ${i} mengikuti luas area dan kepadatan bioma`);
   assert.deepEqual(I.floraLayout(i), flora, `posisi vegetasi pulau ${i} stabil`);
-  assert.ok(flora.every(f => I.FLORA_BY_BIOME[I.allIslands()[i].biome].includes(f.type) && I.isLand(i,Math.cos(f.angle)*f.radius,Math.sin(f.angle)*f.radius) && f.scale >= .58 && f.scale <= 1.53 && Math.abs(f.y-I.terrainHeight(i,Math.cos(f.angle)*f.radius,Math.sin(f.angle)*f.radius))<=.0011 && f.yaw >= 0 && f.yaw < Math.PI * 2), `flora pulau ${i} cocok dengan bioma`);
+  assert.ok(flora.filter(f => f.type !== 'shrub').every(f => I.FLORA_BY_BIOME[I.allIslands()[i].biome].includes(f.type) && I.isLand(i,Math.cos(f.angle)*f.radius,Math.sin(f.angle)*f.radius) && f.scale >= .58 && f.scale <= 1.53 && Math.abs(f.y-I.terrainHeight(i,Math.cos(f.angle)*f.radius,Math.sin(f.angle)*f.radius))<=.0011 && f.yaw >= 0 && f.yaw < Math.PI * 2), `flora legacy pulau ${i} cocok dengan bioma`);
+  assert.ok(flora.filter(f => f.type === 'shrub').every(f => I.isLand(i,Math.cos(f.angle)*f.radius,Math.sin(f.angle)*f.radius) && f.scale >= .62 && f.scale <= 1.40), `semak pulau ${i} valid dan berada di daratan`);
   const rocks = I.rockLayout(i, I.radii()[i]);
   assert.ok(rocks.length >= 24, `pulau ${i} punya sebaran batu berbasis luas procedural`);
   assert.deepEqual(I.rockLayout(i, I.radii()[i]), rocks, `batu pulau ${i} deterministik`);
@@ -97,5 +98,5 @@ for (const [biome, definition] of Object.entries(I.BIOMES)) {
 }
 const html = fs.readFileSync(require.resolve('../game/raft/index.html'), 'utf8');
 const startup = fs.readFileSync(require.resolve('../game/raft/js/startup-auth.js'), 'utf8');
-assert.ok(startup.indexOf("'./js/island-world-core.js?v=f1150-modular-open-world'") < startup.indexOf("'./js/island-collision-core.js'") && startup.indexOf("'./js/island-collision-core.js'") < startup.indexOf("'./js/islands.js'") && startup.indexOf("'./js/islands.js'") < startup.indexOf("'./js/raft.js?v=f1154-layered-forest-ecosystem-visuals'"), 'world dan collision core dimuat sesuai urutan setelah autentikasi');
+assert.ok(startup.indexOf("'./js/island-world-core.js?v=f1150-modular-open-world'") < startup.indexOf("'./js/island-collision-core.js'") && startup.indexOf("'./js/island-collision-core.js'") < startup.indexOf("'./js/islands.js'") && startup.indexOf("'./js/islands.js'") < startup.indexOf("'./js/raft.js?v=f1168-directional-vessel-visuals'"), 'world dan collision core dimuat sesuai urutan setelah autentikasi');
 console.log('island-world-core: PASS (jarak antarpulau 60% lebih renggang, 16-entry katalog legacy + grid procedural, migrasi save, gunung, air terjun, desa, hutan dan 48 peti)');

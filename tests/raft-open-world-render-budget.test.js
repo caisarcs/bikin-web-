@@ -1,0 +1,37 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const Core = require('../game/raft/js/render-lod-core.js');
+
+const quality = Core.budget('quality', false);
+const balanced = Core.budget('balanced', false);
+const performance = Core.budget('performance', false);
+assert.ok(quality.treeChunkIntervalMs < balanced.treeChunkIntervalMs, 'quality updates tree chunks more frequently than balanced');
+assert.ok(balanced.treeChunkIntervalMs < performance.treeChunkIntervalMs, 'performance reduces tree chunk LOD cadence');
+assert.ok(quality.treeAssetIntervalMs < performance.treeAssetIntervalMs, 'asset LOD cadence adapts to pressure');
+assert.ok(quality.streamingIntervalMs < performance.streamingIntervalMs, 'world streaming slows down under performance pressure');
+assert.ok(quality.maxLoadedIslands > performance.maxLoadedIslands, 'loaded island budget shrinks under pressure');
+assert.ok(performance.treeDetailRatio < quality.treeDetailRatio, 'detailed tree LOD range shrinks under pressure');
+const coarseQuality = Core.budget('quality', true);
+const coarsePerformance = Core.budget('performance', true);
+assert.ok(coarseQuality.treeChunkIntervalMs >= 560, 'coarse pointer receives a conservative tree update cadence');
+assert.ok(coarseQuality.maxLoadedIslands <= 32, 'coarse devices cap loaded islands');
+assert.ok(coarsePerformance.maxLoadedIslands <= coarseQuality.maxLoadedIslands, 'performance pressure does not increase mobile memory budget');
+assert.ok(Object.isFrozen(quality) && Object.isFrozen(coarseQuality), 'budgets are immutable snapshots');
+
+const startup = fs.readFileSync('game/raft/js/startup-auth.js', 'utf8');
+const raft = fs.readFileSync('game/raft/js/raft.js', 'utf8');
+const assets = fs.readFileSync('game/raft/js/tree-asset-forest.js', 'utf8');
+const stream = fs.readFileSync('game/raft/js/open-world-streaming-core.js', 'utf8');
+assert.ok(startup.indexOf('./js/render-lod-core.js?v=f1158-adaptive-world-render') < startup.indexOf('./js/raft.js?v=f1168-directional-vessel-visuals'), 'adaptive render budget loads before gameplay');
+assert.ok(startup.includes('./js/tree-asset-forest.js?v=f1160-batched-instance-lod'), 'asset forest cache key is refreshed');
+assert.match(raft, /RLOD\?\.budget\?\.\(ROE\?\.state\?\.\(\)\.tier,COARSE\)/, 'tree and shadow work use the adaptive profile');
+assert.match(raft, /inFrustum=inRange&&\(!RLOD\|\|RLOD\.pointVisible\(cx,cy\+5,cz,state\.radius\+16,now\)\)/, 'tree chunks are culled as a single conservative sphere before per-tree work');
+assert.match(raft, /if\(!inFrustum\)\{culledChunks\+\+;continue\}/, 'off-frustum chunks skip every per-tree LOD calculation');
+assert.match(raft, /RAFT_WORLD_RENDER_STATS=Object\.freeze/, 'world render diagnostics expose culling and work counts');
+assert.match(raft, /openWorldStreaming\.setBudget\(\{intervalMs:budget\.streamingIntervalMs,maxLoaded:budget\.maxLoadedIslands,maxAddPerTick:1\}\)/, 'stream budget follows the active render tier');
+assert.match(assets, /raftConservativeInstanceBounds\s*=\s*true/, 'GLB tree batches retain conservative instanced bounds');
+assert.match(assets, /state\.island\.g\.visible\) continue/, 'GLB asset LOD skips hidden island parents');
+assert.match(assets, /options\.intervalMs/, 'GLB asset LOD cadence is configurable');
+assert.match(stream, /function setBudget\(next = \{\}\)/, 'streaming exposes a validated adaptive budget');
+console.log('raft-open-world-render-budget: PASS (adaptive tiers, mobile memory cap, chunk frustum culling, asset LOD and diagnostics)');

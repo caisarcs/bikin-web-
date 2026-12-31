@@ -81,7 +81,7 @@
       const coast = World.coastRadius(index, angle, seed);
       const radius = coast * (minRadius + Math.sqrt(random()) * (maxRadius - minRadius));
       const x = Math.cos(angle) * radius, z = Math.sin(angle) * radius;
-      if (!World.isLand(index, x, z, seed)) return null;
+      if (!World.isLand(index, x, z, seed) || World.villageClearance?.(index, x, z, 1.6, seed)) return null;
       const y = World.terrainHeight(index, x, z, seed);
       const habitat = Noise && Noise.sample ? Noise.sample(x, z, World.deriveIslandSeed(seed, index, 0xF1154EC0), island.biome) : null;
       if (y < 1.72 || (habitat && habitat.slope > profile.slope)) return null;

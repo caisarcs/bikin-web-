@@ -84,6 +84,59 @@
       return isPositive(value) ? Math.max(1, Math.min(limit, Math.floor(value))) : 1;
     } catch (_) { return 1; }
   }
+  // Conservative capability budget for touch GPUs. This intentionally uses
+  // portable limits, not vendor-name matching: WebGL renderer strings may be
+  // hidden by browser privacy settings and are not reliable performance data.
+  function mobileGpuBudget(capabilities, coarse) {
+    const c = capabilities && typeof capabilities === 'object' ? capabilities : {};
+    if (!coarse) return Object.freeze({ coarse: false, tier: 3, label: 'Desktop', fallback: false,
+      maxNativeScale: 2.25, adaptiveFloorRatio: .6, maxShadowQuality: 4,
+      maxReflectionLevel: 2, reflectionBaseSize: 512, reflectionMaxSide: 768,
+      reflectionIntervalMs: 1500, maxAnisotropy: 4, pbrTextureSize: 128 });
+    const valid = v => isPositive(v) ? v : null;
+    const texture = valid(c.maxTextureSize), buffer = valid(c.maxRenderbufferSize);
+    const units = valid(c.maxTextureImageUnits), memory = valid(c.deviceMemory), cores = valid(c.hardwareConcurrency);
+    const explicitWebgl1 = c.webgl2 === false;
+    const lowFragment = c.fragmentHighp === false;
+    let tier = 1, fallback = false;
+    const capacityEvidence = [texture, buffer, units, memory, cores].some(v => v !== null);
+    fallback = !capacityEvidence;
+    if (explicitWebgl1 || lowFragment || (texture !== null && texture < 4096) ||
+        (buffer !== null && buffer < 2048) || (units !== null && units < 8)) tier = 0;
+    else if (c.webgl2 === true && texture >= 8192 && buffer >= 4096 && units >= 8 &&
+        c.fragmentHighp !== false && (memory >= 6 || cores >= 6)) tier = 2;
+    if (c.webgl2 === true && texture >= 16384 && buffer >= 8192 && units >= 16 &&
+        c.fragmentHighp === true && memory >= 8 && cores >= 8) tier = 3;
+    if (memory !== null && memory <= 2 || cores !== null && cores <= 2) tier = Math.min(tier, 0);
+    else if (memory !== null && memory <= 4 || cores !== null && cores <= 4) tier = Math.min(tier, 1);
+    const tiers = [
+      { label: 'Conservative', adaptiveFloorRatio: .62, maxShadowQuality: 1, maxReflectionLevel: 0, reflectionBaseSize: 0, reflectionMaxSide: 0, reflectionIntervalMs: 6000, maxAnisotropy: 1, pbrTextureSize: 32 },
+      { label: 'Balanced', adaptiveFloorRatio: .70, maxShadowQuality: 1, maxReflectionLevel: 1, reflectionBaseSize: 320, reflectionMaxSide: 384, reflectionIntervalMs: 4200, maxAnisotropy: 2, pbrTextureSize: 64 },
+      { label: 'Enhanced', adaptiveFloorRatio: .78, maxShadowQuality: 2, maxReflectionLevel: 2, reflectionBaseSize: 448, reflectionMaxSide: 512, reflectionIntervalMs: 3000, maxAnisotropy: 2, pbrTextureSize: 64 },
+      { label: 'High capability', adaptiveFloorRatio: .82, maxShadowQuality: 2, maxReflectionLevel: 2, reflectionBaseSize: 512, reflectionMaxSide: 640, reflectionIntervalMs: 2400, maxAnisotropy: 4, pbrTextureSize: 128 }
+    ];
+    const selected = tiers[tier];
+    const reportedAnisotropy = valid(c.maxAnisotropy);
+    return Object.freeze(Object.assign({ coarse: true, tier, fallback, maxNativeScale: 1 }, selected, {
+      maxAnisotropy: Math.max(1, Math.min(selected.maxAnisotropy, reportedAnisotropy || 1))
+    }));
+  }
+  // Manual settings remain stored exactly as selected; this produces the
+  // effective safe settings applied to a touch GPU at runtime.
+  function applyMobileBudget(settings, budget, coarse) {
+    const out = Object.assign({}, settings || {});
+    if (!coarse || !budget || !budget.coarse) return out;
+    out.resolution = Math.min(isPositive(out.resolution) ? out.resolution : 1, budget.maxNativeScale || 1);
+    out.ss = 1;
+    out.shadowQuality = Math.min(Number.isFinite(out.shadowQuality) ? out.shadowQuality : 0, budget.maxShadowQuality);
+    out.shadow = SHADOW[out.shadowQuality] || SHADOW[0];
+    out.reflection = Math.min(Number.isFinite(out.reflection) ? out.reflection : 0, budget.maxReflectionLevel);
+    out.motionBlur = 0;
+    if (budget.tier <= 1) out.surfaceRelief = 0;
+    if (budget.tier === 0) { out.bloom = 0; out.lensFlare = 0; }
+    else if (budget.tier === 1) out.bloom = Math.min(out.bloom || 0, 1);
+    return out;
+  }
   function tierFor(n, limits) {
     if (!isPositive(n)) return null;
     for (let i = 0; i < limits.length; i++) if (n <= limits[i]) return i;
@@ -161,8 +214,8 @@
   // Resolution is a percentage of the device's native DPR: 100% means native pixels.
   function pixelRatioCap(s, dpr) { const d = isNum(dpr) && dpr > 0 ? dpr : 1; return d * s.resolution * (s.ss || 1); }
   // Bound supersampling relative to the device DPR, while preserving native 100%.
-  function devicePixelRatioCap(s, dpr, coarse) { const d = isNum(dpr) && dpr > 0 ? dpr : 1; return Math.min(pixelRatioCap(s, d), d * (coarse ? 1.75 : 2.25)); }
-  function adaptiveFloor(cap, coarse, dpr) { const d = isNum(dpr) && dpr > 0 ? dpr : 1; return Math.min(cap, d * (coarse ? .85 : .6)); }
+  function devicePixelRatioCap(s, dpr, coarse, budget) { const d = isNum(dpr) && dpr > 0 ? dpr : 1; const ceiling = coarse ? (budget && isPositive(budget.maxNativeScale) ? budget.maxNativeScale : 1.75) : 2.25; return Math.min(pixelRatioCap(s, d), d * ceiling); }
+  function adaptiveFloor(cap, coarse, dpr, budget) { const d = isNum(dpr) && dpr > 0 ? dpr : 1; const ratio = coarse ? (budget && isPositive(budget.adaptiveFloorRatio) ? budget.adaptiveFloorRatio : .85) : .6; return Math.min(cap, d * ratio); }
   // Snap pusat shadow ke texel agar peta bayangan tidak bergetar saat kamera bergerak.
   function snapShadowCenter(x, z, mapSize, halfExtent) {
     const size = isPositive(mapSize) ? mapSize : 512, extent = isPositive(halfExtent) ? halfExtent : 20;
@@ -170,12 +223,14 @@
     return { x: Math.round((isNum(x) ? x : 0) / texel) * texel, z: Math.round((isNum(z) ? z : 0) / texel) * texel, texel };
   }
   // Refleksi planar memakai satu render pass; ukuran mengikuti rasio layar, bukan cubemap enam sisi.
-  function reflectionTargetDimensions(width, height, level, coarse) {
+  function reflectionTargetDimensions(width, height, level, coarse, budget) {
     if (!(level > 0)) return { width: 0, height: 0 };
     const w = isPositive(width) ? width : 16, h = isPositive(height) ? height : 9;
-    const base = coarse ? (level >= 2 ? 448 : 320) : (level >= 2 ? 768 : 512);
+    const base = coarse ? (budget && budget.coarse ? budget.reflectionBaseSize : (level >= 2 ? 448 : 320)) : (level >= 2 ? 768 : 512);
+    if (!(base > 0)) return { width: 0, height: 0 };
     let rw = base, rh = Math.max(1, Math.round(base * h / w));
-    const maxSide = coarse ? (level >= 2 ? 640 : 512) : 768;
+    const maxSide = coarse ? (budget && budget.coarse ? budget.reflectionMaxSide : (level >= 2 ? 640 : 512)) : 768;
+    if (!(maxSide > 0)) return { width: 0, height: 0 };
     if (rh > maxSide) { const scale = maxSide / rh; rw = Math.max(96, Math.round(rw * scale)); rh = maxSide; }
     if (rw > maxSide) { const scale = maxSide / rw; rh = Math.max(96, Math.round(rh * scale)); rw = maxSide; }
     return { width: rw, height: rh };
@@ -257,5 +312,5 @@
     };
   }
   return { KEY, KEY_OLD, KEY_OLD_CUSTOM, PRESET_IDS, PRESET_LABEL, PROFILE_IDS, PROFILE_LABEL, AUTO_PRESETS, FPS_OPTIONS, SHADOW, SCHEMA, PLANNED, PRESETS, SUPERSAMPLE,
-    clampSetting, clampRenderDistance, maxAnisotropy, sanitizeValues, defaultConfig, defaultCustom, normalizeConfig, migrate, recommendPreset, resolveProfile, resolve, resolutionPercent, resolutionScale, pixelRatioCap, devicePixelRatioCap, adaptiveFloor, snapShadowCenter, reflectionTargetDimensions, reflectPointY, reflectDirectionY, reflectionMaterialSide, patchWaterReflectionShader, patchWaterSurfaceShader, shouldCaptureReflection, adaptiveTarget, createLimiter, createAdaptive };
+    clampSetting, clampRenderDistance, maxAnisotropy, mobileGpuBudget, applyMobileBudget, sanitizeValues, defaultConfig, defaultCustom, normalizeConfig, migrate, recommendPreset, resolveProfile, resolve, resolutionPercent, resolutionScale, pixelRatioCap, devicePixelRatioCap, adaptiveFloor, snapShadowCenter, reflectionTargetDimensions, reflectPointY, reflectDirectionY, reflectionMaterialSide, patchWaterReflectionShader, patchWaterSurfaceShader, shouldCaptureReflection, adaptiveTarget, createLimiter, createAdaptive };
 });

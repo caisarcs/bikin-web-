@@ -1,0 +1,40 @@
+RAFT SURVIVAL F11.55 VERIFICATION
+================================
+Date: 2026-12-30
+Base archive: raft-survival-F11.54-advanced-forest-ecosystem-full.zip
+Release: F11.55 Advanced Atmosphere & Lighting
+
+IMPLEMENTATION
+--------------
+- Added deterministic renderer-independent atmosphere-lighting-core.js.
+- Added high-quality analytic angular sun-shaft / crepuscular-ray shading to the existing sky shader, gated by sun angle, cloud gaps, rain, and night.
+- Added horizon-local haze and weather/twilight-controlled Mie scattering in desktop and touch shader paths.
+- Connected bounded atmosphere outputs to sky uniforms, sun energy, and hemisphere fill energy.
+- Preserved the existing Rayleigh scattering, cloud volume approximation, aurora, stars, dynamic day/night and weather, planar water reflections, PBR water, underwater fog, softbox light rig, and Three.js r128 runtime.
+- No additional post-process pass, render target, dynamic shadow-casting light, or npm dependency was introduced.
+- Cache keys updated for startup bootstrap, sky shader, and raft renderer.
+
+AUTOMATED VALIDATION
+--------------------
+- Test scripts registered in package.json: 92.
+- 91 scripts passed; server-integration.test.js did not complete before the npm test command's 300-second timeout and remains UNVERIFIED (not counted as pass or fail).
+- 56 scripts before server-integration completed successfully during npm test.
+- 35 scripts after server-integration completed successfully when run individually with per-test watchdogs.
+- New raft-atmosphere-lighting regression: PASS (determinism, bounds, twilight, partial-cloud shafts, storm suppression, coarse-device path, haze and shader wiring).
+- Existing weather-cloud, shader registry, shader preloader, and softbox key-light tests: PASS.
+- Changed/new JavaScript files: node --check PASS for all 28 checked files.
+
+ARCHIVE PRESERVATION
+--------------------
+- F11.54 baseline files: 1,059.
+- Missing baseline files: 0.
+- Existing files retained; no old archive entry intentionally removed.
+- node_modules/, data/, backup/, public/, and package-lock.json remain byte-identical to F11.54.
+- 25-tree user asset library and all existing site/game modules remain in the archive.
+
+VISUAL / HARDWARE LIMITS
+------------------------
+- A headless Chromium shader smoke-test attempt could not initialize EGL / SwiftShader in this environment, so GPU shader compilation and rendered pixels were not confirmed here.
+- No live production browser session or deployment was performed.
+- No physical Mali-G615 MC2 FPS, thermal, battery, or Android shader-driver test was performed.
+- Automated tests validate deterministic math, source wiring, compatibility assertions, and JavaScript syntax; they do not establish visual fidelity or device performance.

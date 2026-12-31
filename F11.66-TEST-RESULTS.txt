@@ -1,0 +1,69 @@
+RAFT SURVIVAL — F11.66 TEST RESULTS
+==================================
+Baseline: F11.65 Settlement Clearance & Island Polish
+Release: F11.66 Procedural Ecosystem Completion
+
+AUTOMATED TEST SUITE
+--------------------
+Registered test scripts: 106
+Passed individually in four deterministic batches: 106
+Failed: 0
+Timed out: 0
+
+New procedural content test:
+PASS — tests/raft-f1166-procedural-ecosystem-content.test.js
+- 252 dynamic islands sampled in the 32 km x 32 km world query
+- 12 large/giant islands eligible for villages in that sample
+- Deterministic fauna population and save/restore verified
+- 129 visited procedural islands accepted in one fauna snapshot (regression against old 128-island cap)
+- Three deterministic cache positions per sampled island validated on land and outside lakes
+- Large-island cache positions avoid village clearance
+- Cache claim map validation and duplicate claim behavior passed
+- Village daily schedule deterministic across rest/social/work/market/return phases
+- Server validation and client sync wiring assertions passed
+
+New server integration test:
+PASS — tests/raft-f1166-server-procedural-integration.test.js
+- New account registration/login and WebSocket session
+- Cache open rejected safely before authoritative inventory initialization
+- Initial inventory snapshot creates authoritative server inventory ledger
+- Dynamic island fauna and village schedule synchronized
+- Procedural cache first claim granted server-side
+- Duplicate cache claim rejected
+- Procedural cache claim persisted through shutdown
+- Procedural fauna population persisted through shutdown
+- 16-digit tree/flora harvest keys persisted
+- Server restarted successfully from the exact persisted world save
+
+Important existing regressions passed:
+- server-integration.test.js
+- fauna database/population/integration and ecosystem AI
+- multiplayer security and persistence
+- item inventory, transaction, loot and drop systems
+- radial world, large island generation, settlement clearance and navigation
+
+STATIC VALIDATION
+-----------------
+JavaScript syntax: 224 project .js files passed `node --check` (excluding node_modules).
+
+HTTP SMOKE TEST
+---------------
+Eight local endpoints returned HTTP 200:
+- /game/raft/
+- /game/raft/js/startup-auth.js?v=f1166
+- /game/raft/js/open-world-generator-core.js
+- /game/raft/js/fauna-population-core.js
+- /game/raft/js/procedural-cache-core.js
+- /game/raft/js/village-simulation-core.js
+- /game/raft/js/raft.js
+- /game/raft/js/raft-world-authority-core.js
+
+EXECUTION NOTE
+--------------
+All 106 scripts passed when run individually in four batches. A single uninterrupted `npm test` command was not used as the final acceptance criterion because earlier releases showed that long aggregate runs can exceed the harness wall-time; this report does not claim a single aggregate `npm test` process exited 0.
+
+NOT PERFORMED
+-------------
+- Browser screenshot/pixel QA (headless Chromium unresponsive in this environment).
+- Physical Mali-G615 browser FPS, frame-time, GPU timing, thermal or battery tests.
+- Long-duration user playtest.

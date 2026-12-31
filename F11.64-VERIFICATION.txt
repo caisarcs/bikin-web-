@@ -1,0 +1,27 @@
+RAFT SURVIVAL — F11.64 ARCHIVE VERIFICATION
+==========================================
+
+Incremental source archive: F11.63
+Total F11.63 files: 1,112
+F11.63 files removed: 0
+F11.63 files modified: 34
+New project file(s): 1
+New release documents: 4
+Expected final archive file count: 1117
+
+Protected content compared byte-for-byte with extracted F11.63:
+- node_modules: 566 files, identical
+- data: 4 files, identical
+- backup: 115 files, identical
+- public: 12 files, identical
+- package-lock.json: identical
+
+Dependencies:
+- dependencies unchanged
+- devDependencies unchanged
+- optionalDependencies unchanged
+- engines unchanged
+- package-lock unchanged
+- package.json change limited to adding the F11.64 regression script
+
+Archive checks are completed after packing; the SHA-256 value is stored in the adjacent .sha256 sidecar.

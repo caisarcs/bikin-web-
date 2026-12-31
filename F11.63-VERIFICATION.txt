@@ -1,0 +1,36 @@
+F11.63 — ARCHIVE AND PRESERVATION VERIFICATION
+
+Baseline: raft-survival-F11.62-radial-world-foundation-full.zip
+Baseline SHA-256: 1f37f9aef716488093b4c324eb02d303ce7438ec65bf06de8117ed09446c26c
+
+Preservation checks:
+- All 1,106 regular files from F11.62 are present in the F11.63 working tree.
+- No baseline files removed.
+- node_modules: 566 baseline files, 566 current, zero changed/removed/added.
+- data: 4 baseline files, 4 current, zero changed/removed/added.
+- backup: 115 baseline files, 115 current, zero changed/removed/added.
+- public: 12 baseline files, 12 current, zero changed/removed/added.
+- package-lock.json byte-identical.
+- package.json dependencies, devDependencies, optionalDependencies, and engines unchanged.
+- Test script extended with F11.63 ecosystem regression; no dependency changes.
+
+Archive validation, CRC validation, final file count and SHA-256 are recorded in the release verification output after archive creation.
+
+Runtime scope:
+- Deterministic five-tier island classification from estimated land area.
+- Village eligibility restricted to Large/Giant classes.
+- Biome-aware deterministic settlement style and terrain suitability.
+- Biome ecosystem profiles and shrub/undergrowth layer.
+- Shrub harvesting uses server-authoritative reward validation.
+- Legacy tree slot hashes and legacy flora slot prefixes preserved.
+
+Limitations:
+The current radial exploratory island generator produces only Small/Medium islands under its existing radius range, so those generated islands remain wild. The 16 catalogue islands classify Large/Giant. Enlarging the radial generator to produce large/giant settlements requires a separate generation/balance stage.
+
+Final archive inventory:
+- F11.62 baseline regular files: 1,106.
+- F11.63 regular files: 1,112.
+- New files: 6 (release notes, technical documentation copies, feature regression test, test results and verification report).
+- Existing files with intentional F11.63 source/test/cache-key/package-script changes: 35.
+- Missing baseline files: 0.
+- ZIP CRC test: passed.

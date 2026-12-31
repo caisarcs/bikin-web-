@@ -10,10 +10,16 @@ const streaming = fs.readFileSync(path.join(__dirname, '../game/raft/js/open-wor
 const security = fs.readFileSync(path.join(__dirname, '../game/raft/js/multiplayer-security-core.js'), 'utf8');
 
 assert.match(world, /function nearbyInfiniteIslands\(/, 'world core exposes coordinate-based island lookup');
+assert.match(world, /function nearbyWorldIslands\(/, 'world core exposes signed 2D world-coordinate lookup');
+assert.match(world, /WORLD_CELL_ID_BASE = 4600000000000000/, 'radial world IDs use a separate safe-integer namespace');
+assert.match(raft, /centerD=mapCenterD,[\s\S]*minD=centerD-halfD,maxD=centerD\+halfD/, 'navigation map displays signed coordinates over a movable world viewport');
+assert.match(raft, /Peta 360° dapat digeser/, 'navigation map identifies its pan-capable world view');
+assert.match(raft, /mapZoom=Math.max\(\.25,Math.min\(12,value\)\)/, 'navigation map has bounded global zoom');
 assert.match(world, /function pairCell\(/, 'generated islands use stable coordinate IDs');
 assert.match(world, /INFINITE_MAX_CELL = 1000000/, 'world has a broad numerical safety domain instead of a 16-island cap');
 assert.match(world, /const ACTIVE_ISLAND_COUNT = 8/, 'eight story islands remain the campaign, separate from generated exploration');
-assert.match(raft, /const ensureInfiniteIslands=\(\)=>openWorldStreaming\.update\(performance\.now\(\)\)/, 'runtime streams generated islands on demand');
+assert.match(raft, /const ensureInfiniteIslands=\(\)=>\{const profile=ROE\?\.state\?\.\(\)\.tier/, 'runtime streams generated islands using adaptive budgets');
+assert.match(raft, /openWorldStreaming\.setBudget/, 'runtime adjusts streaming cadence and memory cap from current quality tier');
 assert.match(streaming, /world\.nearbyInfiniteIslands\(x, d, rangeX, rangeD, seed\)/, 'streaming queries only the nearby region');
 assert.match(facade, /root\.RAFT_ISLAND_WORLD = api/);
 assert.match(raft, /window\.RAFT_INFINITE_FOLIAGE=Object\.freeze/, 'streamed islands attach deterministic trees and flora');
@@ -23,7 +29,7 @@ assert.match(raft, /window\.RAFT_GET_ISLAND=getRuntimeIsland/, 'runtime islands 
 assert.match(server, /MPSEC\.validIslandPosition\(i, x, z\)/, 'server accepts any generated island ID that resolves safely');
 assert.match(server, /IslandWorld\.treeLayout\(islandId\)/, 'server validates generated tree harvest slots');
 assert.match(server, /IslandWorld\.floraLayout\(islandId\)/, 'server validates generated flora harvest slots');
-assert.match(server, /\^\\d\{1,13\}:\\d\{1,5\}\$/, 'persisted harvest keys accept safe generated IDs');
+assert.match(server, /\^\\d\{1,16\}:\\d\{1,5\}\$/, 'persisted harvest keys accept 16-digit safe generated IDs');
 assert.match(security, /if \(a\.infinite \|\| b\.infinite\) return true/, 'dynamic movement does not rely on a fixed island catalogue step');
 assert.match(security, /Math\.abs\(island\.x - course\) <= island\.radius \+ margin/, 'island admission remains bounded to actual raft course');
 

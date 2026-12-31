@@ -6,7 +6,10 @@ const LEGACY_RADII = IslandWorld.legacyRadii();
 const VERSION = 1;
 const MAX_PER_ISLAND = 40;
 const MAX_TOTAL = 640;
-const RECORD_KEYS = new Set(['id','ty','hx','hz','x','z','y','hp','ry','cd','rt','tx','tz','wt','tg','ageMs','sex','breedAt','groupId']);
+const MAX_PROCEDURAL_ISLANDS = 512;
+const MAX_PROCEDURAL_TOTAL = 16384;
+const MAX_PROCEDURAL_PER_ISLAND = 32;
+const RECORD_KEYS = new Set(['id','ty','hx','hz','x','z','y','hp','ry','cd','rt','tx','tz','wt','tg','ageMs','sex','breedAt','groupId','hunger','ecoCd']);
 
 function makeRng(seed) {
   let state = (Number(seed) >>> 0) || 0x6d2b79f5;
@@ -35,7 +38,7 @@ function createMob(id, speciesId, x, z, random, groupId = 0, ageMs = 0) {
   return {
     id, ty:speciesId, hx:x, hz:z, x, z, y:resolveHeight(species), hp:species.hp, ry:0, cd:0, rt:0,
     tx:x, tz:z, wt:0, tg:0, ageMs:Math.max(0, initialAge), sex:random() < .5 ? 'f' : 'm',
-    breedAt:0, groupId
+    breedAt:0, groupId, hunger:.15, ecoCd:0
   };
 }
 function validateRecord(row, seenIds) {
@@ -51,6 +54,8 @@ function validateRecord(row, seenIds) {
   if (!['f','m'].includes(row.sex)) return false;
   if (!Number.isSafeInteger(row.breedAt) || row.breedAt < 0) return false;
   if (!Number.isSafeInteger(row.groupId) || row.groupId < 0) return false;
+  if (row.hunger !== undefined && (!Number.isFinite(row.hunger) || row.hunger < 0 || row.hunger > 1)) return false;
+  if (row.ecoCd !== undefined && (!Number.isSafeInteger(row.ecoCd) || row.ecoCd < 0)) return false;
   seenIds.add(row.id);
   return true;
 }
@@ -178,21 +183,139 @@ function createInitial(islands, radii, seed = 0x5a17f8) {
   }
   return { v:VERSION, clock:{ tod:.3, day:1 }, islands:groups };
 }
+function proceduralSpawnPoint(islandIndex, island, habitat, random, seed) {
+  const radius = Number(island.radius) || 40;
+  const villageEligible = !!IslandWorld.isVillageEligible?.(islandIndex, seed);
+  for (let attempt = 0; attempt < 180; attempt++) {
+    const angle = random() * Math.PI * 2;
+    let distance;
+    if (habitat === 'land' || habitat === 'air') distance = radius * (.12 + random() * .58);
+    else if (habitat === 'shore') distance = IslandWorld.coastRadius(islandIndex, angle, seed) * (.87 + random() * .09);
+    else distance = Math.min(radius * .985, 598) * (.965 + random() * .025);
+    const x = Math.cos(angle) * distance, z = Math.sin(angle) * distance;
+    if (habitat === 'land' || habitat === 'air') {
+      if (!IslandWorld.isLand(islandIndex, x, z, seed) || IslandWorld.isLake?.(islandIndex, x, z, seed)) continue;
+      if (villageEligible && IslandWorld.villageClearance?.(islandIndex, x, z, 4, seed)) continue;
+    } else if (habitat === 'shore') {
+      if (!IslandWorld.isLand(islandIndex, x, z, seed)) continue;
+      if (villageEligible && IslandWorld.villageClearance?.(islandIndex, x, z, 2.5, seed)) continue;
+    }
+    return { x: Number(x.toFixed(3)), z: Number(z.toFixed(3)), y: habitat === 'land' || habitat === 'shore' || habitat === 'air'
+      ? IslandWorld.terrainHeight(islandIndex, x, z, seed) + (habitat === 'air' ? 4.5 + random() * 2.5 : 0)
+      : habitat === 'surface' ? .42 : resolveHeight(Fauna.listSpecies({ habitat, biome:island.biome, globalEntity:false })[0] || { habitat }) };
+  }
+  return null;
+}
+function makeProceduralPack(islandIndex, island, habitat, speciesId, random, idRef, groupId, seed) {
+  const species = Fauna.getSpecies(speciesId);
+  if (!species) return [];
+  const maxRemaining = Math.min(species.maxPopulation, MAX_PROCEDURAL_PER_ISLAND);
+  const count = Math.min(maxRemaining, species.group[0] + Math.floor(random() * (species.group[1] - species.group[0] + 1)));
+  const anchor = proceduralSpawnPoint(islandIndex, island, habitat, random, seed);
+  if (!anchor) return [];
+  const rows = [];
+  for (let slot = 0; slot < count; slot++) {
+    if (idRef.value > Number.MAX_SAFE_INTEGER - 2) break;
+    let x = anchor.x, z = anchor.z;
+    if (slot) {
+      let found = false;
+      for (let attempt = 0; attempt < 24 && !found; attempt++) {
+        const spread = habitat === 'land' || habitat === 'air' ? 2.8 : 4.8;
+        const candidateX = Math.max(-599, Math.min(599, anchor.x + (random() - .5) * spread));
+        const candidateZ = Math.max(-599, Math.min(599, anchor.z + (random() - .5) * spread));
+        if ((habitat === 'land' || habitat === 'air' || habitat === 'shore') && !IslandWorld.isLand(islandIndex, candidateX, candidateZ, seed)) continue;
+        if ((habitat === 'land' || habitat === 'air' || habitat === 'shore') && IslandWorld.isLake?.(islandIndex, candidateX, candidateZ, seed)) continue;
+        x = candidateX; z = candidateZ; found = true;
+      }
+    }
+    const age = species.breedable ? species.maturityMs + Math.floor(random() * species.maturityMs) : 0;
+    const mob = createMob(idRef.value++, speciesId, x, z, random, groupId, age);
+    if (species.habitat === 'land' || species.habitat === 'shore') mob.y = IslandWorld.terrainHeight(islandIndex, x, z, seed);
+    else if (species.habitat === 'air') mob.y = IslandWorld.terrainHeight(islandIndex, x, z, seed) + 4.5 + random() * 2.5;
+    rows.push(mob);
+  }
+  return rows;
+}
+function createProceduralIsland(island, islandIndex, seed = IslandWorld.DEFAULT_SEED, idStart = 1) {
+  if (!island || island.infinite !== true || !Number.isSafeInteger(islandIndex) || islandIndex < 16
+    || !Number.isSafeInteger(idStart) || idStart < 1) return [];
+  const random = makeRng(IslandWorld.deriveIslandSeed(seed, islandIndex, 0xFA0A66));
+  const group = [], idRef = { value:idStart }, groupCounter = { value:1 };
+  const habitats = ['land','shore','surface','underwater','air'];
+  const primary = Object.create(null);
+  for (const habitat of habitats) {
+    const speciesId = chooseBiomeSpecies(island.biome, habitat, islandIndex, random);
+    primary[habitat] = speciesId;
+    if (!speciesId || group.length >= MAX_PROCEDURAL_PER_ISLAND) continue;
+    const rows = makeProceduralPack(islandIndex, island, habitat, speciesId, random, idRef, groupCounter.value++, seed);
+    group.push(...rows.slice(0, MAX_PROCEDURAL_PER_ISLAND - group.length));
+  }
+  for (const habitat of ['land','underwater']) {
+    if (group.length >= MAX_PROCEDURAL_PER_ISLAND - 4) break;
+    const pool = (Fauna.BIOME_POOLS[island.biome]?.[habitat] || []).filter(id => id !== primary[habitat]
+      && Fauna.getSpecies(id)?.habitat === habitat && !Fauna.getSpecies(id)?.globalEntity);
+    if (!pool.length) continue;
+    const speciesId = pool[Math.floor(random() * pool.length)];
+    const rows = makeProceduralPack(islandIndex, island, habitat, speciesId, random, idRef, groupCounter.value++, seed);
+    group.push(...rows.slice(0, MAX_PROCEDURAL_PER_ISLAND - group.length));
+  }
+  return group.slice(0, MAX_PROCEDURAL_PER_ISLAND);
+}
+function validateProceduralSnapshot(snapshot, legacyGroups = []) {
+  if (snapshot === undefined || snapshot === null) return true;
+  if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) return false;
+  const entries = Object.entries(snapshot);
+  if (entries.length > MAX_PROCEDURAL_ISLANDS) return false;
+  const seen = new Set();
+  for (const group of legacyGroups || []) for (const row of group || []) if (row && Number.isSafeInteger(row.id)) seen.add(row.id);
+  let total = 0;
+  for (const [rawIndex, group] of entries) {
+    if (!/^(?:1[6-9]|[2-9]\d|\d{3,16})$/.test(rawIndex)) return false;
+    const islandIndex = Number(rawIndex), island = IslandWorld.getIsland(islandIndex);
+    if (!Number.isSafeInteger(islandIndex) || islandIndex < 16 || !island?.infinite || !Array.isArray(group)
+      || group.length > MAX_PROCEDURAL_PER_ISLAND) return false;
+    total += group.length;
+    if (total > MAX_PROCEDURAL_TOTAL) return false;
+    for (const row of group) {
+      if (!validateRecord(row, seen)) return false;
+      if (Math.hypot(row.hx, row.hz) > island.radius * 1.08 || Math.hypot(row.x, row.z) > island.radius * 1.12) return false;
+    }
+  }
+  return true;
+}
+function restoreProcedural(snapshot = {}) {
+  const map = new Map();
+  for (const [key, group] of Object.entries(snapshot || {})) map.set(Number(key), group.map(row => ({ ...row,
+    hunger:Number.isFinite(row.hunger) ? row.hunger : .15, ecoCd:Number.isSafeInteger(row.ecoCd) ? row.ecoCd : 0 })));
+  return map;
+}
+function snapshotProcedural(map) {
+  const entries = map instanceof Map ? Array.from(map.entries()) : Object.entries(map || {}).map(([key,value]) => [Number(key),value]);
+  const out = Object.create(null);
+  for (const [index, group] of entries.sort((a,b)=>a[0]-b[0])) {
+    if (!Number.isSafeInteger(index) || !Array.isArray(group)) continue;
+    out[String(index)] = group.map(row => ({ id:row.id, ty:row.ty, hx:row.hx, hz:row.hz, x:row.x, z:row.z, y:row.y,
+      hp:row.hp, ry:row.ry, cd:row.cd, rt:row.rt || 0, tx:row.tx, tz:row.tz, wt:row.wt || 0, tg:row.tg || 0,
+      ageMs:Math.max(0, Math.floor(row.ageMs || 0)), sex:row.sex || 'f', breedAt:row.breedAt || 0, groupId:row.groupId || 0,
+      hunger:Number.isFinite(row.hunger) ? Math.max(0,Math.min(1,row.hunger)) : .15, ecoCd:Number.isSafeInteger(row.ecoCd)&&row.ecoCd>0?row.ecoCd:0 }));
+  }
+  return out;
+}
 function restore(snapshot) {
-  return { v:VERSION, clock:{ tod:snapshot.clock?.tod ?? .3, day:snapshot.clock?.day ?? 1 }, islands:snapshot.islands.map(group => group.map(row => ({ ...row }))) };
+  return { v:VERSION, clock:{ tod:snapshot.clock?.tod ?? .3, day:snapshot.clock?.day ?? 1 }, islands:snapshot.islands.map(group => group.map(row => ({ ...row, hunger:Number.isFinite(row.hunger) ? row.hunger : .15, ecoCd:Number.isSafeInteger(row.ecoCd) ? row.ecoCd : 0 }))) };
 }
 function snapshot(groups, clock = { tod:.3, day:1 }) {
   return { v:VERSION, clock:{ tod:Number.isFinite(clock.tod) ? ((clock.tod % 1) + 1) % 1 : .3, day:Number.isSafeInteger(clock.day) && clock.day > 0 ? clock.day : 1 },
-    islands:groups.map(group => group.map(row => ({ id:row.id, ty:row.ty, hx:row.hx, hz:row.hz, x:row.x, z:row.z, y:row.y, hp:row.hp, ry:row.ry, cd:row.cd, rt:row.rt || 0, tx:row.tx, tz:row.tz, wt:row.wt || 0, tg:row.tg || 0, ageMs:Math.max(0, Math.floor(row.ageMs || 0)), sex:row.sex || 'f', breedAt:row.breedAt || 0, groupId:row.groupId || 0 }))) };
+    islands:groups.map(group => group.map(row => ({ id:row.id, ty:row.ty, hx:row.hx, hz:row.hz, x:row.x, z:row.z, y:row.y, hp:row.hp, ry:row.ry, cd:row.cd, rt:row.rt || 0, tx:row.tx, tz:row.tz, wt:row.wt || 0, tg:row.tg || 0, ageMs:Math.max(0, Math.floor(row.ageMs || 0)), sex:row.sex || 'f', breedAt:row.breedAt || 0, groupId:row.groupId || 0, hunger:Number.isFinite(row.hunger) ? Math.max(0, Math.min(1, row.hunger)) : .15, ecoCd:Number.isSafeInteger(row.ecoCd) && row.ecoCd > 0 ? row.ecoCd : 0 }))) };
 }
 function nextId(groups) { let max = 0; for (const group of groups) for (const row of group) if (row.id > max) max = row.id; return max + 1; }
-function respawnMob(mob, species, now, islandIndex) { if (!mob || !species || mob.hp > 0 || !Number.isFinite(now) || !mob.rt || now < mob.rt) return false; mob.hp = species.hp; mob.x = mob.hx; mob.z = mob.hz; mob.y = (species.habitat === 'land' || species.habitat === 'shore') && Number.isInteger(islandIndex) ? IslandWorld.terrainHeight(islandIndex, mob.x, mob.z) : resolveHeight(species); mob.rt = 0; mob.tg = 0; mob.cd = 0; return true; }
+function respawnMob(mob, species, now, islandIndex) { if (!mob || !species || mob.hp > 0 || !Number.isFinite(now) || !mob.rt || now < mob.rt) return false; mob.hp = species.hp; mob.x = mob.hx; mob.z = mob.hz; mob.y = (species.habitat === 'land' || species.habitat === 'shore') && Number.isInteger(islandIndex) ? IslandWorld.terrainHeight(islandIndex, mob.x, mob.z) : resolveHeight(species); mob.rt = 0; mob.tg = 0; mob.cd = 0; mob.hunger = .15; mob.ecoCd = 0; return true; }
 function populationCount(group, speciesId, includeDead = true) { return group.reduce((count, row) => count + (row.ty === speciesId && (includeDead || row.hp > 0) ? 1 : 0), 0); }
 function tryBreed(group, parent, now, random, newId, islandIndex = 0) {
   const species = Fauna.getSpecies(parent.ty);
-  if (!species || !species.breedable || parent.hp <= 0 || parent.ageMs < species.maturityMs || parent.breedAt > now || populationCount(group, parent.ty) >= species.maxPopulation) return null;
+  if (!species || !species.breedable || parent.hp <= 0 || (Number.isFinite(parent.hunger) && parent.hunger > .82) || parent.ageMs < species.maturityMs || parent.breedAt > now || populationCount(group, parent.ty) >= species.maxPopulation) return null;
   const mate = group.find(candidate => candidate !== parent && candidate.ty === parent.ty && candidate.hp > 0
-    && candidate.sex !== parent.sex && candidate.ageMs >= species.maturityMs && candidate.breedAt <= now
+    && candidate.sex !== parent.sex && (!Number.isFinite(candidate.hunger) || candidate.hunger <= .82) && candidate.ageMs >= species.maturityMs && candidate.breedAt <= now
     && Math.hypot(candidate.x - parent.x, candidate.z - parent.z) <= 8);
   if (!mate) return null;
   parent.breedAt = mate.breedAt = now + species.breedingCooldownMs;
@@ -203,4 +326,4 @@ function tryBreed(group, parent, now, random, newId, islandIndex = 0) {
   child.breedAt = now + species.maturityMs;
   return child;
 }
-module.exports = Object.freeze({ VERSION, MAX_PER_ISLAND, MAX_TOTAL, makeRng, validateSnapshot, createInitial, restore, snapshot, nextId, populationCount, tryBreed, respawnMob, resolveHeight });
+module.exports = Object.freeze({ VERSION, MAX_PER_ISLAND, MAX_TOTAL, MAX_PROCEDURAL_ISLANDS, MAX_PROCEDURAL_TOTAL, MAX_PROCEDURAL_PER_ISLAND, makeRng, validateSnapshot, createInitial, createProceduralIsland, validateProceduralSnapshot, restoreProcedural, snapshotProcedural, restore, snapshot, nextId, populationCount, tryBreed, respawnMob, resolveHeight });

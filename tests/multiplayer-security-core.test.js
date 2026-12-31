@@ -46,7 +46,7 @@ assert.equal(S.validStory({ D: 10, i: 2, r: [1, 0], X: 48 }), true, 'haluan kana
 assert.equal(S.validStory({ D: 10, i: 2, r: [1, 0], X: 48.1 }), true, 'haluan lebar diterima untuk dunia terbuka');
 assert.equal(S.validStory({ D: 10, i: 2, r: [1, 0], X: S.MAX_WORLD_COURSE + 1 }), false, 'haluan di luar domain dunia ditolak');
 assert.equal(S.validStory({ D: S.MAX_WORLD_DISTANCE + 1, i: 2, r: [1, 0] }), false, 'jarak di luar domain dunia ditolak');
-assert.equal(S.validStory({ D: -1, i: 2, r: [] }), false);
+assert.equal(S.validStory({ D: -1, i: 2, r: [] }), true, 'haluan dapat bergerak ke arah selatan pada dunia 360°');
 assert.equal(S.validStory({ D: 1, i: 2, r: [], admin: true }), false, 'field tambahan story ditolak');
 assert.equal(S.validStory({ D: 10, i: 2, r: Array(16).fill(1), cut: ['0:0', '0:'+(S.ISLAND_TREE_COUNTS[0]-1), '1:'+(S.ISLAND_TREE_COUNTS[1]-1), '15:12'] }), true, 'slot pohon tiga digit dan pohon dari semua pulau diterima');
 assert.equal(S.validStory({ D: 10, i: 2, r: [], cut: ['16:0'] }), false, 'indeks kosong di luar pulau katalog dan grid ditolak');

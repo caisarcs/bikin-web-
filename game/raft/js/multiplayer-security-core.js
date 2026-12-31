@@ -35,7 +35,7 @@ const WEAPONS = Object.freeze({
   pedangbesi: Object.freeze({ damage: 36, range: 4, cooldown: 500 })
 });
 const MESSAGE_INTERVALS = Object.freeze({
-  s: 45, m: 90, h: 200, c: 400, A: 1000, vc: 300, V: 50, W: 250, S: 2500, P: 200, E: 350, T: 1200, IT: 180
+  s: 45, m: 90, h: 200, c: 400, A: 1000, vc: 300, V: 50, W: 250, S: 400, P: 200, E: 350, T: 1200, IT: 180
 });
 
 function plainObject(value) {
@@ -96,15 +96,27 @@ function getWeaponRule(weapon, gear) {
 }
 function validStory(value) {
   return plainObject(value)
-    && Object.keys(value).every(key => key === 'D' || key === 'i' || key === 'r' || key === 'cut' || key === 'X' || key === 'rv')
-    && Number.isFinite(value.D) && value.D >= 0 && value.D <= MAX_WORLD_DISTANCE
+    && Object.keys(value).every(key => ['D', 'i', 'r', 'cut', 'X', 'rv', 'H', 'rd', 'tr', 'th'].includes(key))
+    && Number.isFinite(value.D) && value.D >= -MAX_WORLD_DISTANCE && value.D <= MAX_WORLD_DISTANCE
     && Number.isInteger(value.i) && value.i >= 0 && value.i <= 8
     && (value.X === undefined || (Number.isFinite(value.X) && value.X >= -MAX_WORLD_COURSE && value.X <= MAX_WORLD_COURSE))
+    && (value.H === undefined || (Number.isFinite(value.H) && value.H >= -Math.PI * 4 && value.H <= Math.PI * 4))
+    && (value.rd === undefined || (Number.isFinite(value.rd) && value.rd >= -1 && value.rd <= 1))
+    && (value.tr === undefined || (Number.isFinite(value.tr) && value.tr >= 0 && value.tr <= 1))
+    && (value.th === undefined || (Number.isFinite(value.th) && value.th >= 0 && value.th <= 1))
     && (value.rv === undefined || value.rv === 1 || value.rv === 2)
     && Array.isArray(value.r) && value.r.length <= 16
     && value.r.every(flag => flag === 0 || flag === 1 || flag === true || flag === false)
     && (value.cut === undefined || (Array.isArray(value.cut) && value.cut.length <= MAX_TREE_CUTS && new Set(value.cut).size === value.cut.length
       && value.cut.every(validTreeCutKey)));
+}
+function validVesselTravel(previous, next, elapsedMs, maxSpeed = 18, tolerance = 4) {
+  if (!plainObject(previous) || !plainObject(next) || !Number.isFinite(elapsedMs) || elapsedMs <= 0
+    || !Number.isFinite(maxSpeed) || maxSpeed <= 0 || !Number.isFinite(tolerance) || tolerance < 0
+    || !Number.isFinite(previous.D) || !Number.isFinite(previous.X)
+    || !Number.isFinite(next.D) || !Number.isFinite(next.X)) return false;
+  const distance = Math.hypot(next.X - previous.X, next.D - previous.D);
+  return distance <= maxSpeed * Math.min(elapsedMs, 5000) / 1000 + tolerance;
 }
 function sameOrigin(origin, host, allowedOrigins = []) {
   if (origin == null || origin === '') return true; // CLI/native clients may omit Origin.
@@ -118,4 +130,4 @@ function sameOrigin(origin, host, allowedOrigins = []) {
 }
 
 module.exports = Object.freeze({ ISLAND_RADII, ISLAND_TREE_COUNTS, MAX_TREE_CUTS, MAX_WORLD_DISTANCE, MAX_WORLD_COURSE, WEAPONS, MESSAGE_INTERVALS, plainObject, allowMessage,
-  allowGlobalRate, validIslandPosition, validIslandTransition, validIslandTravelDistance, validMovement, getWeaponRule, validStory, sameOrigin });
+  allowGlobalRate, validIslandPosition, validIslandTransition, validIslandTravelDistance, validMovement, getWeaponRule, validStory, validVesselTravel, sameOrigin });

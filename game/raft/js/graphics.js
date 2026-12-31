@@ -16,6 +16,7 @@
   const mig = Core.migrate(store.get, coarse());
   let cfg = mig.cfg, ctx = null, PR = 1, cap = 1, ver = 0, pending = false, uiRoot = null;
   let recommendation = Core.recommendPreset({}, coarse()), autoPreset = recommendation.preset;
+  let gpuCapabilities = {}, gpuBudget = Core.mobileGpuBudget({}, coarse());
   const activePreset = () => Core.resolveProfile(cfg.profile, autoPreset, cfg.preset);
   const resolvedConfig = () => Object.assign({}, cfg, { preset: activePreset() });
   let cur = Core.resolve(resolvedConfig());
@@ -24,16 +25,36 @@
   if (mig.source !== 'v5') save(); // Konfigurasi v3/v4 dimigrasikan; v4 mendapat jarak render bawaan perangkat
   function readCapabilities() {
     const n = window.navigator || {};
-    let gl = null, maxTextureSize, maxRenderbufferSize;
+    let gl = null;
     try { gl = ctx && ctx.R && ctx.R.getContext ? ctx.R.getContext() : null; } catch (_) { gl = null; }
-    if (gl && gl.getParameter) {
-      try { maxTextureSize = gl.getParameter(gl.MAX_TEXTURE_SIZE); } catch (_) { }
-      try { maxRenderbufferSize = gl.getParameter(gl.MAX_RENDERBUFFER_SIZE); } catch (_) { }
-    }
-    return { deviceMemory: n.deviceMemory, hardwareConcurrency: n.hardwareConcurrency, maxTextureSize, maxRenderbufferSize };
+    const parameter = name => {
+      try { const key = gl && gl[name]; const value = key !== undefined && gl.getParameter ? gl.getParameter(key) : null; return Number.isFinite(value) && value > 0 ? value : null; }
+      catch (_) { return null; }
+    };
+    let fragmentHighp = null;
+    try {
+      const precision = gl && gl.getShaderPrecisionFormat && gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT);
+      if (precision) fragmentHighp = Number(precision.precision) > 0 && Number(precision.rangeMax) > 0;
+    } catch (_) { fragmentHighp = null; }
+    let webgl2 = null;
+    try { webgl2 = !!(gl && typeof gl.texStorage2D === 'function' && typeof gl.createVertexArray === 'function'); } catch (_) { webgl2 = null; }
+    return {
+      deviceMemory: n.deviceMemory, hardwareConcurrency: n.hardwareConcurrency,
+      maxTextureSize: parameter('MAX_TEXTURE_SIZE'), maxRenderbufferSize: parameter('MAX_RENDERBUFFER_SIZE'),
+      maxTextureImageUnits: parameter('MAX_TEXTURE_IMAGE_UNITS'), maxCombinedTextureImageUnits: parameter('MAX_COMBINED_TEXTURE_IMAGE_UNITS'),
+      maxVertexTextureImageUnits: parameter('MAX_VERTEX_TEXTURE_IMAGE_UNITS'), maxSamples: parameter('MAX_SAMPLES'),
+      fragmentHighp, webgl2, maxAnisotropy: Core.maxAnisotropy(ctx && ctx.R, 8)
+    };
   }
   function detectRecommendation() {
-    recommendation = Core.recommendPreset(readCapabilities(), coarse());
+    gpuCapabilities = readCapabilities();
+    gpuBudget = Core.mobileGpuBudget(gpuCapabilities, coarse());
+    recommendation = Core.recommendPreset(gpuCapabilities, coarse());
+    if (coarse()) {
+      const gpuTierCap = gpuBudget.tier <= 0 ? 0 : gpuBudget.tier === 1 ? 1 : 2;
+      const tier = Math.min(recommendation.tier, gpuTierCap);
+      recommendation = Object.assign({}, recommendation, { tier, preset: Core.AUTO_PRESETS[tier], gpuLimited: tier < recommendation.tier });
+    }
     autoPreset = recommendation.preset;
     return recommendation;
   }
@@ -83,7 +104,7 @@
     const key = profile + ':' + channel;
     if (pbrTextureCache[key]) return pbrTextureCache[key];
     if (!PBR || !ctx || !ctx.T || !ctx.T.DataTexture) return null;
-    const T = ctx.T, side = coarse() ? 64 : 128;
+    const T = ctx.T, side = coarse() ? Math.min(128, gpuBudget.pbrTextureSize || 64) : 128;
     const data = PBR.textureData(profile, channel, side, 37);
     const texture = new T.DataTexture(data, side, side, T.RGBAFormat);
     texture.name = 'RAFT_PBR_' + profile.toUpperCase() + '_' + channel.toUpperCase();
@@ -92,7 +113,7 @@
     texture.magFilter = T.LinearFilter;
     texture.minFilter = T.LinearMipmapLinearFilter;
     texture.generateMipmaps = true;
-    texture.anisotropy = Math.min(RAFTMaxAnisotropy(), coarse() ? 2 : 4);
+    texture.anisotropy = Math.min(RAFTMaxAnisotropy(), coarse() ? (gpuBudget.maxAnisotropy || 1) : 4);
     texture.encoding = channel === 'albedo' ? T.sRGBEncoding : T.LinearEncoding;
     texture.needsUpdate = true;
     pbrTextureCache[key] = texture;
@@ -254,7 +275,7 @@
     return true;
   }
   function ensureReflectionTarget() {
-    const T = ctx.T, dims = Core.reflectionTargetDimensions(innerWidth, innerHeight, FX.rf, coarse());
+    const T = ctx.T, dims = Core.reflectionTargetDimensions(innerWidth, innerHeight, FX.rf, coarse(), gpuBudget);
     const key = dims.width + 'x' + dims.height;
     if (!reflectionTarget || reflectionSize !== key) {
       if (reflectionTarget) reflectionTarget.dispose();
@@ -435,18 +456,18 @@
   function apply() {
     if (!ctx) return;
     const T = ctx.T, R = ctx.R, sun = ctx.sun;
-    cur = Core.resolve(resolvedConfig()); ver++;
+    cur = Core.applyMobileBudget(Core.resolve(resolvedConfig()), gpuBudget, coarse()); ver++;
     if (softboxRig) softboxRig.setQuality(cur.shadowQuality);
     if (ctx.C) { ctx.C.far = cfg.renderDistance; ctx.C.updateProjectionMatrix(); }
     if (ctx.S && ctx.S.fog && 'density' in ctx.S.fog) ctx.S.fog.density = Math.max(.000055, .30 / cfg.renderDistance);
     try { window.RAFT_OPTIMIZATION?.setRenderDistance(cfg.renderDistance); } catch (_) {}
-    cap = Core.devicePixelRatioCap(cur, window.devicePixelRatio || 1, coarse()); PR = cap;
+    cap = Core.devicePixelRatioCap(cur, window.devicePixelRatio || 1, coarse(), gpuBudget); PR = cap;
     R.setPixelRatio(PR); R.setSize(innerWidth, innerHeight);
     adaptive.reset(performance.now(), 4000);
-    const sh = coarse() ? Core.SHADOW[Math.min(cur.shadowQuality, 2)] : cur.shadow; // perangkat sentuh maksimal shadow map 1024
+    const sh = coarse() ? Core.SHADOW[Math.min(cur.shadowQuality, gpuBudget.maxShadowQuality)] : cur.shadow; // batas shadow mengikuti budget GPU mobile
     if (sh.size > 0) { R.shadowMap.enabled = true; sun.castShadow = true; sun.shadow.mapSize.set(sh.size, sh.size); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } sun.shadow.bias = -.00012; sun.shadow.normalBias = .035; }
     else { sun.castShadow = false; R.shadowMap.enabled = false; if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
-    const softTouch = coarse() && cur.shadowQuality >= 2 && sh.size > 0;
+    const softTouch = coarse() && cur.shadowQuality >= 2 && sh.size > 0 && gpuBudget.tier >= 2;
     const type = (sh.soft || softTouch) ? T.PCFSoftShadowMap : T.PCFShadowMap;
     sun.shadow.radius = coarse() ? 1.35 : 2.15;
     sun.shadow.normalBias = coarse() ? .032 : .026;
@@ -475,7 +496,7 @@
     vg = document.createElement('div'); vg.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:5;display:none;mix-blend-mode:soft-light;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 58%,rgba(2,18,27,.24) 100%),linear-gradient(180deg,rgba(255,190,122,.075) 0%,rgba(20,82,100,.10) 56%,rgba(8,35,60,.13) 100%)';
     document.body.appendChild(vg);
     // Capture refleksi jarang dan hanya ketika gameplay aktif; profil HP memakai interval lebih longgar.
-    setInterval(() => { if (FX.rf || pending) fxTick(); }, coarse() ? 2600 : 1500);
+    setInterval(() => { if (FX.rf || pending) fxTick(); }, coarse() ? gpuBudget.reflectionIntervalMs : 1500);
     apply();
   }
   const gate = now => limiter.pass(now);
@@ -483,7 +504,7 @@
     if (waterUniforms) waterUniforms.raftWaterTime.value = now * .001;
     if (softboxRig && ctx && ctx.sun) softboxRig.update(ctx.sun);
     if (!ctx || !cur.adaptiveResolution) { adaptive.idle(); return; }
-    const r = adaptive.sample(now, { pr: PR, cap, floor: Core.adaptiveFloor(cap, coarse(), window.devicePixelRatio || 1), target: Core.adaptiveTarget(cfg.fps) });
+    const r = adaptive.sample(now, { pr: PR, cap, floor: Core.adaptiveFloor(cap, coarse(), window.devicePixelRatio || 1, gpuBudget), target: Core.adaptiveTarget(cfg.fps) });
     if (r) { PR = r.pr; ctx.R.setPixelRatio(PR); ctx.R.setSize(innerWidth, innerHeight); }
   }
   const idle = () => adaptive.idle();
@@ -506,7 +527,7 @@
   function setRenderDistance(value) { cfg.renderDistance = Core.clampRenderDistance(value, cfg.renderDistance); save(); if (ctx) apply(); refresh(); return cfg.renderDistance; }
   function setFps(f) { f = Number(f); if (Core.FPS_OPTIONS.indexOf(f) < 0) return false; cfg.fps = f; limiter.set(f); save(); refresh(); return true; }
   function reset() { cfg = Core.defaultConfig(coarse()); detectRecommendation(); limiter.set(cfg.fps); save(); apply(); refresh(); }
-  const state = () => ({ profile: cfg.profile, profileLabel: Core.PROFILE_LABEL[cfg.profile], preset: activePreset(), manualPreset: cfg.preset, autoPreset, recommendation: Object.assign({}, recommendation), fps: cfg.fps, custom: Object.assign({}, cfg.custom), renderDistance: cfg.renderDistance, effective: Object.assign({}, cur), pixelRatio: PR, nativePixelRatio: window.devicePixelRatio || 1, resolutionPercent: Math.round(PR / (window.devicePixelRatio || 1) * 100), cap, source: mig.source, attached: !!ctx, fx: Object.assign({}, FX), version: ver });
+  const state = () => ({ profile: cfg.profile, profileLabel: Core.PROFILE_LABEL[cfg.profile], preset: activePreset(), manualPreset: cfg.preset, autoPreset, recommendation: Object.assign({}, recommendation), fps: cfg.fps, custom: Object.assign({}, cfg.custom), renderDistance: cfg.renderDistance, effective: Object.assign({}, cur), pixelRatio: PR, nativePixelRatio: window.devicePixelRatio || 1, resolutionPercent: Math.round(PR / (window.devicePixelRatio || 1) * 100), cap, source: mig.source, attached: !!ctx, fx: Object.assign({}, FX), gpuCapabilities: Object.assign({}, gpuCapabilities), mobileGpuBudget: Object.assign({}, gpuBudget), version: ver });
   const stats = () => Object.assign({ pixelRatio: PR, cap }, limiter.stats());
 
   // ---------- dispose (pemain lain keluar, dll.) ----------
@@ -532,11 +553,11 @@
     const current = activePreset();
     const profileHelp = cfg.profile === 'auto' ? 'Auto memilih preset dari kemampuan perangkat.' : cfg.profile === 'performance' ? 'Performance menurunkan satu tingkat dari Auto.' : cfg.profile === 'quality' ? 'Quality menaikkan satu tingkat dari Auto (maksimum High).' : 'Manual memakai preset yang kamu pilih.';
     let h = '<div style="opacity:.8;font-size:13px">Profil perangkat</div>' + Core.PROFILE_IDS.map(id => '<button data-profile="' + id + '" style="' + BS + (cfg.profile === id ? ON : OFF) + '">' + Core.PROFILE_LABEL[id] + '</button>').join('');
-    h += '<div style="opacity:.65;font-size:12px;margin:2px 4px">' + profileHelp + ' Rekomendasi Auto: ' + Core.PRESET_LABEL[autoPreset] + (recommendation.fallback ? ' (fallback)' : '') + '.</div>';
+    h += '<div style="opacity:.65;font-size:12px;margin:2px 4px">' + profileHelp + ' Rekomendasi Auto: ' + Core.PRESET_LABEL[autoPreset] + (recommendation.fallback ? ' (fallback)' : '') + (recommendation.gpuLimited ? ' (dibatasi kemampuan GPU)' : '') + '.</div>'; 
     h += '<div style="opacity:.8;font-size:13px;margin-top:8px">Preset grafis</div>' + Core.PRESET_IDS.map(id => '<button data-p="' + id + '" style="' + BS + (current === id ? ON : OFF) + '">' + Core.PRESET_LABEL[id] + '</button>').join('');
     h += '<div style="opacity:.65;font-size:12px;margin:2px 4px">Memilih preset grafis akan mengaktifkan Manual.</div>';
     const nativeDpr = window.devicePixelRatio || 1;
-    h += '<div style="opacity:.65;font-size:12px;margin:2px 4px">Resolusi aktif ' + Math.round(PR / nativeDpr * 100) + '% dari native (' + PR.toFixed(2) + '× DPR).</div>';
+    h += '<div style="opacity:.65;font-size:12px;margin:2px 4px">Resolusi aktif ' + Math.round(PR / nativeDpr * 100) + '% dari native (' + PR.toFixed(2) + '× DPR).</div>' + (coarse() ? '<div style="opacity:.72;font-size:12px;margin:3px 4px">Proteksi GPU mobile: ' + gpuBudget.label + ' · refleksi maks ' + gpuBudget.maxReflectionLevel + ' · shadow maks ' + Core.SHADOW[gpuBudget.maxShadowQuality].size + ' · DPR tidak melebihi native.</div>' : '');
     h += '<div style="opacity:.8;font-size:13px;margin-top:8px">Jarak render dunia</div>' + ROW('Jarak maksimum', RNG('renderDistance', { min: 100, max: 4800, step: 20 }, cfg.renderDistance)) + '<div style="opacity:.65;font-size:11px;margin:2px 4px">100–4800 unit. Objek di luar jarak atau arah kamera tidak digambar; LOD, culling, dan animasi bertahap tetap aktif.</div>' + '<div style="opacity:.8;font-size:13px">Batas FPS</div>' + Core.FPS_OPTIONS.map(f => '<button data-f="' + f + '" style="' + BS + (cfg.fps === f ? ON : OFF) + ';padding:9px 11px">' + (f || 'Bebas') + '</button>').join('');
     if (current === 'custom') {
       const c = cfg.custom;
@@ -561,7 +582,7 @@
     renderUI();
   }
 
-  const API = { attach, apply, refreshPbr: applyPbrMaterials, prewarm, gate, frame, idle, shadowsOn, ui, setProfile, setPreset, setCustom, setFps, setRenderDistance, reset, state, stats, disposeTree, softbox: () => softboxRig && softboxRig.state(), core: Core };
+  const API = { attach, apply, refreshPbr: applyPbrMaterials, prewarm, gate, frame, idle, shadowsOn, ui, setProfile, setPreset, setCustom, setFps, setRenderDistance, reset, state, stats, disposeTree, softbox: () => softboxRig && softboxRig.state(), gpu: () => ({ capabilities: Object.assign({}, gpuCapabilities), budget: Object.assign({}, gpuBudget) }), core: Core };
   window.RAFT.graphics = API;
   if (window.RAFT.register) window.RAFT.register('graphics', { version: 1, status: 'active' });
 })();

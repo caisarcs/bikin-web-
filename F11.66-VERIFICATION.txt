@@ -1,0 +1,33 @@
+F11.66 ARCHIVE VERIFICATION
+===========================
+Baseline archive: F11.65 Settlement Clearance & Island Polish
+Release: F11.66 Procedural Ecosystem Completion
+
+PRESERVATION AUDIT
+------------------
+- F11.65 regular files: 1,123
+- F11.66 regular files before archive: 1,133
+- Baseline paths missing: 0
+- Existing baseline files intentionally modified: 9
+- New F11.66 files: 10
+- Deleted baseline files: 0
+- Protected files compared byte-for-byte: 698
+- node_modules/: 566 files, unchanged
+- data/: 4 files, unchanged
+- backup/: 115 files, unchanged
+- public/: 12 files, unchanged
+- package-lock.json: unchanged
+- package dependency/devDependency/optionalDependency/peerDependency/engine sections: unchanged
+
+VALIDATION
+----------
+- 106/106 registered test scripts passed individually in four batches.
+- 224 project JavaScript files passed node --check.
+- Eight local HTTP endpoints returned HTTP 200.
+- Final ZIP CRC and SHA-256 are verified after archive creation.
+
+LIMITATIONS
+-----------
+- No browser screenshot/pixel QA or physical Mali-G615 FPS/thermal/battery testing.
+- Village routines are deterministic schedule/waypoint movement, not a full economic simulation.
+- Full 360-degree rudder/sail/engine mechanics remain outside F11.66.

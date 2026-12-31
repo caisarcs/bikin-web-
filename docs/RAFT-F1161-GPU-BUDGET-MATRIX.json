@@ -1,0 +1,18 @@
+{
+  "release": "F11.61",
+  "strategy": "portable-webgl-capabilities-no-vendor-string-matching",
+  "mobileNativePixelRatioCeiling": 1,
+  "tiers": [
+    {"tier": 0, "label": "Conservative", "adaptiveFloorRatio": 0.62, "maxShadowQuality": 1, "maxReflectionLevel": 0, "reflectionBaseSize": 0, "reflectionMaxSide": 0, "reflectionIntervalMs": 6000, "maxAnisotropy": 1, "pbrTextureSize": 32, "motionBlur": false, "surfaceRelief": false, "bloom": false, "lensFlare": false},
+    {"tier": 1, "label": "Balanced", "adaptiveFloorRatio": 0.70, "maxShadowQuality": 1, "maxReflectionLevel": 1, "reflectionBaseSize": 320, "reflectionMaxSide": 384, "reflectionIntervalMs": 4200, "maxAnisotropy": 2, "pbrTextureSize": 64, "motionBlur": false, "surfaceRelief": false, "bloomMax": 1, "lensFlare": true},
+    {"tier": 2, "label": "Enhanced", "adaptiveFloorRatio": 0.78, "maxShadowQuality": 2, "maxReflectionLevel": 2, "reflectionBaseSize": 448, "reflectionMaxSide": 512, "reflectionIntervalMs": 3000, "maxAnisotropy": 2, "pbrTextureSize": 64, "motionBlur": false},
+    {"tier": 3, "label": "High capability", "adaptiveFloorRatio": 0.82, "maxShadowQuality": 2, "maxReflectionLevel": 2, "reflectionBaseSize": 512, "reflectionMaxSide": 640, "reflectionIntervalMs": 2400, "maxAnisotropy": 4, "pbrTextureSize": 128, "motionBlur": false}
+  ],
+  "notes": [
+    "Tier 0: WebGL 1, missing fragment highp, weak texture/renderbuffer limits, or very low memory/CPU hints.",
+    "Tier 2: WebGL 2, max texture size >=8192, max renderbuffer >=4096, 8+ fragment texture units, and memory >=6 GB or 6+ logical cores.",
+    "Tier 3: WebGL 2, max texture size >=16384, max renderbuffer >=8192, 16+ fragment texture units, fragment highp, memory >=8 GB, and 8+ logical cores.",
+    "Unknown mobile capability information defaults to Balanced; reported anisotropy always clamps the tier cap.",
+    "All tiers are heuristics and are not a substitute for physical GPU benchmarks."
+  ]
+}

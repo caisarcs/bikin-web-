@@ -16,7 +16,8 @@ assert.equal(Nav.islandLocalX(-14, -14), 0, 'pulau berpindah ke jalur lokal raki
 assert.deepEqual(Nav.mapPosition(150, 0, 0, -14), { x: -14, d: 150 }, 'marker peta memperhitungkan haluan dan jarak');
 assert.deepEqual(Nav.mapPosition(150, 3, 2, 5), { x: 7, d: 147 }, 'marker peta ikut posisi pemain lokal');
 assert.deepEqual(Nav.worldOriginForRoute(1200, 14), { x: 14, y: 0, z: -1200 }, 'origin scene bergerak mengikuti posisi rakit');
+assert.deepEqual(Nav.worldOriginForRoute(-1200, -14), { x: -14, y: 0, z: 1200 }, 'origin mendukung pelayaran ke arah koordinat dunia negatif');
 const localIsland = Nav.islandLocalPosition(-14, 1500, 1200, -14);
 assert.deepEqual(localIsland, { x: 0, y: 0, z: -300 }, 'pulau ditempatkan relatif terhadap origin terapung');
 assert.deepEqual(Nav.anchoredWorldPosition(localIsland.x, localIsland.z, Nav.worldOriginForRoute(1200, -14)), { x: -14, z: -1500 }, 'koordinat dunia pulau tetap terkunci saat rakit bergerak');
-console.log('navigation-core: PASS (15 assertions; open-world coordinate bounds)');
+console.log('navigation-core: PASS (17 assertions; open-world coordinate bounds)');

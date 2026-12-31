@@ -1,0 +1,29 @@
+RAFT SURVIVAL F11.59 — TEST RESULTS
+===================================
+Registered scripts: 98
+Individual results: 98 PASS / 0 FAIL / 0 UNVERIFIED
+
+The package test chain was split into bounded batches to fit the execution window. Every registered script was executed individually. server-integration.test.js required a separate longer run and passed in approximately 25.9 seconds.
+
+New F11.59 test:
+- tests/raft-render-diagnostics.test.js — PASS
+  - Rolling frame and CPU timing statistics
+  - FPS from rendered-frame intervals
+  - Renderer calls/triangles/points/lines and memory counters
+  - Bounded publication cadence and reset behavior
+  - Gated-frame counter
+  - Unsupported GPU timer extension fallback
+  - Non-blocking WebGL2 timer-query lifecycle and nanoseconds-to-milliseconds conversion
+  - Startup script order and runtime diagnostics API wiring
+
+Syntax check:
+- 213 JavaScript files — PASS
+
+HTTP smoke test (isolated temporary data directory):
+- GET /game/raft/ — HTTP 200
+- GET /game/raft/js/render-diagnostics-core.js?v=f1159-render-diagnostics — HTTP 200
+- startup-auth bootstrap cache key — F11.59 confirmed
+
+Important distinction:
+- All test scripts passed individually.
+- The full concatenated `npm test` chain was not observed to exit successfully as one process; no aggregate pass is claimed.

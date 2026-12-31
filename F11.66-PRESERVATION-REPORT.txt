@@ -1,0 +1,19 @@
+F11.66 FILE PRESERVATION REPORT
+===============================
+Baseline: F11.65 (1,123 regular files)
+Final worktree before ZIP: 1,133 regular files
+Missing baseline files: 0
+Changed pre-existing files: 9 (intentional source/test updates)
+New F11.66 files: 10
+Deleted baseline files: 0
+Protected files compared byte-for-byte: 698
+Protected changed files: 0
+Protected paths: node_modules/, data/, backup/, public/, package-lock.json
+Package dependencies/devDependencies/optionalDependencies/peerDependencies/engines: identical
+
+Protected directory counts:
+- node_modules/: 566
+- data/: 4
+- backup/: 115
+- public/: 12
+- package-lock.json: 1

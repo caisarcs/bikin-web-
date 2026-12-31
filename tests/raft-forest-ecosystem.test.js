@@ -47,9 +47,9 @@ assert.notDeepEqual(Forest.layout(2, { seed: World.DEFAULT_SEED + 1 }), lush, 'c
 const startup = fs.readFileSync(path.join(root, 'game/raft/js/startup-auth.js'), 'utf8');
 const html = fs.readFileSync(path.join(root, 'game/raft/index.html'), 'utf8');
 const raft = fs.readFileSync(path.join(root, 'game/raft/js/raft.js'), 'utf8');
-assert.ok(startup.indexOf("'./js/forest-ecosystem-core.js?v=f1154-layered-forest-ecosystem'") < startup.indexOf("'./js/raft.js?v=f1154-layered-forest-ecosystem-visuals'"),
+assert.ok(startup.indexOf("'./js/forest-ecosystem-core.js?v=f1154-layered-forest-ecosystem'") < startup.indexOf("'./js/raft.js?v=f1168-directional-vessel-visuals'"),
   'forest ecology core must load before the main game renderer');
-assert.match(html, /startup-auth\.js\?v=f1154-layered-forest-ecosystem/, 'browser bootstrap cache must be refreshed');
+assert.match(html, /startup-auth\.js\?v=f1168-directional-vessel-visuals/, 'browser bootstrap cache must be refreshed');
 assert.match(raft, /FOREST_ECOSYSTEM\?\.layout\?\.\(k,\{coarse:COARSE\}\)/, 'island renderer must attach deterministic ecology');
 assert.match(raft, /raftForestLayer='understory'/);
 assert.match(raft, /raftForestLayer='sapling'/);

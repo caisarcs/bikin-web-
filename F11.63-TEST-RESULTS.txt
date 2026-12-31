@@ -1,0 +1,33 @@
+F11.63 — ECOSYSTEM & ISLAND CLASSIFICATION
+AUTOMATED TEST RESULTS
+
+Core new feature test:
+PASS — tests/raft-f1163-ecosystem-island-classification.test.js
+  - 16 catalogue islands classified as Large/Giant and remain village-eligible.
+  - 240 sampled radial islands remain settlement-free under current generator size limits.
+  - Building placement respects terrain slope constraints.
+  - Biome habitat/ecosystem profiles are deterministic.
+  - Shrubs generate deterministically on valid land.
+  - Old tree layouts and legacy flora prefixes remain stable.
+  - Server-authoritative shrub harvest returns two leaves and rejects duplicate harvest.
+
+Regression tests:
+PASS — 102/102 registered test scripts passed when run individually.
+PASS — server-integration.test.js passed on isolated rerun, including persistence and anti-replay.
+PASS — raft-island-geography.test.js (7 river routes, 4 natural lakes, 13 cave entrances, 24 biome transitions).
+PASS — raft-world-authority-core.test.js.
+PASS — raft-f1162-radial-world.test.js.
+PASS — fauna ecosystem/core/population/integration regressions.
+
+Note on aggregate test command:
+`npm test` was attempted as one sequential process but exceeded the 240-second execution window while running server-integration.test.js. No assertion failure was reported at the stopping point. The server integration test passed when run separately, and all 102 registered scripts have individual passing runs. Therefore the release reports individual test success, not a completed aggregate npm test run.
+
+Static and runtime checks:
+PASS — node --check on all 218 JavaScript files (excluding node_modules).
+PASS — local HTTP smoke: /game/raft/, startup-auth.js, open-world-generator-core.js, raft.js, raft-world-authority-core.js all returned HTTP 200.
+PASS — original data/ remained byte-identical after tests.
+
+Not performed:
+- Real browser visual/pixel-capture QA.
+- Physical Mali-G615 GPU/FPS/thermal/battery measurements.
+- Device certification.

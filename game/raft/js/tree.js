@@ -44,6 +44,14 @@
     uniforms.push(state);
     return material;
   }
+  function disposeWindMaterial(material) {
+    const index = materials.indexOf(material);
+    if (index < 0) return false;
+    materials.splice(index, 1);
+    uniforms.splice(index, 1);
+    if (material && typeof material.dispose === 'function') material.dispose();
+    return true;
+  }
   function updateWind(time, windStrength, weatherCoverage) {
     const strength = Number.isFinite(windStrength) ? Math.max(.15, Math.min(2.5, windStrength)) : .35;
     const gust = 1 + (Number.isFinite(weatherCoverage) ? Math.max(0, Math.min(1, weatherCoverage)) : 0) * .65;
@@ -54,6 +62,6 @@
     }
     return uniforms.length;
   }
-  root.RAFT_TREE_RENDERER = Object.freeze({ windMaterial, updateWind, getMaterialCount: () => materials.length });
+  root.RAFT_TREE_RENDERER = Object.freeze({ windMaterial, disposeWindMaterial, updateWind, getMaterialCount: () => materials.length });
   if (typeof module === 'object' && module.exports) module.exports = root.RAFT_TREE_RENDERER;
 })(typeof window !== 'undefined' ? window : globalThis);

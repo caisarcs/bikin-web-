@@ -1,0 +1,46 @@
+RAFT SURVIVAL F11.56 — VERIFICATION REPORT
+==========================================
+Date: 2026-12-30
+Base archive: raft-survival-F11.55-advanced-atmosphere-lighting-full.zip
+Release: F11.56 Wildlife Ecosystem
+
+IMPLEMENTATION
+--------------
+- Added server-shared fauna-ecosystem-core.js with explicit diet profiles for all 28 local/global catalogue species.
+- Added predator/prey target selection, active-predator threat detection, hunger progression, foraging recovery, predation cooldown/death/respawn, and group cohesion/separation steering.
+- Connected ecology decisions to the existing server-authoritative fauna simulation; no client-side authority was added.
+- Added optional per-mob hunger and ecology cooldown state to fauna snapshots.
+- Old F11.55 v1 fauna snapshots remain valid; restore defaults absent hunger/ecology fields to 0.15 / 0. No world-schema or WebSocket message-format bump.
+- Breeding is suspended when either parent is excessively hungry.
+- No new species, model assets, textures, render passes, or runtime dependencies.
+
+FOCUSED TESTS
+-------------
+- 12/12 focused tests PASS: fauna catalogue, population, persistence/integration, simulation optimization, model regression, mob AI, loot, new ecology core/integration, F11.53 tree assets, F11.54 forest ecosystem, and F11.55 atmosphere/lighting.
+- Changed JavaScript files: node --check PASS (5 files).
+- Local server startup smoke: PASS; /game/raft/ returned HTTP 200 using an isolated temporary data directory.
+- Full project test chain was attempted but did not complete within the 300-second execution limit. It is NOT marked PASS or FAIL as a whole.
+
+RUNTIME / VISUAL LIMITS
+-----------------------
+- Available runtime: Node.js v22.16.0. package.json declares ^22.23.4 || ^24.22.1 || ^26.12.1; the container runtime is below the declared minimum.
+- No full interactive browser visual QA, production deployment, physical Mali-G615 MC2 benchmark, FPS/thermal/battery test was performed.
+- Automated tests validate the selected logic and source wiring; they do not establish rendered appearance or real-device performance.
+
+ARCHIVE PRESERVATION
+--------------------
+- F11.55 baseline files: 1064.
+- Missing baseline files: 0.
+- New release files: 5.
+- Changed baseline files: 4.
+- Protected directory/data/lockfile mismatches: 0.
+- No old archive entry is intentionally deleted.
+- node_modules/, data/, backup/, public/, and package-lock.json are expected byte-identical to F11.55.
+
+AUDIT DETAILS
+-------------
+Changed baseline paths: docs/RAFT-FAUNA.md, game/raft/js/fauna-population-core.js, index.js, package.json
+New paths: F11.56-CHANGELOG.md, docs/RAFT-FAUNA-ECOLOGY.md, game/raft/js/fauna-ecosystem-core.js, tests/fauna-ecosystem-core.test.js, tests/fauna-ecosystem-integration.test.js
+Missing baseline paths: none
+Protected mismatches: none
+Package test scripts registered: 94

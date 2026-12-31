@@ -177,8 +177,10 @@ function addRewardMap(state, rewards, context = {}) {
 function applyTreeChop(harvestedTrees, inventoryState, request, context = {}) {
   if (!Inventory.validate(inventoryState) || !request || !Number.isSafeInteger(request.island) || request.island < 0
     || !Number.isInteger(request.slot) || typeof context.position !== 'object') return { ok: false, reason: 'Permintaan tebang pohon tidak valid.' };
-  const layout = IslandWorld.treeLayout(request.island), spec = layout[request.slot];
+  const seed = Number.isSafeInteger(context.seed) ? context.seed : IslandWorld.DEFAULT_SEED;
+  const layout = IslandWorld.treeLayout(request.island, seed), spec = layout[request.slot];
   if (!spec) return { ok: false, reason: 'Pohon tidak ditemukan.' };
+  if (spec.villageBlocked) return { ok: false, reason: 'Pohon ini berada di area pemukiman dan tidak dapat ditebang.' };
   const key = `${request.island}:${request.slot}`, previous = harvestedTrees && harvestedTrees[key] || { hits: 0, cut: false };
   if (previous.cut || previous.hits >= 5) return { ok: false, reason: 'Pohon ini sudah ditebang.' };
   const expected = { x: Math.cos(spec.angle) * spec.radius, z: Math.sin(spec.angle) * spec.radius };
@@ -205,8 +207,10 @@ function applyTreeChop(harvestedTrees, inventoryState, request, context = {}) {
 function applyFloraGather(harvestedFlora, inventoryState, request, context = {}) {
   if (!Inventory.validate(inventoryState) || !request || !Number.isSafeInteger(request.island) || request.island < 0
     || !Number.isInteger(request.slot) || typeof context.position !== 'object') return { ok: false, reason: 'Permintaan panen tumbuhan tidak valid.' };
-  const spec = IslandWorld.floraLayout(request.island)[request.slot];
+  const seed = Number.isSafeInteger(context.seed) ? context.seed : IslandWorld.DEFAULT_SEED;
+  const spec = IslandWorld.floraLayout(request.island, seed)[request.slot];
   if (!spec) return { ok: false, reason: 'Tumbuhan tidak ditemukan.' };
+  if (spec.villageBlocked) return { ok: false, reason: 'Tanaman ini berada di area pemukiman dan tidak dapat dipanen.' };
   const key = `${request.island}:${request.slot}`;
   if (harvestedFlora && harvestedFlora[key]) return { ok: false, reason: 'Tumbuhan ini sudah dikumpulkan.' };
   const expected = { x: Math.cos(spec.angle) * spec.radius, z: Math.sin(spec.angle) * spec.radius };
@@ -214,7 +218,7 @@ function applyFloraGather(harvestedFlora, inventoryState, request, context = {})
     return { ok: false, reason: 'Dekati tumbuhan untuk mengumpulkannya.' };
   const rewards = ({
     rami: { seratrami: 2, seedrami: 1 }, aloe: { lidahbuaya: 1 }, poison: { racun: 1 }, mangrove: { kayu: 1, daun: 2 },
-    coral: { kerang: 1, rumputlaut: 1 }, cactus: { lidahbuaya: 1 }, flower: { bunga: 1 }, iceflower: { bunga: 1 }, fern: { daun: 1 }, grass: { daun: 1 }
+    coral: { kerang: 1, rumputlaut: 1 }, cactus: { lidahbuaya: 1 }, flower: { bunga: 1 }, iceflower: { bunga: 1 }, fern: { daun: 1 }, grass: { daun: 1 }, shrub: { daun: 2 }
   })[spec.type];
   if (!rewards) return { ok: false, reason: 'Tumbuhan ini tidak menghasilkan material.' };
   const added = addRewardMap(inventoryState, rewards, context);

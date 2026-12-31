@@ -1,0 +1,69 @@
+RAFT SURVIVAL F11.61 VERIFICATION
+================================
+Date: 2026-12-30
+Base archive: raft-survival-F11.60-measurement-based-performance-optimization-full.zip
+Release: F11.61 Mobile GPU Optimization & Mali Compatibility
+Test runtime: Node.js v22.16.0 (below declared package engine range)
+
+IMPLEMENTATION
+--------------
+- Added guarded WebGL capability reads: WebGL 2, fragment HIGH_FLOAT support,
+  texture/renderbuffer limits, texture unit limits, MAX_SAMPLES, and reported
+  renderer anisotropy; navigator memory/CPU hints are used only when available.
+- Added four portable touch-GPU tiers. Unknown/incomplete capability data uses
+  the Balanced fallback; no vendor-name matching is used.
+- Mobile effective output scale never exceeds native DPR, including when the
+  stored Manual/Extreme preset requests supersampling.
+- Mobile adaptive-resolution floors, shadow-map quality, reflection level/size/
+  capture cadence, PBR texture dimensions, and anisotropy follow the detected
+  tier and renderer limits.
+- Motion blur is disabled on touch devices; selected high-cost effects are
+  disabled on constrained tiers. Stored graphics settings/schema are unchanged.
+- Auto recommendations are capped by the detected mobile capability tier.
+- Graphics UI and `window.RAFT.graphics.gpu()` expose the active budget.
+- Cache keys updated for startup loader, graphics core, graphics bridge, and
+  main renderer.
+- No dependency added; package-lock.json remains byte-identical.
+
+AUTOMATED VALIDATION
+--------------------
+- 100/100 package test scripts passed individually; this includes
+  server-integration.test.js. Aggregate npm test was not run as one process.
+- New F11.61 compatibility test validates four GPU tiers, unknown fallback,
+  WebGL 1 fallback, renderer anisotropy cap, non-mutating Manual settings,
+  native-DPR cap, adaptive floor, reflection dimensions, desktop non-impact,
+  module order, and cache keys.
+- graphics-core test: 131 assertions passed.
+- Project JavaScript syntax: node --check passed for 216/216 files outside
+  node_modules/.
+- Isolated local HTTP smoke test: /game/raft/, startup-auth.js,
+  graphics-core.js, graphics.js, and raft.js all returned HTTP 200.
+
+ARCHIVE PRESERVATION
+--------------------
+- F11.60 baseline regular files: 1,094.
+- All 1,094 baseline files remain present; none removed.
+- New files: 6 (F11.61 GPU compatibility test, changelog, verification,
+  test results, mobile compatibility guide, GPU budget matrix).
+- Existing files modified: graphics-core.js, graphics.js, startup-auth.js,
+  game/raft/index.html, package.json, and regression expectations/cache keys.
+- node_modules/: 566 files, byte-identical.
+- data/: 4 files, byte-identical.
+- backup/: 115 files, byte-identical.
+- public/: 12 files, byte-identical.
+- package-lock.json: byte-identical.
+- package.json dependencies, devDependencies, optionalDependencies, and engines
+  are unchanged; only the test script was extended.
+- No old archive entry intentionally removed.
+
+LIMITATIONS
+-----------
+- Runtime Node.js v22.16.0 is below declared supported range
+  (^22.23.4 || ^24.22.1 || ^26.12.1); repeat release validation on supported Node.
+- No interactive browser pixel capture, GPU timer measurement, physical
+  Mali-G615 MC2 FPS/thermal/battery benchmark, or device-specific driver
+  certification was performed.
+- GPU tiers are portable heuristics from WebGL capability limits, not exact
+  GPU identification or a performance benchmark.
+- HTTP smoke test verifies asset delivery and server startup, not rendered
+  pixels or real-device performance.

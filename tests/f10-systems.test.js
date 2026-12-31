@@ -25,7 +25,7 @@ const world = { cells:['0,0'], floors:[], decks:[], fences:[], props:[
 assert.equal(validator.isRaft(world), true, 'server menerima tipe F10 dan status mesin/penyiram/gudang');
 world.props[1].tank = 101;
 assert.equal(validator.isRaft(world), false, 'server menolak tangki di atas kapasitas');
-assert.match(src, /else if\(t===30\)[\s\S]*Belok kiri[\s\S]*Belok kanan[\s\S]*else if\(t===31\)[\s\S]*Naiki dan kemudikan/, 'kemudi dan rakit kedua membuka kontrol arah');
+assert.match(src, /else if\(t===30\)[\s\S]*Kemudi kiri[\s\S]*Kemudi kanan[\s\S]*Trim layar[\s\S]*Throttle mesin[\s\S]*else if\(t===31\)[\s\S]*Naiki dan kemudikan/, 'kemudi dan rakit kedua membuka kontrol arah');
 assert.match(src, /Perahu Kecil[\s\S]*once:true\}\);BI\.push\([^)]*perahu/, 'rakit kedua hanya dapat dibangun sekali');
 assert.match(src, /boatLevel:p\.t===31[\s\S]*boatFuel:p\.t===31/, 'level dan bahan bakar perahu tersimpan');
 assert.match(src, /motor\?9\.2:level>=2\?6\.6:5\.1/, 'upgrade meningkatkan kecepatan kendaraan');

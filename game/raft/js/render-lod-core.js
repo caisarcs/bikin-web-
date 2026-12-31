@@ -6,6 +6,24 @@
 })(typeof self!=='undefined'?self:this,function(){
   'use strict';
   const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+  const WORLD_BUDGETS=Object.freeze({
+    quality:Object.freeze({treeChunkIntervalMs:360,treeAssetIntervalMs:240,streamingIntervalMs:760,maxLoadedIslands:40,treeDetailRatio:.56,shadowLodIntervalMs:620}),
+    balanced:Object.freeze({treeChunkIntervalMs:520,treeAssetIntervalMs:360,streamingIntervalMs:940,maxLoadedIslands:36,treeDetailRatio:.48,shadowLodIntervalMs:820}),
+    performance:Object.freeze({treeChunkIntervalMs:760,treeAssetIntervalMs:540,streamingIntervalMs:1250,maxLoadedIslands:28,treeDetailRatio:.36,shadowLodIntervalMs:1100})
+  });
+  function budget(tier,coarse){
+    const selected=WORLD_BUDGETS[tier]||WORLD_BUDGETS.balanced;
+    const result={...selected};
+    if(coarse){
+      result.treeChunkIntervalMs=Math.max(result.treeChunkIntervalMs,560);
+      result.treeAssetIntervalMs=Math.max(result.treeAssetIntervalMs,420);
+      result.streamingIntervalMs=Math.max(result.streamingIntervalMs,1050);
+      result.maxLoadedIslands=Math.min(result.maxLoadedIslands,tier==='performance'?24:32);
+      result.shadowLodIntervalMs=Math.max(result.shadowLodIntervalMs,900);
+      result.treeDetailRatio=Math.min(result.treeDetailRatio,.46);
+    }
+    return Object.freeze(result);
+  }
   function distanceTier(distance,maxDistance){
     const d=Number.isFinite(distance)?Math.max(0,distance):Infinity;
     const max=Number.isFinite(maxDistance)&&maxDistance>0?maxDistance:360;
@@ -63,7 +81,7 @@
       return pointVisible(center.x,center.y,center.z,r,now);
     }
     function state(){return{checks,visible,culled,refreshMs,ready,matrixPasses,cameraMatrixRefresh:true};}
-    return Object.freeze({update,pointVisible,objectVisible,distanceTier,animationInterval,state});
+    return Object.freeze({update,pointVisible,objectVisible,distanceTier,animationInterval,budget:(tier,coarse)=>budget(tier,coarse),state});
   }
-  return Object.freeze({create,distanceTier,animationInterval});
+  return Object.freeze({create,distanceTier,animationInterval,budget,WORLD_BUDGETS});
 });

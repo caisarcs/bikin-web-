@@ -41,7 +41,7 @@ assert.match(raftSource, /w\.props=RAFT_WORLD_STATE\.mergeMissingProps\(w\.props
 assert.doesNotMatch(raftSource, /if\(o\[k\]!==undefined\)p\[k\]=o\[k\]/, 'state lokal lama tidak menimpa state server');
 assert.match(raftHtml, /startup-auth\.js/, 'bootstrap auth mengendalikan urutan modul');
 const moduleOrder = Array.from(startup.matchAll(/[\"'](\.\/js\/[^\"']+|\.\/assets\/vendor\/[^\"']+|\.\/shaders\/[^\"']+)[\"']/g), m => m[1]);
-assert.ok(moduleOrder.indexOf('./js/world-state-core.js') < moduleOrder.indexOf('./js/raft.js?v=f1154-layered-forest-ecosystem-visuals'), 'helper dimuat sebelum gameplay');
+assert.ok(moduleOrder.indexOf('./js/world-state-core.js') < moduleOrder.indexOf('./js/raft.js?v=f1168-directional-vessel-visuals'), 'helper dimuat sebelum gameplay');
 
 assert.match(raftSource, /decks:\[\.\.\.decks\]/, 'save dunia menyimpan dek lantai dua');
 assert.match(raftSource, /level:p\.level\|\|0/, 'save dunia menyimpan level bangunan');

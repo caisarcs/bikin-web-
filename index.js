@@ -16,6 +16,9 @@ const MAX_TREE_RECORDS = 100000; // bounded save footprint; the procedural world
 const MobLoot = require('./game/raft/js/mob-loot-core.js');
 const Fauna = require('./game/raft/js/fauna-database.js');
 const FaunaPopulation = require('./game/raft/js/fauna-population-core.js');
+const ProceduralCaches = require('./game/raft/js/procedural-cache-core.js');
+const VillageSimulation = require('./game/raft/js/village-simulation-core.js');
+const FaunaEcosystem = require('./game/raft/js/fauna-ecosystem-core.js');
 const DeathCore = require('./game/raft/js/death-core.js');
 const Trade = require('./game/raft/js/npc.js');
 const ItemSystem = require('./game/raft/js/item-system-core.js');
@@ -67,14 +70,20 @@ if (rawWorld.deaths !== undefined && !Array.isArray(rawWorld.deaths)) throw new 
 if (rawWorld.itemDrops !== undefined && !Array.isArray(rawWorld.itemDrops)) throw new Error('world.json memiliki daftar item drop tidak valid; save dipertahankan.');
 const validHarvestMap = (value, max = 100000, tree = false) => value === undefined || (!!value && typeof value === 'object' && !Array.isArray(value)
   && Object.keys(value).length <= max && Object.entries(value).every(([key, row]) => {
-    if (!/^\d{1,13}:\d{1,5}$/.test(key)) return false;
+    if (!/^\d{1,16}:\d{1,5}$/.test(key)) return false;
     const [islandId, slotId] = key.split(':').map(Number);
+    if (!Number.isSafeInteger(islandId) || islandId < 0 || !Number.isSafeInteger(slotId) || slotId < 0) return false;
     const layout = tree ? IslandWorld.treeLayout(islandId) : IslandWorld.floraLayout(islandId);
     return !!layout[slotId] && (tree ? !!row && Number.isInteger(row.hits) && row.hits >= 1 && row.hits <= 5 && typeof row.cut === 'boolean' && row.cut === (row.hits >= 5) : row === true);
   }));
 if (!validHarvestMap(rawWorld.harvestedTrees, MAX_TREE_RECORDS, true) || !validHarvestMap(rawWorld.harvestedFlora, MAX_TREE_RECORDS, false)) throw new Error('world.json memiliki status panen lingkungan tidak valid; save dipertahankan.');
 const rawFauna = rawWorld.fauna;
 if (rawFauna !== undefined && !FaunaPopulation.validateSnapshot(rawFauna, IslandWorld.allIslands().length)) throw new Error('world.json memiliki populasi fauna tidak valid; save dipertahankan.');
+const rawProceduralFauna = rawWorld.proceduralFauna || {};
+const faunaValidationBase = rawFauna?.islands || FaunaPopulation.createInitial(IslandWorld.allIslands(), MPSEC.ISLAND_RADII).islands;
+if (!FaunaPopulation.validateProceduralSnapshot(rawProceduralFauna, faunaValidationBase)) throw new Error('world.json memiliki populasi fauna procedural tidak valid; save dipertahankan.');
+const rawProceduralCaches = rawWorld.proceduralCaches || {};
+if (!ProceduralCaches.validateSnapshot(rawProceduralCaches)) throw new Error('world.json memiliki status peti procedural tidak valid; save dipertahankan.');
 const rawShark = rawWorld.shark === undefined ? {} : rawWorld.shark;
 if (!rawShark || typeof rawShark !== 'object' || Array.isArray(rawShark)
   || Object.keys(rawShark).some(key => !['x', 'z', 'ry', 'hp', 'deadUntil', 'angle', 'biteUntil', 'fleeUntil'].includes(key))
@@ -85,6 +94,7 @@ const world = { v: SCHEMA, rev: rawWorld.rev === undefined ? 0 : rawWorld.rev, w
   e: Array.from({ length: cacheCount }, (_, i) => Array.isArray(rawWorld.e) && (rawWorld.e[i] === 1 || rawWorld.e[i] === true) ? 1 : 0),
   deaths: DeathCore.expireDrops(rawWorld.deaths, Date.now()), itemDrops: ItemDrops.expire(rawWorld.itemDrops, Date.now()),
   harvestedTrees: rawWorld.harvestedTrees || {}, harvestedFlora: rawWorld.harvestedFlora || {}, fauna: rawFauna ? FaunaPopulation.restore(rawFauna) : null,
+  proceduralFauna: rawProceduralFauna, proceduralCaches: rawProceduralCaches,
   shark: { x: Number.isFinite(rawShark.x) ? rawShark.x : 14, z: Number.isFinite(rawShark.z) ? rawShark.z : 0,
     ry: Number.isFinite(rawShark.ry) ? rawShark.ry : 0, hp: Number.isFinite(rawShark.hp) ? rawShark.hp : 100,
     deadUntil: Number.isSafeInteger(rawShark.deadUntil) ? rawShark.deadUntil : 0, angle: Number.isFinite(rawShark.angle) ? rawShark.angle : 0,
@@ -445,8 +455,23 @@ const initialFauna = world.fauna || FaunaPopulation.createInitial(islandFaunaLay
 const restoredFauna = FaunaPopulation.restore(initialFauna);
 const mons = restoredFauna.islands;
 const faunaClock = restoredFauna.clock;
-let mid = FaunaPopulation.nextId(mons);
-if (!world.fauna) { world.fauna = FaunaPopulation.snapshot(mons, faunaClock); save(); }
+const proceduralMons = FaunaPopulation.restoreProcedural(world.proceduralFauna);
+let mid = Math.max(FaunaPopulation.nextId(mons), FaunaPopulation.nextId([...proceduralMons.values()]));
+const faunaSyncAt = new Map(), villageSyncAt = new Map();
+function getFaunaGroup(index) { return Number.isSafeInteger(index) && index >= 0 ? (index < mons.length ? mons[index] : proceduralMons.get(index) || null) : null; }
+function persistFauna() { world.fauna = FaunaPopulation.snapshot(mons, faunaClock); world.proceduralFauna = FaunaPopulation.snapshotProcedural(proceduralMons); }
+function ensureProceduralFauna(index) {
+  if (!Number.isSafeInteger(index) || index < 16) return getFaunaGroup(index);
+  if (proceduralMons.has(index)) return proceduralMons.get(index);
+  const island = IslandWorld.getIsland(index);
+  if (!island?.infinite || proceduralMons.size >= FaunaPopulation.MAX_PROCEDURAL_ISLANDS) return null;
+  const group = FaunaPopulation.createProceduralIsland(island, index, IslandWorld.DEFAULT_SEED, mid);
+  proceduralMons.set(index, group);
+  mid = Math.max(mid, FaunaPopulation.nextId([...proceduralMons.values()]));
+  persistFauna(); save();
+  return group;
+}
+if (!world.fauna) { persistFauna(); save(); }
 
 // ===== WebSocket manual =====
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
@@ -456,7 +481,7 @@ let shuttingDown = false;
 function shutdown() {
   if (shuttingDown) return;
   shuttingDown = true;
-  if (typeof mons !== 'undefined') world.fauna = FaunaPopulation.snapshot(mons, faunaClock);
+  if (typeof mons !== 'undefined') persistFauna();
   const persisted = flush();
   for (const client of cl.values()) client.s.destroy();
   server.close(() => process.exit(persisted ? 0 : 1));
@@ -534,7 +559,7 @@ function join(c, m) {
   const ledger = p.me ? inventoryLedger(c.uid, p) : null;
   if (ledger) syncInventoryProfile(p, ledger);
   tx(c, { t: 'w', id: c.id, n: c.n, role: c.role, isAdmin: c.role === 'admin', host: getHost() ? getHost().id : c.id, me: p.me,
-    inventoryState: ledger ? ledger.state : null, w: world.w, rev: world.rev, s: world.s, e: world.e, itemDrops: clientItemDropSnapshot(c),
+    inventoryState: ledger ? ledger.state : null, w: world.w, rev: world.rev, s: world.s, e: world.e, proceduralCaches: world.proceduralCaches, itemDrops: clientItemDropSnapshot(c),
     harvestedTrees: world.harvestedTrees, harvestedFlora: world.harvestedFlora, deaths: world.deaths, shark: world.shark,
     mt: MTC, vc: [...cl.values()].filter(o => o.j && o.vc).map(o => o.id) });
   tx(c, { t: 'hi', id: c.id, n: c.n, o: [...cl.values()].filter(o => o !== c && o.j).map(o => ({ t: 'p', id: o.id, n: o.n, x: o.x, y: o.y, z: o.z, r: o.r })) });
@@ -654,7 +679,7 @@ function handleItemTransaction(c, request, now = Date.now()) {
         && ItemDrops.withinReach(drop, pickupPosition, now, pickupRange, 8);
     },
     applyWorldAction: (txRequest, state) => {
-      const common = { uid: c.uid, capacity: ItemSystem.DEFAULT_CAPACITY };
+      const common = { uid: c.uid, capacity: ItemSystem.DEFAULT_CAPACITY, seed: IslandWorld.DEFAULT_SEED };
       if (txRequest.worldAction === 'chopTree' || txRequest.worldAction === 'gatherFlora') {
         if (!c.il || now - c.il.t > 1200 || c.il.i !== txRequest.island) return { ok: false, reason: 'Kamu harus berada di pulau yang sama.' };
         const position = { x: c.il.x, z: c.il.z };
@@ -702,6 +727,7 @@ function handleItemTransaction(c, request, now = Date.now()) {
 }
 let activeAdminDockTarget = -1;
 let adminRouteOverrideUntil = 0;
+let lastHostVesselAt = Date.now();
 function clearAdminDockIfDiscovered(story) {
   if (activeAdminDockTarget < 0 || !Array.isArray(story?.r) || story.r[activeAdminDockTarget] !== 1) return false;
   activeAdminDockTarget = -1;
@@ -731,12 +757,15 @@ function msg(c, t) {
     const island = IslandWorld.allIslands()[command.index];
     const destination = IslandWorld.dockingProgress(command.index, 0, 8);
     if (!island || !Number.isFinite(destination)) return tx(c, { t: 'AC', ok: false, m: 'Lokasi pulau belum tersedia.' });
-    const previous = world.s || { D: 0, i: 0, r: [], cut: [], X: 0, rv: 2 };
+    const previous = world.s || { D: 0, i: 0, r: [], cut: [], X: 0, H: 0, rd: 0, tr: .5, th: 1, rv: 2 };
     const next = { D: Math.max(0, Math.min(MPSEC.MAX_WORLD_DISTANCE, destination)), i: command.index,
       r: Array.from({ length: 16 }, (_, index) => previous.r?.[index] ? 1 : 0),
-      cut: Array.isArray(previous.cut) ? previous.cut.slice(0, MPSEC.MAX_TREE_CUTS) : [], X: Math.max(-MPSEC.MAX_WORLD_COURSE, Math.min(MPSEC.MAX_WORLD_COURSE, island.x)), rv: 2 };
+      cut: Array.isArray(previous.cut) ? previous.cut.slice(0, MPSEC.MAX_TREE_CUTS) : [], X: Math.max(-MPSEC.MAX_WORLD_COURSE, Math.min(MPSEC.MAX_WORLD_COURSE, island.x)),
+      H: Number.isFinite(previous.H) ? previous.H : 0, rd: Number.isFinite(previous.rd) ? previous.rd : 0,
+      tr: Number.isFinite(previous.tr) ? previous.tr : .5, th: Number.isFinite(previous.th) ? previous.th : 1, rv: 2 };
     activeAdminDockTarget = command.index;
     adminRouteOverrideUntil = now + 10000;
+    lastHostVesselAt = now;
     world.s = next; save();
     // Target dulu agar klien tahu story berikutnya adalah perpindahan admin, bukan progres rute biasa.
     bc({ t: 'AT', i: command.index });
@@ -759,24 +788,36 @@ function msg(c, t) {
     } else if (c.lastIsland === -1) { c.lastIsland = i; c.lastIslandAt = now; }
     if (c.il && c.il.i === i && !MPSEC.validMovement(c.il, { x, z }, now - c.il.t)) return;
     c.il = { i, x, z, t: now };
-  } else if (m.t === 'E') {                            // klaim peti pulau: jarak, hadiah, dan duplikasi ditentukan server
+    if (i >= 16) ensureProceduralFauna(i);
+  } else if (m.t === 'E') {                            // klaim peti katalog/procedural: server menjadi otoritas tunggal
     const i = m.i, cache = m.c, island = c.il;
-    if (!Number.isInteger(i) || i < 0 || i >= ACTIVE_ISLAND_COUNT || !Number.isInteger(cache) || cache < 0 || cache > 2
+    if (!Number.isSafeInteger(i) || i < 0 || !Number.isInteger(cache) || cache < 0 || cache > 2
       || !island || island.i !== i || now - island.t > 1200) return tx(c, { t: 'ED', i, c: cache, m: 'Posisi peti tidak valid.' });
-    const offset = IslandWorld.cacheOffsets(i)[cache];
+    const info = IslandWorld.getIsland(i);
+    const isLegacyCache = i < ACTIVE_ISLAND_COUNT;
+    if (!info || (!isLegacyCache && (!info.infinite || i < 16))) return tx(c, { t: 'ED', i, c: cache, m: 'Peti tidak tersedia di pulau ini.' });
+    const offset = isLegacyCache ? IslandWorld.cacheOffsets(i)[cache] : ProceduralCaches.position(i, cache);
     if (!offset || Math.hypot(island.x - offset.x, island.z - offset.z) > 3.2) return tx(c, { t: 'ED', i, c: cache, m: 'Dekati peti untuk membukanya.' });
-    const claimIndex = i * 3 + cache;
-    if (world.e[claimIndex]) return tx(c, { t: 'ED', i, c: cache, m: 'Peti ini sudah dibuka oleh pemain lain.' });
-    const reward = IslandWorld.cacheReward(i, cache);
+    const alreadyClaimed = isLegacyCache ? !!world.e[i * 3 + cache] : ProceduralCaches.isClaimed(world.proceduralCaches, i, cache);
+    if (alreadyClaimed) return tx(c, { t: 'ED', i, c: cache, m: 'Peti ini sudah dibuka oleh pemain lain.' });
+    const reward = isLegacyCache ? IslandWorld.cacheReward(i, cache) : ProceduralCaches.reward(i, cache);
     if (!reward) return tx(c, { t: 'ED', i, c: cache, m: 'Peti tidak ditemukan.' });
     const profile = players[c.uid];
+    // A newly registered profile may not have sent its first validated P snapshot yet.
+    // Never grant into a half-initialised profile or dereference a null legacy player state.
+    if (!profile || !profile.me || !isPlayerState(profile.me)) {
+      return tx(c, { t: 'ED', i, c: cache, m: 'Inventaris belum siap. Sinkronkan karakter terlebih dahulu.' });
+    }
     const granted = addRewards(profile, reward, c.uid);
     if (!granted.ok) return tx(c, { t: 'ED', i, c: cache, m: granted.reason });
-    world.e[claimIndex] = 1;
+    if (isLegacyCache) world.e[i * 3 + cache] = 1;
+    else world.proceduralCaches = ProceduralCaches.markClaimed(world.proceduralCaches, i, cache);
     save();
-    bc({ t: 'E', i, c: cache });
-    tx(c, { t: 'L', it: reward, inventory: ItemInventory.toLegacy(granted.ledger.state, profile.me.inventory), inventoryState: granted.ledger.state,
-      revision: granted.ledger.state.revision, m: '🎒 Perbekalan ' + (IslandWorld.allIslands()[i].name || 'pulau') + ':' });
+    bc({ t: 'E', i, c: cache, dynamic: !isLegacyCache });
+    const rewardPacket = { t: 'L', it: reward, inventory: ItemInventory.toLegacy(granted.ledger.state, profile.me.inventory || {}), inventoryState: granted.ledger.state,
+      revision: granted.ledger.state.revision, m: '🎒 Perbekalan ' + (info.name || 'pulau') + ':' };
+    if (!ok(c)) console.warn('[Raft Cache] Reward packet deferred: client socket is not writable.', c.uid);
+    else tx(c, rewardPacket);
   } else if (m.t === 'IT') {                            // item ledger: revision checks, idempotency, and server-owned inventory
     handleItemTransaction(c, m, now);
   } else if (m.t === 'X') {                            // death snapshot + crate creation are atomic to avoid a stale/rate-limited P message
@@ -888,14 +929,16 @@ function msg(c, t) {
       bc({ t: 'SH', shark: world.shark });
     } else {
     const i = m.i, il = c.il;
-    if (!Number.isInteger(i) || i < 0 || i >= ACTIVE_ISLAND_COUNT || !Number.isInteger(m.id) || typeof m.weapon !== 'string'
+    if (!Number.isSafeInteger(i) || i < 0 || !IslandWorld.getIsland(i) || !Number.isInteger(m.id) || typeof m.weapon !== 'string'
       || !il || il.i !== i || now - il.t > 1200) return;
     const playerProfile = players[c.uid], profile = playerProfile && playerProfile.me;
     const weaponLedger = profile ? inventoryLedger(c.uid, playerProfile) : null;
     const ownsWeapon = m.weapon === 'tangan' || (weaponLedger && ItemInventory.count(weaponLedger.state, m.weapon) > 0);
     const rule = MPSEC.getWeaponRule(m.weapon, profile && profile.gear);
     if (!rule || !ownsWeapon || now - c.lh < rule.cooldown) return;
-    const mo = (mons[i] || []).find(q => q.id === m.id);
+    const faunaGroup = getFaunaGroup(i);
+    if (!faunaGroup) return;
+    const mo = faunaGroup.find(q => q.id === m.id);
     if (!mo || mo.hp <= 0) return;
     if (Math.hypot(mo.x - il.x, mo.z - il.z) > rule.range + (MT[mo.ty].sc * .8) + .8) return;
     // Amunisi dan durability senjata dipotong di server pada serangan yang benar-benar mengenai target.
@@ -932,7 +975,7 @@ function msg(c, t) {
           revision: reward.ledger.state.revision, m: '🏆 ' + T.n + ' tumbang! Loot berhasil didapat.' });
       }
       // Simpan status mob mati bersama loot agar restart tidak menghidupkan ulang target yang sudah memberi hadiah.
-      world.fauna = FaunaPopulation.snapshot(mons, faunaClock);
+      persistFauna();
       save();
     }
     }
@@ -952,12 +995,23 @@ function msg(c, t) {
     if (!validStory(m.s)) return;
     if (host === c) {
       if (now < adminRouteOverrideUntil && world.s) return tx(c, { t: 'S', s: world.s });
-      const s = { D: Math.max(0, Math.min(MPSEC.MAX_WORLD_DISTANCE, m.s.D)), i: Math.max(0, Math.min(ACTIVE_ISLAND_COUNT, m.s.i)),
-        r: m.s.r.map(v => (v ? 1 : 0)), cut: Array.isArray(m.s.cut) ? [...new Set(m.s.cut)] : [], X: Number.isFinite(m.s.X) ? Math.max(-MPSEC.MAX_WORLD_COURSE, Math.min(MPSEC.MAX_WORLD_COURSE, m.s.X)) : 0, rv: 2 };
+      const elapsed = Math.max(1, now - lastHostVesselAt);
+      if (world.s && world.s.rv === 2 && !MPSEC.validVesselTravel({ ...world.s, X: Number.isFinite(world.s.X) ? world.s.X : 0 }, m.s, elapsed)) return tx(c, { t: 'S', s: world.s });
+      const s = { D: Math.max(-MPSEC.MAX_WORLD_DISTANCE, Math.min(MPSEC.MAX_WORLD_DISTANCE, m.s.D)), i: Math.max(0, Math.min(ACTIVE_ISLAND_COUNT, m.s.i)),
+        r: m.s.r.map(v => (v ? 1 : 0)), cut: Array.isArray(m.s.cut) ? [...new Set(m.s.cut)] : [],
+        X: Number.isFinite(m.s.X) ? Math.max(-MPSEC.MAX_WORLD_COURSE, Math.min(MPSEC.MAX_WORLD_COURSE, m.s.X)) : 0,
+        H: Number.isFinite(m.s.H) ? Math.max(-Math.PI, Math.min(Math.PI, m.s.H)) : 0,
+        rd: Number.isFinite(m.s.rd) ? Math.max(-1, Math.min(1, m.s.rd)) : 0,
+        tr: Number.isFinite(m.s.tr) ? Math.max(0, Math.min(1, m.s.tr)) : .5,
+        th: Number.isFinite(m.s.th) ? Math.max(0, Math.min(1, m.s.th)) : 1, rv: 2 };
+      lastHostVesselAt = now;
       world.s = s; save(); bc({ t: 'S', s }, c); clearAdminDockIfDiscovered(s);
     } else if (c.il && now - c.il.t <= 1200) {
-      const islandIndex = c.il.i, current = world.s || { D: 0, i: 0, r: [], cut: [] };
-      const next = { D: current.D || 0, i: current.i || 0, r: current.r.slice(), cut: Array.isArray(current.cut) ? current.cut.slice() : [], X: Number.isFinite(current.X) ? current.X : 0, rv: current.rv === 2 ? 2 : 1 };
+      const islandIndex = c.il.i, current = world.s || { D: 0, i: 0, r: [], cut: [], X: 0, H: 0, rd: 0, tr: .5, th: 1 };
+      const next = { D: current.D || 0, i: current.i || 0, r: current.r.slice(), cut: Array.isArray(current.cut) ? current.cut.slice() : [],
+        X: Number.isFinite(current.X) ? current.X : 0, H: Number.isFinite(current.H) ? current.H : 0,
+        rd: Number.isFinite(current.rd) ? current.rd : 0, tr: Number.isFinite(current.tr) ? current.tr : .5,
+        th: Number.isFinite(current.th) ? current.th : 1, rv: current.rv === 2 ? 2 : 1 };
       let changed = false;
       if (m.s.r[islandIndex] && !next.r[islandIndex]) { next.r[islandIndex] = 1; changed = true; }
       const prefix = islandIndex + ':';
@@ -991,17 +1045,16 @@ function msg(c, t) {
 
 // ===== simulasi fauna (10x/detik): AI sesuai jadwal, reproduksi dan batas populasi =====
 let faunaSaveAt = Date.now(), faunaBreedCheckAt = Date.now() + 5000;
-const faunaSyncAt = new Array(mons.length).fill(0);
 setInterval(() => {
   const now = Date.now(), dt = .1;
   const previousTod = faunaClock.tod;
   faunaClock.tod = ((faunaClock.tod + dt / 1200) % 1 + 1) % 1;
   if (faunaClock.tod < previousTod) faunaClock.day++;
-  mons.forEach((L, i) => {
+  for (const [i, L] of [...mons.entries(), ...proceduralMons.entries()]) {
     const near = [...cl.values()].filter(c => c.j && AdminCore.canBeAttackedByMob(c) && c.il && c.il.i === i && now - c.il.t < 3000);
     // Fauna on unvisited islands is dormant; resume full AI when a player streams that island.
     // This keeps the larger archipelago from simulating every habitat on every server tick.
-    if (!near.length) return;
+    if (!near.length) continue;
     const localTod = near.find(c => Number.isFinite(c.tod))?.tod ?? faunaClock.tod;
     const newBorns = [];
     for (const m of L.slice()) {
@@ -1009,13 +1062,22 @@ setInterval(() => {
       if (!T) continue;
       m.ageMs = Math.min(31536000000, (m.ageMs || 0) + 100);
       if (m.hp <= 0) { FaunaPopulation.respawnMob(m, T, now, i); continue; }
+      m.hunger = FaunaEcosystem.advanceHunger(m.hunger, dt);
       if (m.cd > 0) m.cd -= dt;
       let tg = null, bd = 1e9;
       for (const c of near) { const d = Math.hypot(c.il.x - m.x, c.il.z - m.z); if (d < bd) { bd = d; tg = c; } }
       const activeBySchedule = Fauna.isActive(T.activity, localTod);
-      let dx, dz, sp;
+      const ecologyProfile = FaunaEcosystem.profileFor(m.ty);
+      const incomingPredator = activeBySchedule ? FaunaEcosystem.nearestPredator(m, L, 10, (id, candidate) => {
+        const hunter = MT[id]; return !!hunter && Fauna.isActive(hunter.activity, localTod) && FaunaEcosystem.isHungry(candidate);
+      }) : null;
+      const huntTarget = activeBySchedule && FaunaEcosystem.isHungry(m) ? FaunaEcosystem.nearestPrey(m, L, 12) : null;
+      let dx, dz, sp, ecologyMode = 'roam';
       const passiveFlee = activeBySchedule && (T.style === 'passive' || T.style === 'shy') && tg && bd < T.flee;
-      if (tg && activeBySchedule && (passiveFlee || bd < (m.tg === tg.id ? T.aggro + 7 : T.aggro))) {
+      if (incomingPredator) {
+        // Prey flee from hungry predators, not merely from nearby animals of another species.
+        dx = m.x - incomingPredator.x; dz = m.z - incomingPredator.z; sp = T.sp * 1.45; m.tg = 0; ecologyMode = 'flee';
+      } else if (tg && activeBySchedule && (passiveFlee || bd < (m.tg === tg.id ? T.aggro + 7 : T.aggro))) {
         m.tg = tg.id;
         dx = tg.il.x - m.x; dz = tg.il.z - m.z; sp = T.sp;
         const fleeing = passiveFlee || (T.style === 'skittish' && m.hp < T.hp * .45);
@@ -1024,27 +1086,61 @@ setInterval(() => {
         if (T.style === 'heavy' && bd < 10) sp *= 1.35;
         if (fleeing) { dx = m.x - tg.il.x; dz = m.z - tg.il.z; sp *= 1.25; }
         if (!fleeing && T.d > 0 && bd < T.reach + T.sc * .25) { sp = 0; if (m.cd <= 0) { m.cd = T.cd; const damage = Math.round(T.d * (.85 + Math.random() * .3)); tx(tg, { t: 'D', d: damage, s: T.n, fx: T.style === 'venom' ? 'venom' : T.style === 'heavy' ? 'stagger' : T.style === 'charge' ? 'charge' : '' }); } }
+      } else if (huntTarget) {
+        // Predation is server-authoritative and does not create player loot or combat rewards.
+        dx = huntTarget.x - m.x; dz = huntTarget.z - m.z; sp = T.sp * 1.28; m.tg = 0; ecologyMode = 'hunt';
       } else {
         if (bd > Math.max(T.aggro + 7, (T.flee || 0) + 2) || !tg || !activeBySchedule) m.tg = 0;
-        if (now > m.wt) { m.wt = now + 2500 + Math.random() * 3000; const a = Math.random() * 6.28, r = Math.random() * 9; m.tx = m.hx + Math.cos(a) * r; m.tz = m.hz + Math.sin(a) * r; }
+        const hungryForager = ecologyProfile?.forage && FaunaEcosystem.isHungry(m);
+        if (now > m.wt) {
+          const a = Math.random() * 6.28, r = hungryForager ? 2.2 + Math.random() * 2.2 : Math.random() * 9;
+          m.wt = now + (hungryForager ? 8500 : 2500 + Math.random() * 3000);
+          m.tx = m.x + Math.cos(a) * r; m.tz = m.z + Math.sin(a) * r;
+          if (hungryForager && (T.habitat === 'land' || T.habitat === 'shore') && IslandWorld.isLand && !IslandWorld.isLand(i, m.tx, m.tz)) {
+            m.tx = m.x; m.tz = m.z;
+          }
+        }
         dx = m.tx - m.x; dz = m.tz - m.z; sp = T.sp * (activeBySchedule ? .3 : .08);
+        if (hungryForager && Math.hypot(dx, dz) < 1.15 && now >= (m.ecoCd || 0)) {
+          FaunaEcosystem.feed(m, .12); m.ecoCd = now + 6500; m.wt = now + 2500; ecologyMode = 'feed';
+        }
+      }
+      if (ecologyMode === 'roam' || ecologyMode === 'feed') {
+        const pack = FaunaEcosystem.groupSteering(m, L, T.habitat === 'air' || T.habitat === 'underwater' ? 11 : 8);
+        if (pack.count) { const weight = T.habitat === 'air' || T.habitat === 'underwater' ? 1.25 : .42; dx += pack.x * weight; dz += pack.z * weight; }
       }
       const d = Math.hypot(dx, dz);
+      if (ecologyMode === 'hunt' && huntTarget && d < 1.25 + ((MT[huntTarget.ty] || {}).sc || .5) * .3) {
+        const bite = Math.max(4, Math.round((T.d || 7) * .42));
+        FaunaEcosystem.applyPredation(m, huntTarget, now, { radius:1.25 + ((MT[huntTarget.ty] || {}).sc || .5) * .3, damage:bite, cooldownMs:2200, respawnMs:120000 });
+      }
       if (d > .2 && sp) { m.x += dx / d * sp * dt; m.z += dz / d * sp * dt; m.ry = Math.atan2(dx, dz); }
       const habitat = Fauna.getSpecies(m.ty)?.habitat, rr = Math.hypot(m.x, m.z);
-      const lim = ISR[i] * (habitat === 'land' ? .84 : habitat === 'air' ? .76 : .995);
+      const islandRadius = ISR[i] || IslandWorld.getIsland(i)?.radius || 40;
+      const lim = islandRadius * (habitat === 'land' ? .84 : habitat === 'air' ? .76 : .995);
       if (rr > lim) { m.x *= lim / rr; m.z *= lim / rr; }
       if (d > .2 && sp && (habitat === 'land' || habitat === 'shore')) m.y = IslandWorld.terrainHeight(i, m.x, m.z);
-      if (now >= faunaBreedCheckAt && T.breedable && L.length + newBorns.length < FaunaPopulation.MAX_PER_ISLAND) {
+      if (now >= faunaBreedCheckAt && T.breedable && L.length + newBorns.length < (i >= 16 ? FaunaPopulation.MAX_PROCEDURAL_PER_ISLAND : FaunaPopulation.MAX_PER_ISLAND)) {
         const baby = FaunaPopulation.tryBreed(L, m, now, Math.random, mid, i);
         if (baby) { newBorns.push(baby); mid++; }
       }
     }
     if (newBorns.length) L.push(...newBorns);
-    if (near.length && now - faunaSyncAt[i] >= 200) { faunaSyncAt[i] = now; const pk = { t: 'M', i, m: L.map(m => [m.id, m.ty, +m.x.toFixed(2), +m.z.toFixed(2), m.hp, +m.ry.toFixed(2), +m.y.toFixed(2)]) }; near.forEach(c => tx(c, pk)); }
-  });
+    if (near.length && now - (faunaSyncAt.get(i) || 0) >= 200) { faunaSyncAt.set(i, now); const pk = { t: 'M', i, m: L.map(m => [m.id, m.ty, +m.x.toFixed(2), +m.z.toFixed(2), m.hp, +m.ry.toFixed(2), +m.y.toFixed(2)]) }; near.forEach(c => tx(c, pk)); }
+  }
   if (now >= faunaBreedCheckAt) faunaBreedCheckAt = now + 5000;
-  if (now - faunaSaveAt >= 5000) { faunaSaveAt = now; world.fauna = FaunaPopulation.snapshot(mons, faunaClock); save(); }
+  if (now - faunaSaveAt >= 5000) { faunaSaveAt = now; persistFauna(); save(); }
+  const villageClients = new Map();
+  for (const client of cl.values()) if (client.j && client.il && now - client.il.t < 3000 && IslandWorld.isVillageEligible(client.il.i)) {
+    if (!villageClients.has(client.il.i)) villageClients.set(client.il.i, []);
+    villageClients.get(client.il.i).push(client);
+  }
+  for (const [islandIndex, clients] of villageClients) {
+    if (now - (villageSyncAt.get(islandIndex) || 0) < 1800) continue;
+    villageSyncAt.set(islandIndex, now);
+    const schedule = VillageSimulation.snapshot(islandIndex, faunaClock.tod);
+    if (schedule) { const packet = { t:'VI', i:islandIndex, phase:schedule.phase, people:schedule.people }; clients.forEach(client => tx(client, packet)); }
+  }
 }, 100);
 
 let worldTickAt = Date.now(), worldProcessAt = worldTickAt, sharkSyncAt = 0, nextOceanLootAt = Date.now() + 9000, itemDropSyncAt = 0;

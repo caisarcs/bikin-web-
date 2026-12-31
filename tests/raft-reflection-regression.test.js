@@ -88,7 +88,7 @@ assert.match(graphics, /FX\.rf = cur\.reflection \| 0/);
 assert.doesNotMatch(graphics, /cur = Core\.resolve\(resolvedConfig\(\)\); cur\.reflection = 0/);
 assert.match(graphics, /Core\.patchWaterSurfaceShader\(shader, waterUniforms\)/);
 assert.match(graphics, /installWaterSurfaceShader\(\)/);
-assert.match(graphics, /coarse\(\) \? 2600 : 1500/);
+assert.match(graphics, /gpuBudget\.reflectionIntervalMs : 1500/);
 assert.match(graphics, /ROW\('Refleksi air'/);
 assert.doesNotMatch(graphics, /new T\.CubeCamera/);
 assert.doesNotMatch(graphics, /new T\.WebGLCubeRenderTarget/);

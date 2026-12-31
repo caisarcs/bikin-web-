@@ -33,7 +33,7 @@ assert.match(game, /updateShadowAnchor\(\)/);
 assert.match(game, /sun\.target\.position\.set\(a\.x,0,a\.z\)/);
 assert.match(game, /sun\.position\.set\(a\.x\+sunD\.x\*40/);
 assert.match(game, /PMX=COARSE\?1\.75:2\.25/);
-assert.match(gfx, /Math\.min\(cur\.shadowQuality, 2\)/);
+assert.match(gfx, /Math\.min\(cur\.shadowQuality, gpuBudget\.maxShadowQuality\)/);
 assert.match(core, /coarse \? Math\.min\(2, measuredTier\) : measuredTier/);
 assert.doesNotMatch(game, /bSprint|sprintHeld/);
 console.log('raft-performance-optimization: PASS — guardrail mobile, pengurangan loop, dan HUD energi');

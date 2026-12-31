@@ -1,0 +1,48 @@
+RAFT SURVIVAL F11.59 VERIFICATION
+=================================
+Date: 2026-12-30
+Base archive: raft-survival-F11.58-open-world-optimization-full.zip
+Release: F11.59 Visual & Performance Validation
+
+IMPLEMENTATION
+--------------
+- Added render-diagnostics-core.js with bounded rolling metrics for frame interval, CPU frame time, render CPU submission time, renderer.info counters, named update stages, and optional GPU timing.
+- Integrated frame sampling after the existing graphics FPS gate; skipped/gated frames are counted separately.
+- Integrated non-blocking WebGL2 EXT_disjoint_timer_query_webgl2 support. Unsupported WebGL contexts report GPU timing unavailable without affecting rendering.
+- Exposed window.RAFT_PERFORMANCE_DIAGNOSTICS.snapshot()/reset(), window.RAFT_PERF_STATS, and window.RAFT_GPU_TIMER_QUERY.
+- Updated browser bootstrap and gameplay script cache keys.
+- Added a regression test covering bounded metrics, FPS calculation, renderer counters, optional GPU extension handling, query availability, and script load order.
+- No gameplay, save, server authority, world-generation, streaming policy, shader, or material logic changes were made.
+
+AUTOMATED VALIDATION
+--------------------
+- Registered test scripts: 98.
+- 98/98 test scripts passed when run individually.
+- server-integration.test.js passed individually (approximately 26 seconds); this test exercises server-authoritative persistence, harvesting, crafting, item drops/pickups, animal combat validation, replay protection, death ledger, and multiplayer persistence.
+- The full chained npm test command was not completed as one process within the available execution window. Individual scripts were run in batches; this report does not claim an aggregate npm test exit-code pass.
+- JavaScript syntax: 213/213 files passed node --check.
+- Local HTTP smoke test using an isolated temporary RAFT_DATA_DIR: GET /game/raft/ returned HTTP 200; render-diagnostics-core.js returned HTTP 200; HTML referenced startup-auth.js?v=f1159-visual-performance-validation.
+- New diagnostics regression: PASS, including simulated WebGL2 timer query and unsupported-extension fallback.
+
+ARCHIVE PRESERVATION
+--------------------
+- F11.58 baseline regular files: 1,081.
+- Missing baseline files: 0.
+- New implementation/test files before release documentation: 2.
+- New release documentation files: 4.
+- No baseline file was intentionally removed.
+- node_modules/: 566 files, byte-identical to F11.58.
+- data/: 4 files, byte-identical to F11.58.
+- backup/: 115 files, byte-identical to F11.58.
+- public/: 12 files, byte-identical to F11.58.
+- package-lock.json: byte-identical.
+- package.json dependency/devDependency/optionalDependency/engine fields: unchanged; only the test script was extended.
+- No npm dependency was added.
+
+ENVIRONMENT / LIMITATIONS
+-------------------------
+- Tests ran on the available Node.js v22.16.0 runtime; the project declares ^22.23.4 || ^24.22.1 || ^26.12.1. Repeat validation on a supported Node version before production deployment.
+- The GPU timer query path was validated with a mock WebGL2 context; no real browser GPU query result was captured in this environment.
+- No live interactive browser visual capture, rendered-pixel comparison, physical GPU benchmark, or Mali-G615 MC2 FPS/thermal/battery measurement was performed.
+- CPU render duration measures JavaScript/WebGL submission time, not completed GPU execution time. GPU timing is reported only when the browser supports the optional extension and the query result becomes available.
+- No public deployment or production server was modified.

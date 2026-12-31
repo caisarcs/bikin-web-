@@ -11,9 +11,9 @@ const startup = fs.readFileSync('game/raft/js/startup-auth.js', 'utf8');
 
 assert.match(html, /id="raftShaderLoading"/, 'loading overlay exists in page markup');
 assert.match(html, /id="raftShaderLoading"[^>]*hidden/, 'shader loading overlay stays hidden until authentication completes');
-assert.match(html, /src="\.\/js\/startup-auth\.js\?v=f1154-layered-forest-ecosystem" defer/, 'versioned authentication bootstrap is the only game loader in the page');
+assert.match(html, /src="\.\/js\/startup-auth\.js\?v=f1168-directional-vessel-visuals" defer/, 'versioned authentication bootstrap is the only game loader in the page');
 assert.doesNotMatch(html, /src="\.\/(?:assets\/vendor\/three\.r128\.min\.js|js\/raft\.js)/, 'Three.js and raft.js are not loaded before authentication');
-assert.ok(startup.indexOf("'./js/shader-preloader.js'") < startup.indexOf("'./js/raft.js?v=f1154-layered-forest-ecosystem-visuals'"), 'preloader remains before raft.js in deferred module sequence');
+assert.ok(startup.indexOf("'./js/shader-preloader.js'") < startup.indexOf("'./js/raft.js?v=f1168-directional-vessel-visuals'"), 'preloader remains before raft.js in deferred module sequence');
 assert.match(css, /\.raft-shader-loading[\s\S]*z-index:\s*100050/, 'loading overlay sits above menu but below fatal error overlay');
 assert.match(source, /renderer\.compile\(scene\s*,\s*camera\)/, 'uses r128 compile API through the hidden-object helper');
 assert.match(source, /compileIncludingHidden\(context\.renderer\s*,\s*context\.scene\s*,\s*context\.camera\)/, 'preloader compiles hidden island vegetation too');

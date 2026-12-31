@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const raft = fs.readFileSync('game/raft/js/raft.js', 'utf8');
 const startup = fs.readFileSync('game/raft/js/startup-auth.js', 'utf8');
 
-assert.ok(startup.indexOf("'./js/torch-core.js'") < startup.indexOf("'./js/raft.js?v=f1154-layered-forest-ecosystem-visuals'"),
+assert.ok(startup.indexOf("'./js/torch-core.js'") < startup.indexOf("'./js/raft.js?v=f1168-directional-vessel-visuals'"),
   'helper obor dimuat sebelum gameplay Raft');
 assert.match(raft, /obor\s*:/, 'inventaris/nama item mencakup obor');
 assert.match(raft, /RAFT_TORCH\.recipe\.cost/, 'resep Crafting memakai metadata helper');
