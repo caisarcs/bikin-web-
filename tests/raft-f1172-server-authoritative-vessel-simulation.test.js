@@ -50,6 +50,6 @@ assert.match(server, /vesselRouteBlocker\(world\.s\)/, 'server calculates the is
 assert.match(client, /const routeAuthority=!window\.MP;/, 'multiplayer client no longer owns vessel position updates');
 assert.match(client, /send\(\{t:'N',v\}\)/, 'host sends navigation input rather than movement coordinates');
 assert.match(client, /a5\+=dt;if\(a5>=\.1\)/, 'host refreshes navigation input at 10 Hz');
-assert.match(html, /startup-auth\.js\?v=f1175-2-cache-bust-fix/);
-assert.match(startup, /raft\.js\?v=f1175-2-cache-bust-fix/);
+assert.match(html, /startup-auth\.js\?v=f1181-terrain-heightfield-geology/);
+assert.match(startup, /raft\.js\?v=f1181-terrain-heightfield-geology-runtime/);
 console.log('raft-f1172-server-authoritative-vessel-simulation: PASS (27 assertions; fixed-step physics, steering target, fuel, anchor, route clamp, host input and server broadcast)');

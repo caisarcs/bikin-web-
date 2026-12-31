@@ -39,6 +39,6 @@ assert.match(raft, /terrainTextureData\(biome,channel/);
 assert.match(raft, /raftGeneratedBumpMap=height/);
 assert.match(startup, /pbr-core\.js\?v=f1147-advanced-bump-mapping/);
 assert.match(startup, /graphics\.js\?v=f1175-mali-gpu-optimization/);
-assert.match(startup, /raft\.js\?v=f1175-2-cache-bust-fix/);
+assert.match(startup, /raft\.js\?v=f1181-terrain-heightfield-geology-runtime/);
 assert.match(pkg.scripts.test, /raft-bump-mapping\.test\.js/);
 console.log('raft-bump-mapping: deterministic PBR/terrain height maps, per-material bump strength, setting toggle and authored-map restoration PASS');

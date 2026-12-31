@@ -6,7 +6,6 @@ const http = require('node:http');
 const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
-const IslandWorld = require('../game/raft/js/island-world-core.js');
 const FaunaPopulation = require('../game/raft/js/fauna-population-core.js');
 const MPSEC = require('../game/raft/js/multiplayer-security-core.js');
 
@@ -38,6 +37,18 @@ async function cookieFor(port, username = 'F5ProbeA') {
   const match = value && /^raft_session=([^;]+)/.exec(value);
   if (!match) throw new Error(`server tidak memberi sesi akun ${username}`);
   return `raft_session=${match[1]}`;
+}
+
+function getHttp(port, requestPath, headers = {}) {
+  return new Promise((resolve, reject) => {
+    const request = http.request({ host: '127.0.0.1', port, path: requestPath, method: 'GET', headers }, response => {
+      const chunks = [];
+      response.on('data', chunk => chunks.push(chunk));
+      response.on('end', () => resolve({ statusCode: response.statusCode, headers: response.headers, body: Buffer.concat(chunks).toString('utf8') }));
+    });
+    request.on('error', reject);
+    request.end();
+  });
 }
 
 function postHttp(port, requestPath, headers, body) {
@@ -178,6 +189,9 @@ async function nextJson(reader, predicate, timeout = 5000) {
     const readyUntil = Date.now() + 4000;
     while (!stdout.includes('berjalan') && Date.now() < readyUntil) await delay(25);
     assert.match(stdout, /berjalan/, `server gagal start: ${stdout}\n${stderr}`);
+    const identityPersistedAtBoot = JSON.parse(fs.readFileSync(path.join(dataDir, 'world.json'), 'utf8'));
+    assert.ok(identityPersistedAtBoot.worldIdentity && Number.isInteger(identityPersistedAtBoot.worldIdentity.seed),
+      'identitas dunia ditulis segera saat startup, bahkan sebelum pemain melakukan aksi');
 
     // Default admin remains usable in test mode without a forced password rotation.
     const adminLogin = await postHttp(port, '/api/raft/auth/login', {
@@ -187,11 +201,25 @@ async function nextJson(reader, predicate, timeout = 5000) {
     const adminCookieValue = adminLogin.headers['set-cookie']?.find(item => item.startsWith('raft_session='));
     const adminCookieMatch = adminCookieValue && /^raft_session=([^;]+)/.exec(adminCookieValue);
     assert.ok(adminCookieMatch, 'login admin memberikan session cookie');
+    const identityWithoutSession = await getHttp(port, '/api/raft/world/identity');
+    assert.equal(identityWithoutSession.statusCode, 401, 'seed dunia tidak bocor ke klien tanpa sesi login');
+    const identityResponse = await getHttp(port, '/api/raft/world/identity', { Cookie: `raft_session=${adminCookieMatch[1]}` });
+    assert.equal(identityResponse.statusCode, 200, 'identitas dunia tersedia melalui endpoint terautentikasi');
+    const httpWorldIdentity = JSON.parse(identityResponse.body).identity;
+    globalThis.RAFT_WORLD_IDENTITY = httpWorldIdentity;
+    const generatorPath = require.resolve('../game/raft/js/open-world-generator-core.js');
+    delete require.cache[generatorPath];
+    const ServerIslandWorld = require(generatorPath);
+    assert.equal(ServerIslandWorld.SHAPE_VERSION, httpWorldIdentity.shapeVersion, 'test calculations use the same per-world shape version as the server');
+    assert.ok(httpWorldIdentity && Number.isInteger(httpWorldIdentity.seed), 'endpoint mengirim seed integer tersimpan');
+    assert.equal(httpWorldIdentity.source, 'generated', 'save template kosong memulai seed dunia baru');
+    assert.notEqual(httpWorldIdentity.id, 'legacy-default-5a17f8', 'world baru memiliki ID yang berbeda dari identitas migrasi legacy');
     const admin = await connect(port, { cookie: `raft_session=${adminCookieMatch[1]}` }); readers.push(admin);
     admin.sendJson({ t: 'j' });
     const adminWelcome = await nextJson(admin, m => m.t === 'w');
     assert.equal(adminWelcome.role, 'admin', 'akun admin mempertahankan role admin');
     assert.equal(adminWelcome.isAdmin, true, 'server mengirim status admin yang terautentikasi');
+    assert.deepEqual(adminWelcome.worldIdentity, httpWorldIdentity, 'WebSocket dan endpoint HTTP memakai identitas dunia yang sama');
     await nextJson(admin, m => m.t === 'hi');
 
     const brotli = await postHttp(port, '/api/block-blast/name', {
@@ -203,6 +231,8 @@ async function nextJson(reader, predicate, timeout = 5000) {
     a.sendJson({ t: 'j', n: 'F5ProbeA' });
     const welcomeA = await nextJson(a, m => m.t === 'w');
     assert.equal(welcomeA.n, 'F5ProbeA');
+    const serverWorldSeed = welcomeA.worldIdentity.seed;
+    assert.equal(welcomeA.worldIdentity.id, adminWelcome.worldIdentity.id, 'semua klien menerima identitas dunia yang sama');
     assert.equal(welcomeA.e.length, 48, 'server mengirim 48 status peti untuk 16 pulau');
     await nextJson(a, m => m.t === 'hi');
     b.sendJson({ t: 'j', n: 'F5ProbeB' });
@@ -222,8 +252,8 @@ async function nextJson(reader, predicate, timeout = 5000) {
     const adminRoute = await nextJson(admin, m => m.t === 'S' && m.s?.rv === 2);
     const adminAck = await nextJson(admin, m => m.t === 'AC');
     assert.equal(adminTarget.i, 0, 'server mengirim target pulau pertama');
-    assert.equal(adminRoute.s.D, IslandWorld.dockingProgress(0, 0, 8), 'server menentukan progres dermaga pulau pertama');
-    assert.equal(adminRoute.s.X, IslandWorld.allIslands()[0].x, 'server menyelaraskan haluan rakit ke pulau tujuan');
+    assert.equal(adminRoute.s.D, ServerIslandWorld.dockingProgress(0, 0, 8, serverWorldSeed), 'server menentukan progres dermaga pulau pertama');
+    assert.equal(adminRoute.s.X, ServerIslandWorld.allIslands(serverWorldSeed)[0].x, 'server menyelaraskan haluan rakit ke pulau tujuan');
     assert.equal(adminAck.ok, true, 'server mengonfirmasi command admin');
     assert.match(adminAck.m, /Rakit dipindahkan ke Pulau 1/);
 
@@ -291,7 +321,7 @@ async function nextJson(reader, predicate, timeout = 5000) {
     b.sendJson({ t: 'P', me: combatProfile });
     const combatSync = await nextJson(b, m => m.t === 'IS' && m.inventory?.parang === 1);
     assert.equal(combatSync.durability.parang, 120, 'instance senjata dimigrasikan dengan durability penuh');
-    const combatMob = FaunaPopulation.createInitial(IslandWorld.allIslands(), MPSEC.ISLAND_RADII).islands[0].find(row => row.id === 1);
+    const combatMob = FaunaPopulation.createInitial(ServerIslandWorld.allIslands(serverWorldSeed), MPSEC.ISLAND_RADII, serverWorldSeed).islands[0].find(row => row.id === 1);
     assert.ok(combatMob, 'mob awal dengan ID stabil tersedia pada pulau pertama');
     b.sendJson({ t: 'm', i: 0, x: combatMob.x, z: combatMob.z });
     await delay(140);
@@ -320,7 +350,7 @@ async function nextJson(reader, predicate, timeout = 5000) {
     assert.equal(sharkDamaged.shark.hp, 86, 'damage hiu ditentukan server sebesar damage parang, bukan angka kiriman klien');
 
     // F8: lokasi peti dan hadiahnya ditentukan server; statusnya dibagikan dan persisten.
-    const chest = IslandWorld.cacheOffsets(0)[0];
+    const chest = ServerIslandWorld.cacheOffsets(0, serverWorldSeed)[0];
     const from = { x: 8.4, z: 0 };
     for (let step = 1; step <= 60; step++) {
       const f = step / 60;
@@ -330,7 +360,7 @@ async function nextJson(reader, predicate, timeout = 5000) {
     b.sendJson({ t: 'E', i: 0, c: 0 });
     await nextJson(b, m => m.t === 'E' && m.i === 0 && m.c === 0);
     const chestLoot = await nextJson(b, m => m.t === 'L' && m.it && m.m && /Perbekalan/.test(m.m));
-    assert.deepEqual(chestLoot.it, IslandWorld.cacheReward(0, 0), 'loot peti sama dengan hasil generator server deterministik');
+    assert.deepEqual(chestLoot.it, ServerIslandWorld.cacheReward(0, 0, serverWorldSeed), 'loot peti sama dengan hasil generator server deterministik');
     assert.ok(chestLoot.inventoryState && Number.isSafeInteger(chestLoot.revision), 'loot peti mengirim ledger item otoritatif');
     // B2.1-B2.4: server-authoritative crop, station, and storage transactions.
     b.sendJson({ t: 'm', i: -1 });
@@ -389,7 +419,7 @@ async function nextJson(reader, predicate, timeout = 5000) {
     assert.equal(earlyHarvest.ok, false, 'panen ditolak sebelum tanaman siap');
 
     const testChestPosition = chest;
-    const treeSpecs = IslandWorld.treeLayout(0);
+    const treeSpecs = ServerIslandWorld.treeLayout(0, serverWorldSeed);
     const firstTreeSlot = treeSpecs.reduce((best, row, slot) => {
       const x = Math.cos(row.angle) * row.radius, z = Math.sin(row.angle) * row.radius;
       const distance = Math.hypot(x - testChestPosition.x, z - testChestPosition.z);
@@ -397,7 +427,7 @@ async function nextJson(reader, predicate, timeout = 5000) {
     }, null).slot;
     const firstTreeSpec = treeSpecs[firstTreeSlot];
     const firstTreePosition = { x: Math.cos(firstTreeSpec.angle) * firstTreeSpec.radius, z: Math.sin(firstTreeSpec.angle) * firstTreeSpec.radius };
-    const floraSpecs = IslandWorld.floraLayout(0);
+    const floraSpecs = ServerIslandWorld.floraLayout(0, serverWorldSeed);
     const firstFloraSlot = floraSpecs.reduce((best, row, slot) => {
       const x = Math.cos(row.angle) * row.radius, z = Math.sin(row.angle) * row.radius;
       const distance = Math.hypot(x - firstTreePosition.x, z - firstTreePosition.z);
@@ -613,6 +643,7 @@ async function nextJson(reader, predicate, timeout = 5000) {
     assert.equal(savedWorld.harvestedFlora[`0:${firstFloraSlot}`], true, 'status tumbuhan hasil panen tersimpan');
     assert.equal(savedWorld.rev, 3, 'revisi dunia ikut tersimpan');
     assert.equal(savedWorld.v, 2, 'skema dunia F8 tersimpan');
+    assert.deepEqual(savedWorld.worldIdentity, welcomeA.worldIdentity, 'identitas dan seed dunia tersimpan bersama save world');
     assert.equal(savedWorld.e[0], 1, 'klaim peti tersimpan setelah server shutdown');
     assert.equal(savedWorld.deaths.length, 1, 'peti yang belum diklaim tetap tersimpan setelah shutdown');
     assert.equal(savedWorld.deaths[0].id, vesselDeathCreated.drop.id, 'death crate F11.70 tetap memiliki identitas yang sama setelah shutdown');
@@ -630,6 +661,7 @@ async function nextJson(reader, predicate, timeout = 5000) {
     const resumed = await connect(port, { cookie: await cookieFor(port, 'F5ProbeB') }); readers.push(resumed);
     resumed.sendJson({ t: 'j' });
     const resumedWelcome = await nextJson(resumed, m => m.t === 'w');
+    assert.deepEqual(resumedWelcome.worldIdentity, savedWorld.worldIdentity, 'seed dan identitas dunia tidak berubah setelah server restart');
     assert.ok(!(resumedWelcome.itemDrops || []).some(row => row.id === persistentDrop.drops[0].id), 'drop jauh tidak dikirim pada paket join');
     assert.ok(resumedWelcome.inventoryState && resumedWelcome.inventoryState.revision > persistentDrop.revision, 'server memuat ulang revisi ledger setelah pemindahan item ke peti kematian vessel');
     assert.ok((resumedWelcome.itemDrops || []).some(row => row.id === attachedItem.id && row.attachment?.type === 'vessel'), 'item drop deck diproyeksikan dan dikirim saat reconnect setelah restart');

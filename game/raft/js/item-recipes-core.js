@@ -32,6 +32,8 @@
     recipe('ikanasap','ikanasap',{ ikan:2,kayu:1 },{ quantity:2 }),
     recipe('bahanbakar','bahanbakar',{ rumputlaut:2,kelapa:1 },{ quantity:2,station:'workbench' }),
     recipe('kapakbesi','kapakbesi',{ kayu:2,ingotbesi:3,tali:2 },{ station:'workbench',equipment:true }),
+    recipe('beliung','beliung',{ kayu:3,ingotbesi:2,tali:2 },{ station:'workbench',equipment:true }),
+    recipe('beliungbesi','beliungbesi',{ kayu:2,ingotbesi:4,tali:2 },{ station:'workbench',equipment:true,requiresGear:['beliung'] }),
     recipe('panah','panah',{ kayu:2,besi:1,bulu:1 },{ quantity:5,station:'workbench' }),
     recipe('panahbesi','panahbesi',{ kayu:2,ingotbesi:1,bulu:2 },{ quantity:4,station:'workbench' }),
     recipe('parang','parang',{ kayu:3,besi:2,tali:1 },{ station:'workbench',equipment:true }),

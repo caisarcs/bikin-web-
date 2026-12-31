@@ -87,6 +87,8 @@
     tombak: make('Tombak', 'tool', '🔱', 'Senjata berjangkauan panjang untuk pertahanan.', 'common', 1, 1.6, 140, { equipment: true }),
     kapak: make('Kapak', 'tool', '🪓', 'Perkakas tebang dan senjata dengan pukulan berat.', 'uncommon', 1, 1.8, 160, { equipment: true }),
     kapakbesi: make('Kapak Baja', 'tool', '🪓', 'Kapak upgrade untuk menebang dengan lebih efektif.', 'rare', 1, 2.0, 240, { equipment: true }),
+    beliung: make('Beliung', 'tool', '⛏️', 'Alat untuk menambang urat mineral di goa bawah tanah.', 'uncommon', 1, 1.7, 150, { equipment: true }),
+    beliungbesi: make('Beliung Besi', 'tool', '⛏️', 'Beliung kuat untuk menambang mineral lebih cepat.', 'rare', 1, 1.9, 230, { equipment: true }),
     tombakbesi: make('Tombak Besi', 'tool', '🗡️', 'Tombak kuat untuk menghadapi fauna berbahaya.', 'rare', 1, 1.9, 220, { equipment: true }),
     busur: make('Busur', 'tool', '🏹', 'Senjata jarak jauh yang menggunakan anak panah.', 'uncommon', 1, 1.2, 160, { equipment: true }),
     belati: make('Belati', 'tool', '🔪', 'Senjata ringan dengan serangan cepat.', 'common', 1, 0.8, 110, { equipment: true }),

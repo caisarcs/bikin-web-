@@ -130,6 +130,7 @@ function apply(ledger, request, context = {}) {
         if (applied.damage) extra.damage = applied.damage;
         if (applied.floraUpdate) extra.floraUpdate = applied.floraUpdate;
         if (applied.worldUpdate) extra.worldUpdate = applied.worldUpdate;
+        if (applied.caveMiningUpdate) extra.caveMiningUpdate = applied.caveMiningUpdate;
         extra.worldAction = request.worldAction;
         result = { ok: true };
       }

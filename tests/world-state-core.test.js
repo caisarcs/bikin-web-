@@ -43,7 +43,7 @@ assert.match(raftSource, /w\.props=RAFT_WORLD_STATE\.mergeMissingProps\(w\.props
 assert.doesNotMatch(raftSource, /if\(o\[k\]!==undefined\)p\[k\]=o\[k\]/, 'state lokal lama tidak menimpa state server');
 assert.match(raftHtml, /startup-auth\.js/, 'bootstrap auth mengendalikan urutan modul');
 const moduleOrder = Array.from(startup.matchAll(/[\"'](\.\/js\/[^\"']+|\.\/assets\/vendor\/[^\"']+|\.\/shaders\/[^\"']+)[\"']/g), m => m[1]);
-assert.ok(moduleOrder.indexOf('./js/world-state-core.js') < moduleOrder.indexOf('./js/raft.js?v=f1175-2-cache-bust-fix'), 'helper dimuat sebelum gameplay');
+assert.ok(moduleOrder.indexOf('./js/world-state-core.js') < moduleOrder.indexOf('./js/raft.js?v=f1181-terrain-heightfield-geology-runtime&f1182=coastline-beach-formation&f1183=island-geological-layers&f1184=biome-architecture&f1185=tropical-island-biome&f1186=dense-jungle-biome&f1187=mountain-rocky-biome&f1188=mangrove-swamp-biome&f1189=volcanic-island-biome&f1190=mysterious-rare-island-biome&f1191=biome-blending-transition&f1192=tree-generation-system&f1193=plants-grass-ground-cover'), 'helper dimuat sebelum gameplay');
 
 assert.match(raftSource, /decks:\[\.\.\.decks\]/, 'save dunia menyimpan dek lantai dua');
 assert.match(raftSource, /level:p\.level\|\|0/, 'save dunia menyimpan level bangunan');

@@ -43,7 +43,7 @@ assert.match(graphics, /raftWaterWindStrength\.value = Number\.isFinite\(wind\)/
 assert.match(raft, /water:W,rain,wind:\(\)=>WS/);
 assert.match(startup, /graphics-core\.js\?v=f1175-mali-gpu-optimization/);
 assert.match(startup, /graphics\.js\?v=f1175-mali-gpu-optimization/);
-assert.match(startup, /raft\.js\?v=f1175-2-cache-bust-fix/);
-assert.match(index, /startup-auth\.js\?v=f1175-2-cache-bust-fix/);
+assert.match(startup, /raft\.js\?v=f1181-terrain-heightfield-geology-runtime/);
+assert.match(index, /startup-auth\.js\?v=f1181-terrain-heightfield-geology/);
 assert.match(pkg.scripts.test, /raft-f1175-mali-gpu-optimization\.test\.js/);
 console.log('raft-f1175-mali-gpu-optimization: r128 shader hook, wind-aware whitecaps, day/night sun response, no extra texture fetch, and cache busting PASS');

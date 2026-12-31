@@ -15,7 +15,7 @@ for (let island = 0; island < 5; island++) {
   assert.ok(layout.every(tree => Math.hypot(tree.normalX, tree.normalY, tree.normalZ) > .98), `pulau ${island}: normal akar ternormalisasi`);
   assert.ok(layout.every(tree => World.isLand(island, Math.cos(tree.angle) * tree.radius, Math.sin(tree.angle) * tree.radius)), `pulau ${island}: akar berada di permukaan procedural`);
 }
-assert.match(raft, /if\(IWC\.isLand\(id,lx,lz\)\)/);
+assert.match(raft, /if\(!window\.RAFT_CAVE_RUNTIME\?\.isInside\?\.\(id\)\&\&IWC\.isLand\(id,lx,lz\)\)/, 'surface collision remains aligned to the terrain mask outside underground caves');
 assert.match(raft, /syncTreeVisual\(tree\)/);
 assert.match(raft, /new T\.InstancedMesh\(geometry,material,count\)/);
 assert.match(raft, /groundY\+\.012/);

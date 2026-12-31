@@ -13,7 +13,7 @@ const visualScript = scripts.findIndex(item => item.startsWith('./js/vessel-visu
 const raftScript = scripts.findIndex(item => item.startsWith('./js/raft.js?'));
 assert.ok(visualScript >= 0 && visualScript < raftScript, 'visual core loads before raft runtime');
 assert.match(startup, /vessel-visual-core\.js\?v=f1168-directional-vessel-visuals/);
-assert.match(startup, /raft\.js\?v=f1175-2-cache-bust-fix/);
+assert.match(startup, /raft\.js\?v=f1181-terrain-heightfield-geology-runtime/);
 
 assert.match(raft, /function createVesselHeadingVisual\(\)/);
 assert.match(raft, /g\.userData\.raftVesselVisual=true/);

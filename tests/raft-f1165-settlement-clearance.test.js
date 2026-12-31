@@ -178,8 +178,9 @@ assert.match(authorityRuntime, /spec\.villageBlocked\) return \{ ok: false, reas
 assert.match(authorityRuntime, /Number\.isSafeInteger\(context\.seed\) \? context\.seed : IslandWorld\.DEFAULT_SEED/);
 assert.match(serverRuntime, /capacity: ItemSystem\.DEFAULT_CAPACITY, seed: IslandWorld\.DEFAULT_SEED/);
 assert.match(forestRuntime, /World\.villageClearance/);
-assert.match(raftRuntime, /COARSE\?64:giant\?88:76/);
-assert.match(raftRuntime, /COARSE\?22:giant\?30:26/);
+assert.match(raftRuntime, /const shapeV2=IWC\.SHAPE_VERSION>=2,segments=largeWorld\?\(COARSE\?64:shapeV2\?\(giant\?96:84\):\(giant\?88:76\)\):\(shapeV2\?\(COARSE\?64:80\):56\)/,
+  'terrain coastline sampling preserves legacy density and adds v2 contour detail');
+assert.match(raftRuntime, /rings=largeWorld\?\(COARSE\?22:shapeV2\?\(giant\?30:28\):\(giant\?30:26\)\):\(shapeV2\?\(COARSE\?20:22\):20\)/);
 assert.match(raftRuntime, /headPivot\.userData\.keep=true/);
 assert.match(raftRuntime, /legPivot\.userData\.keep=true/);
 assert.match(raftRuntime, /armPivot\.userData\.keep=true/);

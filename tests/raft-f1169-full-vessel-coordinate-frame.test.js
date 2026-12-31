@@ -36,7 +36,7 @@ assert.match(raft, /window\.RAFT_REMOTE_VESSEL_FRAME=/, 'remote player snapshots
 assert.match(raft, /function autoNetCollect\(\)[\s\S]*?map\(n=>vesselLocalToWorldPoint\(\{x:n\.x,y:0,z:n\.z\}\)\)/, 'net pickup zones are transformed to world space before loot-distance checks');
 assert.match(raft, /const itemLocal=vesselWorldToLocalPoint\(p\)[\s\S]*?cells\.has\(Math\.round\(itemLocal\.x\/TS\)/, 'floating loot deck repulsion uses the rotating vessel-local frame');
 assert.match(raft, /boatLocal=vesselWorldToLocalPoint\(P\.p\)/, 'small-boat prop remains in vessel-local coordinates');
-assert.match(html, /startup-auth\.js\?v=f1175-2-cache-bust-fix/);
-assert.match(startup, /raft\.js\?v=f1175-2-cache-bust-fix/);
+assert.match(html, /startup-auth\.js\?v=f1181-terrain-heightfield-geology/);
+assert.match(startup, /raft\.js\?v=f1181-terrain-heightfield-geology-runtime/);
 assert.ok(packageJson.scripts.test.includes('raft-f1170-server-authoritative-vessel-attachments.test.js'));
 console.log('raft-f1169-full-vessel-coordinate-frame: PASS (24 assertions; root matrix parity, deck, collision, placement, migration, loot and multiplayer wiring)');

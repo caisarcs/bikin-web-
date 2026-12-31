@@ -5,12 +5,29 @@ const app = express(), PUB = path.join(__dirname, 'public'), GAME = path.join(__
 const PORT = Number(process.env.PORT) || 3000, HOST = '0.0.0.0', MAXP = +process.env.MAX_PLAYERS || 8, MAXF = 1.5e6;
 const ALLOWED_ORIGINS = String(process.env.RAFT_ALLOWED_ORIGINS || '').split(',').map(v => v.trim()).filter(Boolean);
 
+// Resolve the saved world identity before loading the shared generator. This makes
+// every server-side default-seed call use the same per-save seed from first boot.
+const { readJsonFile, writeJsonAtomic } = require('./game/raft/js/persistence-core.js');
+fs.mkdirSync(DATA, { recursive: true });
+const rd = (f, d) => readJsonFile(DATA, f, d);
+const SCHEMA = 2;
+const worldFilePath = path.join(DATA, 'world.json');
+const rawWorld = rd('world.json', { v: SCHEMA, w: null, s: null });
+if (!rawWorld || typeof rawWorld !== 'object' || Array.isArray(rawWorld)) throw new Error('world.json memiliki struktur akar yang tidak valid; save dipertahankan.');
+if (rawWorld.rev !== undefined && (!Number.isSafeInteger(rawWorld.rev) || rawWorld.rev < 0)) {
+  throw new Error('world.json memiliki nomor revisi tidak valid; save dipertahankan.');
+}
+const WorldIdentity = require('./game/raft/js/world-identity-core.js');
+const worldIdentity = WorldIdentity.resolveWorldIdentity({ stored: rawWorld.worldIdentity, rawWorld,
+  hasSaveFile: fs.existsSync(worldFilePath), cryptoImpl: crypto, now: Date.now() });
+globalThis.RAFT_WORLD_IDENTITY = worldIdentity;
+
 // ===== penyimpanan (folder data/, tidak bisa diunduh dari browser) =====
 const { isRaft, isPlayerState } = require('./game/raft/js/server-validation-core.js');
 const MPSEC = require('./game/raft/js/multiplayer-security-core.js');
-const { readJsonFile, writeJsonAtomic } = require('./game/raft/js/persistence-core.js');
 const WebSocketFrames = require('./game/raft/js/websocket-frame-core.js');
 const IslandWorld = require('./game/raft/js/island-world-core.js');
+const CaveCore = require('./game/raft/js/cave-mining-core.js');
 const ACTIVE_ISLAND_COUNT = IslandWorld.ACTIVE_ISLAND_COUNT || 5;
 const MAX_TREE_RECORDS = 100000; // bounded save footprint; the procedural world itself has no island-count cap.
 const MobLoot = require('./game/raft/js/mob-loot-core.js');
@@ -37,9 +54,7 @@ const SharkMotion = require('./game/raft/js/shark-motion-core.js');
 const AuthCore = require('./game/raft/js/raft-auth-core.js');
 const AdminCore = require('./game/raft/js/raft-admin-core.js');
 const BlockBlast = require('./game/block-blast/engine.js');
-fs.mkdirSync(DATA, { recursive: true });
-const rd = (f, d) => readJsonFile(DATA, f, d);
-const SCHEMA = 2;   // versi skema: { v, rev, w: rakit, s: pelayaran, e: peti pulau }
+// Versi skema save tetap additive: { v, rev, w, s, e, worldIdentity, ... }.
 const rawPlayers = rd('players.json', {}), players = Object.create(null);
 if (!rawPlayers || typeof rawPlayers !== 'object' || Array.isArray(rawPlayers)) {
   throw new Error('players.json memiliki struktur akar yang tidak valid; server dihentikan agar save tidak tertimpa.');
@@ -57,12 +72,7 @@ for (const [uid, profile] of Object.entries(rawPlayers)) {
   players[uid] = { n: profile.n, me: profile.me == null ? null : profile.me,
     inventoryState: profile.inventoryState == null ? null : profile.inventoryState, itemTransactionReceipts: receipts };
 }
-const rawWorld = rd('world.json', { v: SCHEMA, w: null, s: null });
-if (!rawWorld || typeof rawWorld !== 'object' || Array.isArray(rawWorld)) throw new Error('world.json memiliki struktur akar yang tidak valid; save dipertahankan.');
 const validStory = MPSEC.validStory;
-if (rawWorld.rev !== undefined && (!Number.isSafeInteger(rawWorld.rev) || rawWorld.rev < 0)) {
-  throw new Error('world.json memiliki nomor revisi tidak valid; save dipertahankan.');
-}
 if (rawWorld.w != null && !isRaft(rawWorld.w)) throw new Error('world.json memiliki snapshot rakit tidak valid; server dihentikan agar save tidak tertimpa.');
 if (rawWorld.s != null && !validStory(rawWorld.s)) throw new Error('world.json memiliki data pelayaran tidak valid; server dihentikan agar save tidak tertimpa.');
 const cacheCount = IslandWorld.radii().length * 3;
@@ -86,6 +96,8 @@ if (rawFauna !== undefined && !FaunaPopulation.validateSnapshot(rawFauna, Island
 const rawProceduralFauna = rawWorld.proceduralFauna || {};
 const faunaValidationBase = rawFauna?.islands || FaunaPopulation.createInitial(IslandWorld.allIslands(), MPSEC.ISLAND_RADII).islands;
 if (!FaunaPopulation.validateProceduralSnapshot(rawProceduralFauna, faunaValidationBase)) throw new Error('world.json memiliki populasi fauna procedural tidak valid; save dipertahankan.');
+const rawCaveMining = rawWorld.caveMining === undefined ? {} : rawWorld.caveMining;
+if (!CaveCore.validateSnapshot(rawCaveMining)) throw new Error('world.json memiliki progres tambang goa tidak valid; save dipertahankan.');
 const rawProceduralCaches = rawWorld.proceduralCaches || {};
 if (!ProceduralCaches.validateSnapshot(rawProceduralCaches)) throw new Error('world.json memiliki status peti procedural tidak valid; save dipertahankan.');
 const rawShark = rawWorld.shark === undefined ? {} : rawWorld.shark;
@@ -94,15 +106,18 @@ if (!rawShark || typeof rawShark !== 'object' || Array.isArray(rawShark)
   || ['x', 'z', 'ry', 'angle'].some(key => rawShark[key] !== undefined && !Number.isFinite(rawShark[key]))
   || (rawShark.hp !== undefined && (!Number.isFinite(rawShark.hp) || rawShark.hp < 0 || rawShark.hp > 200))
   || ['deadUntil', 'biteUntil', 'fleeUntil'].some(key => rawShark[key] !== undefined && (!Number.isSafeInteger(rawShark[key]) || rawShark[key] < 0))) throw new Error('world.json memiliki status hiu tidak valid; save dipertahankan.');
-const world = { v: SCHEMA, rev: rawWorld.rev === undefined ? 0 : rawWorld.rev, w: rawWorld.w ?? null, s: rawWorld.s ?? null,
+const world = { v: SCHEMA, rev: rawWorld.rev === undefined ? 0 : rawWorld.rev, worldIdentity, w: rawWorld.w ?? null, s: rawWorld.s ?? null,
   e: Array.from({ length: cacheCount }, (_, i) => Array.isArray(rawWorld.e) && (rawWorld.e[i] === 1 || rawWorld.e[i] === true) ? 1 : 0),
   deaths: DeathCore.expireDrops(rawWorld.deaths, Date.now()), itemDrops: ItemDrops.expire(rawWorld.itemDrops, Date.now()),
   harvestedTrees: rawWorld.harvestedTrees || {}, harvestedFlora: rawWorld.harvestedFlora || {}, fauna: rawFauna ? FaunaPopulation.restore(rawFauna) : null,
-  proceduralFauna: rawProceduralFauna, proceduralCaches: rawProceduralCaches,
+  proceduralFauna: rawProceduralFauna, proceduralCaches: rawProceduralCaches, caveMining: rawCaveMining,
   shark: { x: Number.isFinite(rawShark.x) ? rawShark.x : 14, z: Number.isFinite(rawShark.z) ? rawShark.z : 0,
     ry: Number.isFinite(rawShark.ry) ? rawShark.ry : 0, hp: Number.isFinite(rawShark.hp) ? rawShark.hp : 100,
     deadUntil: Number.isSafeInteger(rawShark.deadUntil) ? rawShark.deadUntil : 0, angle: Number.isFinite(rawShark.angle) ? rawShark.angle : 0,
     biteUntil: Number.isSafeInteger(rawShark.biteUntil) ? rawShark.biteUntil : 0, fleeUntil: Number.isSafeInteger(rawShark.fleeUntil) ? rawShark.fleeUntil : 0 } };
+// Persist a newly generated or migrated identity immediately. A server restart
+// before the first gameplay mutation must not roll a different world seed.
+if (rawWorld.worldIdentity == null) writeJsonAtomic(DATA, 'world.json', { ...rawWorld, worldIdentity });
 let tm = 0;
 const flush = () => {
   if (tm) clearTimeout(tm);
@@ -313,6 +328,11 @@ app.use((req, _res, next) => {
     } else if (session) authSessions.delete(key);
   }
   next();
+});
+app.get('/api/raft/world/identity', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (!req.raftAccount) return res.status(401).json({ error: 'Login diperlukan.' });
+  res.json({ identity: world.worldIdentity });
 });
 app.get('/api/raft/auth/me', (req, res) => {
   res.set('Cache-Control', 'no-store');
@@ -590,9 +610,9 @@ function join(c, m) {
   c.n = c.username; c.j = 1;
   const ledger = p.me ? inventoryLedger(c.uid, p) : null;
   if (ledger) syncInventoryProfile(p, ledger);
-  tx(c, { t: 'w', id: c.id, n: c.n, role: c.role, isAdmin: c.role === 'admin', host: getHost() ? getHost().id : c.id, me: p.me,
+  tx(c, { t: 'w', id: c.id, n: c.n, role: c.role, isAdmin: c.role === 'admin', host: getHost() ? getHost().id : c.id, me: p.me, worldIdentity: world.worldIdentity,
     inventoryState: ledger ? ledger.state : null, w: world.w, rev: world.rev, s: world.s, e: world.e, proceduralCaches: world.proceduralCaches, itemDrops: clientItemDropSnapshot(c),
-    harvestedTrees: world.harvestedTrees, harvestedFlora: world.harvestedFlora, deaths: deathDropSnapshot(), shark: world.shark,
+    harvestedTrees: world.harvestedTrees, harvestedFlora: world.harvestedFlora, caveMining: world.caveMining, deaths: deathDropSnapshot(), shark: world.shark,
     mt: MTC, vc: [...cl.values()].filter(o => o.j && o.vc).map(o => o.id) });
   tx(c, { t: 'hi', id: c.id, n: c.n, o: [...cl.values()].filter(o => o !== c && o.j).map(o => ({ t: 'p', id: o.id, n: o.n, x: o.x, y: o.y, z: o.z, r: o.r })) });
   bc({ t: 'c', n: 'Server', m: c.n + ' bergabung.' }, c);
@@ -602,7 +622,7 @@ function getHost() { return [...cl.values()].find(o => o.j && !o.replaced) || nu
 function sendWorldCorrection(c, note = 'Snapshot rakit tertinggal; dunia disinkronkan ulang.') {
   const profile = players[c.uid];
   const ledger = profile && profile.me && isPlayerState(profile.me) ? inventoryLedger(c.uid, profile) : null;
-  tx(c, { t: 'WR', rev: world.rev, w: world.w, m: note,
+  tx(c, { t: 'WR', rev: world.rev, w: world.w, worldIdentity: world.worldIdentity, m: note,
     inventoryState: ledger ? ledger.state : null,
     inventory: ledger ? profile.me.inventory : undefined,
     durability: ledger ? profile.me.durability : undefined,
@@ -664,13 +684,13 @@ function handleItemTransaction(c, request, now = Date.now()) {
     return;
   }
   const ledger = inventoryLedger(c.uid, profile);
-  const worldActions = new Set(['plantCrop', 'fertilizeCrop', 'harvestCrop', 'collectSaltWater', 'startStation', 'collectProcess', 'storageTransfer', 'chopTree', 'gatherFlora', 'refuelEngine']);
+  const worldActions = new Set(['plantCrop', 'fertilizeCrop', 'harvestCrop', 'collectSaltWater', 'startStation', 'collectProcess', 'storageTransfer', 'chopTree', 'gatherFlora', 'mineCave', 'refuelEngine']);
   const isWorldAction = worldActions.has(request.action);
   const transaction = { requestId: request.requestId, baseRevision: request.baseRevision, action: isWorldAction ? 'world' : request.action,
     worldAction: isWorldAction ? request.action : undefined, itemId: request.itemId, quantity: request.quantity, recipeId: request.recipeId, offerId: request.offerId,
     instanceUid: request.instanceUid, amount: request.amount, dropId: request.dropId, pickupMethod: request.pickupMethod, propId: request.propId,
     seedId: request.seedId, inputId: request.inputId, processKind: request.processKind, direction: request.direction,
-    island: request.island, slot: request.slot, weapon: request.weapon };
+    island: request.island, slot: request.slot, weapon: request.weapon, caveId: request.caveId, nodeId: request.nodeId };
   const island = c.il && now - c.il.t <= 1500 ? c.il.i : -1;
   const playerPosition = { island, x: island >= 0 ? c.il.x : c.x, z: island >= 0 ? c.il.z : c.z };
   const dropEntries = request.action === 'drop' && ItemInventory.isId(request.itemId) && Number.isSafeInteger(request.quantity)
@@ -717,6 +737,35 @@ function handleItemTransaction(c, request, now = Date.now()) {
     },
     applyWorldAction: (txRequest, state) => {
       const common = { uid: c.uid, capacity: ItemSystem.DEFAULT_CAPACITY, seed: IslandWorld.DEFAULT_SEED };
+      if (txRequest.worldAction === 'mineCave') {
+        const caveId = txRequest.caveId, nodeId = txRequest.nodeId, weapon = txRequest.weapon;
+        const miningWait = CaveCore.miningCooldownRemaining(c.lastCaveMineAt, now);
+        if (miningWait > 0) return { ok: false, reason: `Tunggu ${(miningWait / 1000).toFixed(1)} detik sebelum ayunan berikutnya.` };
+        if (!c.il || now - c.il.t > 1200 || c.il.i !== txRequest.island || c.il.caveId !== caveId
+          || !Number.isFinite(c.il.y) || !CaveCore.isInsideRoom(c.il.i, caveId, c.il.x, c.il.y, c.il.z))
+          return { ok: false, reason: 'Kamu harus berada di dalam goa yang sama untuk menambang.' };
+        if (!['beliung', 'beliungbesi'].includes(weapon) || !(profile.me.gear || {})[weapon])
+          return { ok: false, reason: 'Gunakan beliung yang sudah dibuat untuk menambang.' };
+        if (!CaveCore.isNearNode(c.il.i, caveId, nodeId, c.il.x, c.il.y, c.il.z, 5.2))
+          return { ok: false, reason: 'Dekati urat mineral dan arahkan pandangan ke batu.' };
+        const instance = state.slots.find(row => row.id === weapon && row.durability > 0);
+        if (!instance) return { ok: false, reason: 'Beliung rusak atau tidak tersedia.' };
+        const mining = CaveCore.applyHit(world.caveMining, c.il.i, caveId, nodeId);
+        if (!mining.ok) return mining;
+        const damaged = ItemInventory.damage(state, instance.uid, 1);
+        if (!damaged.ok) return { ok: false, reason: damaged.reason || 'Daya tahan beliung gagal diperbarui.' };
+        let nextInventory = damaged.state;
+        if (mining.reward) {
+          const added = ItemInventory.add(nextInventory, mining.reward.itemId, mining.reward.quantity,
+            { capacity: ItemSystem.DEFAULT_CAPACITY });
+          if (!added.ok) return { ok: false, reason: 'Tas penuh. Kosongkan ruang sebelum mengambil mineral.' };
+          nextInventory = added.state;
+        }
+        const nextCaveMining = { ...world.caveMining, [mining.key]: { hits: mining.update.hits, depleted: mining.update.depleted } };
+        c.lastCaveMineAt = now;
+        return { ok: true, inventoryState: nextInventory, damage: { broken: damaged.broken, itemId: damaged.itemId, instanceUid: damaged.instanceUid, durability: damaged.durability },
+          caveMining: nextCaveMining, caveMiningUpdate: { ...mining.update, reward: mining.reward } };
+      }
       if (txRequest.worldAction === 'chopTree' || txRequest.worldAction === 'gatherFlora') {
         if (!c.il || now - c.il.t > 1200 || c.il.i !== txRequest.island) return { ok: false, reason: 'Kamu harus berada di pulau yang sama.' };
         const position = { x: c.il.x, z: c.il.z };
@@ -737,6 +786,7 @@ function handleItemTransaction(c, request, now = Date.now()) {
       if (applied.world) world.w = applied.world;
       if (applied.harvestedTrees) world.harvestedTrees = applied.harvestedTrees;
       if (applied.harvestedFlora) world.harvestedFlora = applied.harvestedFlora;
+      if (applied.caveMining) world.caveMining = applied.caveMining;
     }
   });
   if (result.replayed) {
@@ -746,6 +796,7 @@ function handleItemTransaction(c, request, now = Date.now()) {
   if (result.ok && result.propUpdate) bc({ t: 'WU', id: result.propUpdate.id, prop: result.propUpdate.prop });
   if (result.ok && result.treeUpdate) bc({ t: 'TH', ...result.treeUpdate });
   if (result.ok && result.floraUpdate) bc({ t: 'FU', ...result.floraUpdate });
+  if (result.ok && result.caveMiningUpdate) bc({ t: 'CM', ...result.caveMiningUpdate });
   if (result.ok && result.damage && result.damage.broken) profile.me.gear = { ...(profile.me.gear || {}), [result.damage.itemId]: false };
   if (result.ok && request.action === 'drop') {
     world.itemDrops = ItemDrops.expire([...world.itemDrops, ...dropEntries], now);
@@ -759,7 +810,10 @@ function handleItemTransaction(c, request, now = Date.now()) {
     bc({ t: 'IX', id: request.dropId });
   }
   if (result.ok && result.gear) profile.me.gear = result.gear;
-  if (result.ok && result.damage && result.damage.broken) { profile.me.gear = { ...(profile.me.gear || {}), [result.damage.itemId]: false }; }
+  if (result.ok && result.damage && result.damage.broken) {
+    profile.me.gear = { ...(profile.me.gear || {}), [result.damage.itemId]: false };
+    result.gear = profile.me.gear;
+  }
   syncInventoryProfile(profile, ledger);
   save();
   tx(c, { t: 'ITR', ...result });
@@ -830,8 +884,11 @@ function msg(c, t) {
       if (!MPSEC.validIslandTransition(c.lastIsland, i) || now - c.lastIslandAt < 5000) return;
       c.lastIsland = i; c.lastIslandAt = now;
     } else if (c.lastIsland === -1) { c.lastIsland = i; c.lastIslandAt = now; }
-    if (c.il && c.il.i === i && !MPSEC.validMovement(c.il, { x, z }, now - c.il.t)) return;
-    c.il = { i, x, z, t: now };
+    const caveId = typeof m.caveId === 'string' ? m.caveId : null, y = Number.isFinite(m.y) ? m.y : null;
+    if (caveId && (y === null || !CaveCore.isInsideRoom(i, caveId, x, y, z))) return;
+    const caveTransition = (c.il?.caveId || null) !== caveId;
+    if (c.il && c.il.i === i && !caveTransition && !MPSEC.validMovement(c.il, { x, z }, now - c.il.t)) return;
+    c.il = { i, x, y, z, caveId, t: now };
     if (i >= 16) ensureProceduralFauna(i);
   } else if (m.t === 'E') {                            // klaim peti katalog/procedural: server menjadi otoritas tunggal
     const i = m.i, cache = m.c, island = c.il;

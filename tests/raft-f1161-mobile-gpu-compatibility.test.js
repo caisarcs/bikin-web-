@@ -98,7 +98,7 @@ assert.match(graphics, /gpuBudget\.pbrTextureSize/);
 assert.match(graphics, /Proteksi GPU mobile/);
 assert.match(boot, /graphics-core\.js\?v=f1175-mali-gpu-optimization/);
 assert.match(boot, /graphics\.js\?v=f1175-mali-gpu-optimization/);
-assert.match(boot, /raft\.js\?v=f1175-2-cache-bust-fix/);
-assert.match(index, /startup-auth\.js\?v=f1175-2-cache-bust-fix/);
+assert.match(boot, /raft\.js\?v=f1181-terrain-heightfield-geology-runtime/);
+assert.match(index, /startup-auth\.js\?v=f1181-terrain-heightfield-geology/);
 
 console.log('raft-f1161-mobile-gpu-compatibility: PASS');

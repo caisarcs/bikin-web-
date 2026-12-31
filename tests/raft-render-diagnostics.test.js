@@ -58,7 +58,7 @@ timer.dispose();
 
 const startup = fs.readFileSync('game/raft/js/startup-auth.js', 'utf8');
 const raft = fs.readFileSync('game/raft/js/raft.js', 'utf8');
-assert.ok(startup.indexOf('./js/render-diagnostics-core.js?v=f1175-mali-gpu-optimization') < startup.indexOf('./js/raft.js?v=f1175-2-cache-bust-fix'), 'diagnostics core loads before renderer bootstrap');
+assert.ok(startup.indexOf('./js/render-diagnostics-core.js?v=f1175-mali-gpu-optimization') < startup.indexOf('./js/raft.js?v=f1181-terrain-heightfield-geology-runtime&f1182=coastline-beach-formation&f1183=island-geological-layers&f1184=biome-architecture&f1185=tropical-island-biome&f1186=dense-jungle-biome&f1187=mountain-rocky-biome&f1188=mangrove-swamp-biome&f1189=volcanic-island-biome&f1190=mysterious-rare-island-biome&f1191=biome-blending-transition&f1192=tree-generation-system&f1193=plants-grass-ground-cover'), 'diagnostics core loads before renderer bootstrap');
 assert.match(raft, /RAFT_PERFORMANCE_DIAGNOSTICS/, 'runtime exposes a read-only diagnostics snapshot');
 assert.match(raft, /recordRender\(R\.info/, 'renderer counters are sampled');
 assert.match(raft, /RAFT_GPU_TIMER_QUERY/, 'optional non-blocking GPU timer is wired');

@@ -70,7 +70,7 @@ assert.equal(Optimization.baseTierForGraphics({ profile: 'auto', preset: 'medium
   const game = fs.readFileSync(root + '/game/raft/js/raft.js', 'utf8');
   const shake = fs.readFileSync(root + '/game/raft/js/tree-shake-core.js', 'utf8');
   const scripts = ['./js/raft-optimization-core.js', './js/raft.js'];
-  assert.ok(startup.indexOf("'./js/raft-optimization-core.js?v=f1154-layered-forest-ecosystem'") >= 0 && startup.indexOf("'./js/raft.js?v=f1175-2-cache-bust-fix'") > startup.indexOf("'./js/raft-optimization-core.js?v=f1154-layered-forest-ecosystem'"), 'ROE dimuat sebelum runtime utama');
+  assert.ok(startup.indexOf("'./js/raft-optimization-core.js?v=f1154-layered-forest-ecosystem'") >= 0 && startup.indexOf("'./js/raft.js?v=f1181-terrain-heightfield-geology-runtime&f1182=coastline-beach-formation&f1183=island-geological-layers&f1184=biome-architecture&f1185=tropical-island-biome&f1186=dense-jungle-biome&f1187=mountain-rocky-biome&f1188=mangrove-swamp-biome&f1189=volcanic-island-biome&f1190=mysterious-rare-island-biome&f1191=biome-blending-transition&f1192=tree-generation-system&f1193=plants-grass-ground-cover'") > startup.indexOf("'./js/raft-optimization-core.js?v=f1154-layered-forest-ecosystem'"), 'ROE dimuat sebelum runtime utama');
   assert.match(game, /ROE\?\.sample\(now,dt\*1000,GFX\.state\?\.\(\)\)/, 'Auto memantau frame time dan profil grafis');
   assert.match(game, /ROE\?\.distance\('island'\)/, 'pulau memakai jarak render sebelum frustum culling');
   assert.match(game, /ROE\?\.distance\('loot'\)/, 'loot memakai radius jarak dan frustum');

@@ -12,7 +12,7 @@ const raft=fs.readFileSync('game/raft/js/raft.js','utf8');
 const graphics=fs.readFileSync('game/raft/js/graphics.js','utf8');
 const preloader=fs.readFileSync('game/raft/js/shader-preloader.js','utf8');
 const lod=fs.readFileSync('game/raft/js/render-lod-core.js','utf8');
-assert.ok(startup.indexOf("'./js/render-lod-core.js?v=f1158-adaptive-world-render'")<startup.indexOf("'./js/raft.js?v=f1175-2-cache-bust-fix'"),'LOD core loaded before runtime');
+assert.ok(startup.indexOf("'./js/render-lod-core.js?v=f1158-adaptive-world-render'")<startup.indexOf("'./js/raft.js?v=f1181-terrain-heightfield-geology-runtime&f1182=coastline-beach-formation&f1183=island-geological-layers&f1184=biome-architecture&f1185=tropical-island-biome&f1186=dense-jungle-biome&f1187=mountain-rocky-biome&f1188=mangrove-swamp-biome&f1189=volcanic-island-biome&f1190=mysterious-rare-island-biome&f1191=biome-blending-transition&f1192=tree-generation-system&f1193=plants-grass-ground-cover'"),'LOD core loaded before runtime');
 assert.match(graphics,/setRenderDistance|clampRenderDistance|data-k="renderDistance/,'render distance control and API are restored');
 assert.match(graphics,/ctx\.S\.fog\.density = Math\.max\(\.000055, \.30 \/ cfg\.renderDistance\)/,'graphics settings use the softened render-distance fog curve');
 assert.match(graphics,/FX\.rf = cur\.reflection \| 0/,'planar reflection follows the selected graphics preset');
@@ -34,7 +34,7 @@ const shadowLodBlock=raft.slice(raft.indexOf('function updateRenderShadowLod'),r
 assert.doesNotMatch(shadowLodBlock,/getWorldPosition\(V\)/,'shadow LOD never passes the V vector factory function');
 assert.match(raft,/window\.RAFT_TREE_LOD_UPDATE=updateTreeVisualLod/,'tree LOD scheduler is exposed to the main loop');
 assert.match(raft,/window\.RAFT_TREE_LOD_UPDATE\?\.\(now\)/,'main loop runs tree LOD scheduler safely');
-assert.match(raft,/S\.fog\.density=under\?\(gear\.kacamata\?\.03:\.09\):Math\.max\(\.000055,\.30\/\(GFX\.state\?\.\(\)\.renderDistance\|\|1000\)\)\+Math\.min\(\.00012,Math\.max\(0,wea\.fg\)\*\.28\)/,'weather fog follows adjustable render distance without becoming opaque too early');
+assert.match(raft,/S\.fog\.density=under\?\(gear\.kacamata\?\.03:\.09\):Math\.max\(\.000055,\.30\/\(GFX\.state\?\.\(\)\.renderDistance\|\|1000\)\)\+Math\.min\(\.00012,Math\.max\(0,localFog\)\*\.28\)/,'weather fog follows adjustable render distance and local biome transition without becoming opaque too early');
 assert.match(raft,/sky\.position\.copy\(C\.position\);const skyScale=Math\.max\(\.04,Math\.min\(1\.2,\(C\.far\*\.92\)\/500\)\);if\(Math\.abs\(sky\.scale\.x-skyScale\)>\.001\)sky\.scale\.setScalar\(skyScale\)/,'sky dome scales inside the active camera far plane');
 assert.match(raft,/R\.setClearColor\(under\?0x0a2a5e:U\.hz\.value\)/,'clear color matches horizon outside underwater mode');
 assert.match(raft,/PerspectiveCamera\(72,innerWidth\/innerHeight,\.1,10000\)/,'camera starts with safe broad far plane before graphics settings attach');

@@ -31,7 +31,7 @@ assert.match(raft, /function makeIslandTerrain\(index,R\)/, 'pulau dibuat dari m
 assert.match(raft, /IWC\.terrainHeight\(index,x,z\)/, 'mesh memakai heightfield deterministik yang sama dengan gameplay');
 assert.match(raft, /edgeR=IWC\.coastRadius\(index,a\)\*\.985/, 'tepi pulau mengikuti coastline formula yang tidak melingkar');
 assert.match(raft, /shrubGeo=\[0,1,2,3\]\.map\(makeShrubGeometry\)/, 'semak memiliki empat siluet instanced yang lebih penuh');
-assert.ok(startup.indexOf("'./js/foliage-core.js?v=f1151-dense-ground-cover'") < startup.indexOf("'./js/raft.js?v=f1175-2-cache-bust-fix'"), 'foliage core dimuat sebelum scene utama dan cache-nya diperbarui');
+assert.ok(startup.indexOf("'./js/foliage-core.js?v=f1151-dense-ground-cover'") < startup.indexOf("'./js/raft.js?v=f1181-terrain-heightfield-geology-runtime&f1182=coastline-beach-formation&f1183=island-geological-layers&f1184=biome-architecture&f1185=tropical-island-biome&f1186=dense-jungle-biome&f1187=mountain-rocky-biome&f1188=mangrove-swamp-biome&f1189=volcanic-island-biome&f1190=mysterious-rare-island-biome&f1191=biome-blending-transition&f1192=tree-generation-system&f1193=plants-grass-ground-cover'"), 'foliage core dimuat sebelum scene utama dan cache-nya diperbarui');
 assert.match(startup, /island-world-core\.js\?v=f1150-modular-open-world/, 'height sampler terdeformasi memakai cache noise baru');
 assert.doesNotMatch(startup, /island-model-loader\.js/, 'loader GLB legacy tidak dimuat karena terrain runtime seluruhnya procedural');
 assert.doesNotMatch(startup, /island-model-heightmaps\.js/, 'heightmap GLB legacy tidak dimuat agar tidak membebani startup');

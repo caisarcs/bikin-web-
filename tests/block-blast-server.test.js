@@ -50,6 +50,20 @@ async function stopServer(child) {
   let child = launch();
   try {
     const firstResponse = await waitForServer(child, () => output, port);
+    const raftWorldPath = path.join(dataDir, 'world.json');
+    assert.equal(fs.existsSync(raftWorldPath), true, 'server boot persists the Raft world identity before gameplay');
+    const raftWorldAtBoot = fs.readFileSync(raftWorldPath, 'utf8');
+    const raftIdentityAtBoot = JSON.parse(raftWorldAtBoot).worldIdentity;
+    assert.equal(raftIdentityAtBoot?.version, 15, 'fresh server data receives F11.93 plant/ground-cover identity');
+    assert.equal(raftIdentityAtBoot?.jungleVersion, 2, 'fresh server data retains dense jungle v2');
+    assert.equal(raftIdentityAtBoot?.mountainVersion, 2, 'fresh server data retains mountain terrain v2');
+    assert.equal(raftIdentityAtBoot?.swampVersion, 2, 'fresh server data opts into mangrove wetland v2');
+    assert.equal(raftIdentityAtBoot?.shapeVersion, 2, 'fresh server data keeps island shape v2');
+    assert.equal(raftIdentityAtBoot?.terrainVersion, 2, 'fresh server data opts into terrain heightfield v2');
+    assert.equal(raftIdentityAtBoot?.coastVersion, 2, 'fresh server data keeps coastline/beach v2');
+    assert.equal(raftIdentityAtBoot?.geologyVersion, 2, 'fresh server data retains geological strata v2');
+    assert.equal(raftIdentityAtBoot?.biomeVersion, 2, 'fresh server data retains biome architecture v2');
+    assert.equal(raftIdentityAtBoot?.tropicalVersion, 2, 'fresh server data opts into tropical biome v2');
     const setCookie = firstResponse.headers.get('set-cookie') || '';
     const cookie = setCookie.split(';')[0];
     assert.match(cookie, /^rid=[a-f0-9]{24}$/);
@@ -152,7 +166,7 @@ async function stopServer(child) {
 
     assert.equal(fs.existsSync(path.join(dataDir, 'block-blast-leaderboard.json')), true, 'leaderboard tersimpan di file khusus');
     assert.equal(fs.existsSync(path.join(dataDir, 'players.json')), false, 'uji leaderboard tidak membuat atau mengubah save pemain Raft');
-    assert.equal(fs.existsSync(path.join(dataDir, 'world.json')), false, 'uji leaderboard tidak membuat atau mengubah save dunia Raft');
+    assert.equal(fs.readFileSync(raftWorldPath, 'utf8'), raftWorldAtBoot, 'uji leaderboard tidak mengubah save dunia Raft setelah identitas awal dibuat');
     const page = await request('/game/block-blast/');
     assert.equal(page.status, 200);
     assert.match(await page.text(), /BLOCK BLAST/);

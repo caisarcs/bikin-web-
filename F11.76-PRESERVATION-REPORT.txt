@@ -1,0 +1,13 @@
+RAFT SURVIVAL F11.76 PRESERVATION REPORT
+
+Base archive: raft-survival-F11.75.2-runtime-cache-fix-full.zip
+Baseline files: 1066
+Current files before release docs: 1068
+Missing baseline files: 0
+Modified baseline files: 46
+New source/test files: 2
+Protected directory differences (node_modules/, data/, backup/, public/): 0
+
+The F11.76 source tree retains all files from F11.75.2. Existing data, backup, public pages/assets and node_modules remain byte-identical. The two new files are game/raft/js/cave-mining-core.js and tests/raft-f1176-underground-cave-mining.test.js. Two release documentation files are included in the F11.76 archive.
+
+No files were intentionally removed.

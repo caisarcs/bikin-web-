@@ -49,5 +49,5 @@ assert.match(server, /allowDefaultAdmin\(process\.env\)/, 'kredensial default di
 assert.match(client, /Aktifkan Terbang \(U\)/);
 assert.match(client, /flightSpeed\(4\.2\)/);
 assert.match(client, /case 'D':if\(window\.RAFT_ADMIN_CORE/);
-assert.ok(startup.indexOf("'./js/raft-admin-core.js'") < startup.indexOf("'./js/raft.js?v=f1175-2-cache-bust-fix'"), 'admin core loads before game code');
+assert.ok(startup.indexOf("'./js/raft-admin-core.js'") < startup.indexOf("'./js/raft.js?v=f1181-terrain-heightfield-geology-runtime&f1182=coastline-beach-formation&f1183=island-geological-layers&f1184=biome-architecture&f1185=tropical-island-biome&f1186=dense-jungle-biome&f1187=mountain-rocky-biome&f1188=mangrove-swamp-biome&f1189=volcanic-island-biome&f1190=mysterious-rare-island-biome&f1191=biome-blending-transition&f1192=tree-generation-system&f1193=plants-grass-ground-cover'"), 'admin core loads before game code');
 console.log('raft-auth-admin-core: PASS (password hashing, sessions, admin role, mob immunity and 3x flight)');
