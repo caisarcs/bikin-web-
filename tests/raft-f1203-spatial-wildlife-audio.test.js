@@ -91,7 +91,7 @@ engine.dispose();
 assert.ok(raft.includes('playFaunaCall?.({species:a[1]'), 'fauna runtime calls the species-aware API');
 assert.ok(raft.includes("sourceId:'island:'+m.i+':mob:'"), 'each animal has an independent stable call identity');
 assert.ok(raft.includes('dayPhase:tod') && raft.includes('groupCount:faunaGroupCounts[a[1]]'), 'time of day and alive group size drive wildlife scheduling');
-assert.ok(startup.includes('ambient-audio-core.js?v=f1204-wildlife-ecosystem-acoustic-events'));
+assert.ok(startup.includes('ambient-audio-core.js?v=f1208-acoustic-occlusion-dynamics-moving-source-attenuation'));
 assert.match(startup, /f1202=acoustic-propagation-biome-signatures&f1203=spatial-wildlife-audio-behaviour/);
 assert.match(html, /f1202=acoustic-propagation-biome-signatures&f1203=spatial-wildlife-audio-behaviour/);
 console.log('RAFT F12.03 spatial wildlife audio tests passed');

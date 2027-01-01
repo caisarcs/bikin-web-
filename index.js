@@ -902,7 +902,9 @@ function msg(c, t) {
   } else if (m.t === 'A') {                            // command chat khusus admin; tujuan dihitung server
     if (!AdminCore.isAdmin(c)) return tx(c, { t: 'AC', ok: false, m: 'Command / hanya bisa dipakai admin.' });
     const command = AdminCore.parseChatCommand(m.cmd);
-    if (!command || command.type !== 'island-teleport') return tx(c, { t: 'AC', ok: false, m: 'Command tidak dikenal. Gunakan /pulau1 sampai /pulau5.' });
+    if (command?.type === 'island-showcase') return tx(c, { t: 'AC', ok: true, action: 'test-start', m: 'Mode /tes dimulai: 8 pulau acak · 20 detik. Tekan Esc atau ketik /tes stop untuk menghentikan.' });
+    if (command?.type === 'island-showcase-stop') return tx(c, { t: 'AC', ok: true, action: 'test-stop', m: 'Mode /tes dihentikan.' });
+    if (!command || command.type !== 'island-teleport') return tx(c, { t: 'AC', ok: false, m: 'Command tidak dikenal. Gunakan /tes, /tes stop, atau /pulau1 sampai /pulau5.' });
     const island = IslandWorld.allIslands()[command.index];
     const destination = IslandWorld.dockingProgress(command.index, 0, 8);
     if (!island || !Number.isFinite(destination)) return tx(c, { t: 'AC', ok: false, m: 'Lokasi pulau belum tersedia.' });

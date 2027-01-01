@@ -29,8 +29,8 @@ const caveAcoustics = api.acousticsFor({ biome: 'tropical', inCave: true, occlus
 assert.ok(underwaterAcoustics.cutoff < 800);
 assert.ok(caveAcoustics.cutoff < api.acousticsFor({ biome: 'tropical' }).cutoff);
 assert.ok(api.acousticsFor({ biome: 'tropical', occlusion: .8 }).rolloff > api.acousticsFor({ biome: 'tropical' }).rolloff);
-assert.ok(startup.includes('./js/ambient-audio-core.js?v=f1204-wildlife-ecosystem-acoustic-events'));
-assert.ok(startup.indexOf('./js/ambient-audio-core.js?v=f1204-wildlife-ecosystem-acoustic-events') < startup.indexOf('./js/raft.js?v='));
+assert.ok(startup.includes('./js/ambient-audio-core.js?v=f1208-acoustic-occlusion-dynamics-moving-source-attenuation'));
+assert.ok(startup.indexOf('./js/ambient-audio-core.js?v=f1208-acoustic-occlusion-dynamics-moving-source-attenuation') < startup.indexOf('./js/raft.js?v='));
 assert.ok(raft.includes("surface=wetSurface?'wet_wood':'wood'"));
 assert.ok(raft.includes("surface='mud'"));
 assert.ok(raft.includes("surface='snow'"));

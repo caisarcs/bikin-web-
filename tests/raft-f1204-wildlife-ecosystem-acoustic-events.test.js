@@ -96,9 +96,9 @@ assert.equal(engine.state().unlocked, false);
 
 assert.ok(raft.includes('createFaunaEventObserver?.()'), 'runtime creates one bounded snapshot observer');
 assert.ok(raft.includes('faunaAudioObserver.observe({island:m.i,counts:faunaGroupCounts,nearest:faunaNearest'), 'server fauna snapshots drive ecological event detection');
-assert.ok(raft.includes('playEcosystemEvent?.(event)'), 'observed events are passed to the spatial audio engine');
-assert.ok(startup.includes('./js/ambient-audio-core.js?v=f1204-wildlife-ecosystem-acoustic-events'));
+assert.ok(raft.includes('playEcosystemEvent?.({...event,sourceCanopyCover:sourceMeta.sourceCanopyCover,sourceZone:sourceMeta.sourceZone,terrainProfile:sourceMeta.terrainProfile})'), 'observed events preserve event data and include sampled source-side acoustics when available');
+assert.ok(startup.includes('./js/ambient-audio-core.js?v=f1208-acoustic-occlusion-dynamics-moving-source-attenuation'));
 assert.match(startup, /f1203=spatial-wildlife-audio-behaviour&f1204=wildlife-ecosystem-acoustic-events/);
 assert.match(html, /f1203=spatial-wildlife-audio-behaviour&f1204=wildlife-ecosystem-acoustic-events/);
-assert.ok(pkg.scripts.test.endsWith('node tests/raft-f1204-wildlife-ecosystem-acoustic-events.test.js'));
+assert.ok(pkg.scripts.test.includes('node tests/raft-f1204-wildlife-ecosystem-acoustic-events.test.js'), 'F12.04 regression remains registered in the complete test chain');
 console.log('RAFT F12.04 wildlife ecosystem acoustic event tests passed');

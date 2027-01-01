@@ -71,12 +71,16 @@ const environmentFilter = lastContext.nodes.find(n => n.type === 'lowpass' && n.
 assert.ok(environmentFilter, 'global acoustic filter connects to compressor path');
 assert.ok(lastContext.panners.length >= 7);
 assert.ok(lastContext.panners.some(p => p.connections.includes(lastContext.delays[0])), 'spatial sources feed shared reflection bus');
-engine.update({ now: 1200, active: true, biome: 'coral', underwater: true, occlusion: .84, position: { x: 11, y: -2, z: 21 } });
+const underwaterState = { active: true, biome: 'coral', underwater: true, occlusion: .84, position: { x: 11, y: -2, z: 21 } };
+engine.update(Object.assign({ now: 1200 }, underwaterState)); // starts the short special-zone debounce
+for (let transitionNow = 1380; transitionNow <= 4260; transitionNow += 180) {
+  engine.update(Object.assign({ now: transitionNow }, underwaterState));
+}
 state = engine.state();
 assert.equal(state.acoustics.underwater, true);
 assert.ok(state.acoustics.cutoff < 800);
-assert.equal(state.acoustics.reflection, 0);
-assert.ok(state.mix.underwater > 0 && state.mix.insects === 0);
+assert.ok(state.acoustics.reflection < .001, 'underwater reflection fades smoothly toward zero');
+assert.ok(state.mix.underwater > 0 && state.mix.insects < .001, 'underwater ambience rises while insect ambience fades out');
 const snapshot = engine.state();
 assert.equal(snapshot.acoustics.biome, 'coral');
 engine.dispose();
@@ -86,7 +90,7 @@ const coarse = api.create({ storage: { get: () => null, set() {} }, AudioContext
 assert.equal(coarse.unlock(), true);
 assert.equal(lastContext.delays.length, 0, 'coarse/touch omits reflection delay graph');
 coarse.dispose();
-assert.ok(startup.includes("./js/ambient-audio-core.js?v=f1204-wildlife-ecosystem-acoustic-events"));
+assert.ok(startup.includes("./js/ambient-audio-core.js?v=f1208-acoustic-occlusion-dynamics-moving-source-attenuation"));
 assert.match(startup, /f1201=audio-mixing-surface-refinement&f1202=acoustic-propagation-biome-signatures/);
 assert.match(html, /f1201=audio-mixing-surface-refinement&f1202=acoustic-propagation-biome-signatures/);
 assert.ok(raft.includes('underwater,occlusion:acousticOcclusion'));

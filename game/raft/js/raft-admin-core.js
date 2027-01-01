@@ -10,7 +10,10 @@
   }
   function parseChatCommand(value) {
     if (typeof value !== 'string' || value.length > 32) return null;
-    const match = /^\/pulau([1-5])$/i.exec(value.trim());
+    const command = value.trim().toLowerCase();
+    if (command === '/tes') return Object.freeze({ type: 'island-showcase' });
+    if (command === '/tes stop') return Object.freeze({ type: 'island-showcase-stop' });
+    const match = /^\/pulau([1-5])$/i.exec(command);
     return match ? Object.freeze({ type: 'island-teleport', index: Number(match[1]) - 1, number: Number(match[1]) }) : null;
   }
   function allowDefaultAdmin(env = {}) {

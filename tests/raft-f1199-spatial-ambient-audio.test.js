@@ -6,7 +6,7 @@ const path = require('node:path');
 const startup = fs.readFileSync(path.join(__dirname, '../game/raft/js/startup-auth.js'), 'utf8');
 const html = fs.readFileSync(path.join(__dirname, '../game/raft/index.html'), 'utf8');
 const raft = fs.readFileSync(path.join(__dirname, '../game/raft/js/raft.js'), 'utf8');
-assert.ok(startup.indexOf('./js/ambient-audio-core.js?v=f1204-wildlife-ecosystem-acoustic-events') < startup.indexOf('./js/raft.js?v=f1181-terrain-heightfield-geology-runtime'), 'audio core loads before renderer');
+assert.ok(startup.indexOf('./js/ambient-audio-core.js?v=f1208-acoustic-occlusion-dynamics-moving-source-attenuation') < startup.indexOf('./js/raft.js?v=f1181-terrain-heightfield-geology-runtime'), 'audio core loads before renderer');
 assert.match(startup, /f1198=ambient-events' \+ '&f1199=spatial-ambient-audio&f1200=gameplay-audio-cues&f1201=audio-mixing-surface-refinement&f1202=acoustic-propagation-biome-signatures/);
 assert.match(html, /f1198=ambient-events&f1199=spatial-ambient-audio&f1200=gameplay-audio-cues&f1201=audio-mixing-surface-refinement&f1202=acoustic-propagation-biome-signatures/);
 const startGame = raft.slice(raft.indexOf('function startGame()'), raft.indexOf('// ===== SIMPAN / MUAT GAME ====='));

@@ -17,6 +17,15 @@
     volcanic: Object.freeze({ cutoff: 9800, rolloff: 1.32, reflection: .06, layers: Object.freeze({ ocean: 440, wind: 590, rain: 1260, forest: 560, insects: 1460, cave: 200, volcanic: 92, underwater: 180 }), gains: Object.freeze({ ocean: .82, wind: 1.08, rain: .7, forest: .22, insects: .16, cave: 1.08, volcanic: 1.55, underwater: .72 }) }),
     mysterious: Object.freeze({ cutoff: 7600, rolloff: 1.42, reflection: .1, layers: Object.freeze({ ocean: 330, wind: 270, rain: 1020, forest: 890, insects: 2120, cave: 190, volcanic: 105, underwater: 195 }), gains: Object.freeze({ ocean: .66, wind: .62, rain: .72, forest: .88, insects: .72, cave: 1.3, volcanic: .7, underwater: 1.18 }) })
   });
+  const ACOUSTIC_ZONE_PROFILES = Object.freeze({
+    open_water: Object.freeze({ cutoffScale: 1, rolloffAdd: 0, reflectionScale: 1, windGain: 1, rainGain: 1, voiceGain: 1, voiceRange: 1, maxDistance: 180 }),
+    open_land: Object.freeze({ cutoffScale: 1, rolloffAdd: 0, reflectionScale: 1, windGain: 1, rainGain: 1, voiceGain: 1, voiceRange: 1, maxDistance: 180 }),
+    light_canopy: Object.freeze({ cutoffScale: .91, rolloffAdd: .12, reflectionScale: .86, windGain: .78, rainGain: .91, voiceGain: .91, voiceRange: .92, maxDistance: 154 }),
+    dense_canopy: Object.freeze({ cutoffScale: .78, rolloffAdd: .24, reflectionScale: .72, windGain: .58, rainGain: .82, voiceGain: .84, voiceRange: .84, maxDistance: 132 }),
+    cave: Object.freeze({ cutoffScale: .43, rolloffAdd: .36, reflectionScale: 1.18, windGain: 1, rainGain: 1, voiceGain: .72, voiceRange: .74, maxDistance: 112 }),
+    underwater: Object.freeze({ cutoffScale: .16, rolloffAdd: .18, reflectionScale: 0, windGain: 1, rainGain: 1, voiceGain: .72, voiceRange: .72, maxDistance: 90 })
+  });
+
   const CUE_SPECS = Object.freeze({
     footstep_wood: Object.freeze({ from: 118, to: 76, duration: .105, level: .115, cooldown: 250, wave: 'triangle', filter: 'lowpass', cutoff: 720, maxDistance: 22, noise: .030 }),
     footstep_wet_wood: Object.freeze({ from: 104, to: 62, duration: .13, level: .105, cooldown: 285, wave: 'triangle', filter: 'lowpass', cutoff: 540, maxDistance: 20, noise: .036 }),
@@ -216,16 +225,39 @@
     });
   }
 
-  function acousticsFor(state = {}) {
-    const biome = String(state.biome || 'tropical').toLowerCase();
-    const signature = BIOME_SIGNATURES[biome] || BIOME_SIGNATURES.tropical;
+  function resolveAcousticZone(state = {}, zoneOverride = null) {
     const underwater = !!state.underwater;
     const cave = !!state.inCave;
-    const occlusion = clamp(state.occlusion, 0, 1);
-    let cutoff = signature.cutoff;
+    const canopyCover = clamp(state.canopyCover, 0, 1);
+    let zone = 'open_water';
+    if (underwater) zone = 'underwater';
+    else if (cave) zone = 'cave';
+    else if (state.onLand && canopyCover >= .58) zone = 'dense_canopy';
+    else if (state.onLand && canopyCover >= .22) zone = 'light_canopy';
+    else if (state.onLand) zone = 'open_land';
+    const forcedZone = ACOUSTIC_ZONE_PROFILES[zoneOverride || state.acousticZone] ? (zoneOverride || state.acousticZone) : null;
+    if (forcedZone) zone = forcedZone;
+    const profile = ACOUSTIC_ZONE_PROFILES[zone];
+    const baseOcclusion = clamp(state.occlusion, 0, 1);
+    let derivedOcclusion = baseOcclusion;
+    if (zone === 'dense_canopy') derivedOcclusion = Math.max(baseOcclusion, .10 + canopyCover * .54);
+    else if (zone === 'light_canopy') derivedOcclusion = Math.max(baseOcclusion, .045 + canopyCover * .31);
+    else if (zone === 'cave') derivedOcclusion = Math.max(baseOcclusion, .76);
+    else if (zone === 'underwater') derivedOcclusion = Math.max(baseOcclusion, .84);
+    return Object.freeze({ zone, canopyCover, occlusion: clamp(derivedOcclusion, 0, .92), profile });
+  }
+
+  function acousticsFor(state = {}, zoneOverride = null) {
+    const biome = String(state.biome || 'tropical').toLowerCase();
+    const signature = BIOME_SIGNATURES[biome] || BIOME_SIGNATURES.tropical;
+    const resolved = resolveAcousticZone(state, zoneOverride);
+    const underwater = resolved.zone === 'underwater';
+    const cave = resolved.zone === 'cave';
+    const occlusion = resolved.occlusion;
+    let cutoff = signature.cutoff * resolved.profile.cutoffScale;
     if (cave) cutoff = Math.min(cutoff, 2350);
     if (underwater) cutoff = Math.min(cutoff, 760);
-    cutoff *= 1 - occlusion * 0.64;
+    cutoff *= 1 - occlusion * 0.48;
     cutoff = clamp(cutoff, 420, 20000);
     const layers = Object.create(null);
     for (const [name, frequency] of Object.entries(signature.layers)) {
@@ -234,7 +266,13 @@
       else if (cave && name !== 'cave') next *= 0.72;
       layers[name] = clamp(next * (1 - occlusion * 0.28), 80, 12000);
     }
-    return Object.freeze({ biome: BIOME_SIGNATURES[biome] ? biome : 'tropical', cutoff, rolloff: signature.rolloff + occlusion * 0.72 + (underwater ? .18 : 0), reflection: underwater ? 0 : (cave ? .105 : signature.reflection * (1 - occlusion * .45)), occlusion, underwater, cave, layers: Object.freeze(layers), gains: signature.gains });
+    const reflection = underwater ? 0 : cave ? .105 : signature.reflection * resolved.profile.reflectionScale * (1 - occlusion * .28);
+    return Object.freeze({ biome: BIOME_SIGNATURES[biome] ? biome : 'tropical', zone: resolved.zone, cutoff,
+      rolloff: signature.rolloff + occlusion * .60 + resolved.profile.rolloffAdd, reflection,
+      occlusion, canopyCover: resolved.canopyCover, voiceGainScale: resolved.profile.voiceGain,
+      voiceRangeScale: resolved.profile.voiceRange, maxDistance: resolved.profile.maxDistance,
+      windGainScale: resolved.profile.windGain, rainGainScale: resolved.profile.rainGain,
+      underwater, cave, layers: Object.freeze(layers), gains: signature.gains });
   }
 
   function mixFor(state = {}) {
@@ -242,8 +280,9 @@
     const rain = clamp(state.rain, 0, 1);
     const wind = clamp(state.wind, 0, 2);
     const night = !!state.night;
-    const cave = !!state.inCave;
-    const underwater = !!state.underwater;
+    const zone = resolveAcousticZone(state, state.acousticZone);
+    const cave = zone.zone === 'cave';
+    const underwater = zone.zone === 'underwater';
     const forest = FOREST_BIOMES.has(biome) || biome === 'rare' || biome === 'mysterious';
     const cold = biome === 'cold' || biome === 'rocky';
     const volcanic = biome === 'volcanic';
@@ -252,8 +291,8 @@
     const scale = signature.gains;
     return Object.freeze({
       ocean: active ? (underwater ? 0.016 : cave ? 0.006 : state.onLand ? 0.075 : 0.14) * scale.ocean : 0,
-      wind: active ? clamp(0.018 + wind * (cold ? 0.038 : 0.027), 0, 0.095) * (cave ? 0.22 : underwater ? 0.035 : 1) * scale.wind : 0,
-      rain: active ? rain * 0.105 * (cave ? 0.08 : underwater ? 0.018 : 1) * scale.rain : 0,
+      wind: active ? clamp(0.018 + wind * (cold ? 0.038 : 0.027), 0, 0.095) * (cave ? 0.22 : underwater ? 0.035 : 1) * zone.profile.windGain * scale.wind : 0,
+      rain: active ? rain * 0.105 * (cave ? 0.08 : underwater ? 0.018 : 1) * zone.profile.rainGain * scale.rain : 0,
       forest: active && forest && !cave && !underwater ? (night ? 0.026 : 0.034) * scale.forest : 0,
       insects: active && forest && night && !cave && !underwater ? 0.012 * scale.insects : 0,
       cave: active && cave ? 0.018 * scale.cave : 0,
@@ -263,6 +302,297 @@
   }
 
 
+  // Debounces zone-boundary changes and eases the acoustic parameters toward the
+  // accepted zone. This is a tiny local state machine (no timers, DOM or per-frame work).
+  function createAcousticZoneTransition(options = {}) {
+    const coarse = !!options.coarse;
+    const canopyHoldMs = clamp(options.canopyHoldMs === undefined ? (coarse ? 260 : 180) : options.canopyHoldMs, 60, 900);
+    const specialHoldMs = clamp(options.specialHoldMs === undefined ? (coarse ? 190 : 125) : options.specialHoldMs, 60, 700);
+    const blendMs = clamp(options.blendMs === undefined ? (coarse ? 760 : 520) : options.blendMs, 180, 1800);
+    let activeZone = null, pendingZone = null, pendingSince = 0, lastNow = null;
+    let currentAcoustics = null, currentMix = null, lastZoneChangeAt = 0, initialized = false;
+
+    function candidateFor(state) {
+      const raw = resolveAcousticZone(state).zone;
+      if (!activeZone) return raw;
+      // Water and cave remain higher-priority zones, but still pass through the
+      // short temporal debounce to avoid toggling on noisy depth/entrance samples.
+      if (raw === 'underwater' || raw === 'cave') return raw;
+      if (activeZone === 'underwater' || activeZone === 'cave') return raw;
+      if (!state.onLand) return 'open_water';
+      const cover = clamp(state.canopyCover, 0, 1);
+      if (activeZone === 'dense_canopy') {
+        if (cover > .50) return 'dense_canopy';
+        if (cover > .17) return 'light_canopy';
+        return 'open_land';
+      }
+      if (activeZone === 'light_canopy') {
+        if (cover >= .64) return 'dense_canopy';
+        if (cover <= .16) return 'open_land';
+        return 'light_canopy';
+      }
+      if (cover >= .64) return 'dense_canopy';
+      if (cover >= .28) return 'light_canopy';
+      return 'open_land';
+    }
+
+    function blendRecord(from, to, alpha, nestedKey) {
+      if (!from) return to;
+      const out = {};
+      for (const key of Object.keys(to)) {
+        const a = from[key], b = to[key];
+        if (nestedKey && key === nestedKey && a && b) {
+          const nested = {};
+          for (const subKey of Object.keys(b)) {
+            const av = a[subKey], bv = b[subKey];
+            nested[subKey] = Number.isFinite(av) && Number.isFinite(bv) ? av + (bv - av) * alpha : bv;
+          }
+          out[key] = Object.freeze(nested);
+        } else out[key] = Number.isFinite(a) && Number.isFinite(b) ? a + (b - a) * alpha : b;
+      }
+      return Object.freeze(out);
+    }
+
+    function update(state = {}, now = 0) {
+      const stamp = Number.isFinite(now) ? now : 0;
+      const monotonicNow = lastNow === null ? stamp : Math.max(lastNow, stamp);
+      const dt = lastNow === null ? 0 : clamp(monotonicNow - lastNow, 0, 280);
+      lastNow = monotonicNow;
+      const candidate = candidateFor(state);
+      let accepted = false;
+      if (!activeZone) {
+        activeZone = candidate;
+        pendingZone = null;
+        pendingSince = 0;
+        lastZoneChangeAt = monotonicNow;
+        accepted = true;
+      } else if (candidate === activeZone) {
+        pendingZone = null;
+        pendingSince = 0;
+      } else {
+        if (pendingZone !== candidate) {
+          pendingZone = candidate;
+          pendingSince = monotonicNow;
+        }
+        const special = candidate === 'underwater' || candidate === 'cave' || activeZone === 'underwater' || activeZone === 'cave';
+        const hold = special ? specialHoldMs : canopyHoldMs;
+        if (monotonicNow - pendingSince >= hold) {
+          activeZone = candidate;
+          pendingZone = null;
+          pendingSince = 0;
+          lastZoneChangeAt = monotonicNow;
+          accepted = true;
+        }
+      }
+
+      const stableState = Object.assign({}, state, { acousticZone: activeZone });
+      const targetAcoustics = acousticsFor(stableState, activeZone);
+      const targetMix = mixFor(stableState);
+      if (!initialized || !currentAcoustics || !currentMix) {
+        currentAcoustics = targetAcoustics;
+        currentMix = targetMix;
+        initialized = true;
+        lastZoneChangeAt = monotonicNow - blendMs * 5;
+      } else if (dt > 0) {
+        const alpha = 1 - Math.exp(-dt / blendMs);
+        currentAcoustics = blendRecord(currentAcoustics, targetAcoustics, alpha, 'layers');
+        currentMix = blendRecord(currentMix, targetMix, alpha);
+      }
+      const progress = currentAcoustics ? clamp(1 - Math.exp(-Math.max(0, monotonicNow - lastZoneChangeAt) / blendMs), 0, 1) : 0;
+      return Object.freeze({ zone: activeZone, pendingZone, pendingForMs: pendingZone ? Math.max(0, monotonicNow - pendingSince) : 0,
+        transitioning: !!pendingZone || progress < .985, progress, accepted, acoustics: currentAcoustics, mix: currentMix });
+    }
+
+    function reset() {
+      activeZone = pendingZone = null;
+      pendingSince = 0;
+      lastNow = null;
+      lastZoneChangeAt = 0;
+      currentAcoustics = currentMix = null;
+      initialized = false;
+    }
+    function snapshot() {
+      return Object.freeze({ zone: activeZone, pendingZone, pendingForMs: pendingZone && lastNow !== null ? Math.max(0, lastNow - pendingSince) : 0,
+        blending: !!currentAcoustics && !!currentMix });
+    }
+    return Object.freeze({ update, reset, state: snapshot });
+  }
+
+
+  // Estimates bounded radial motion from listener/source snapshots. This is a pitch
+  // refinement for short procedural cues, not a continuous emitter or extra audio node.
+  function createAcousticMotionTracker(options = {}) {
+    const soundSpeed = clamp(options.soundSpeed === undefined ? 180 : options.soundSpeed, 80, 400);
+    const maxSpeed = clamp(options.maxSpeed === undefined ? 22 : options.maxSpeed, 2, 40);
+    const maxShift = clamp(options.maxShift === undefined ? .055 : options.maxShift, .01, .08);
+    const smoothing = clamp(options.smoothing === undefined ? .42 : options.smoothing, .08, .9);
+    const staleMs = clamp(options.staleMs === undefined ? 2400 : options.staleMs, 600, 8000);
+    let listener = null;
+    let listenerVelocity = { x: 0, y: 0, z: 0 };
+    const sources = new Map();
+
+    function vector(position) {
+      if (!position || !Number.isFinite(Number(position.x)) || !Number.isFinite(Number(position.y)) || !Number.isFinite(Number(position.z))) return null;
+      return { x: Number(position.x), y: Number(position.y), z: Number(position.z) };
+    }
+    function magnitude(v) { return Math.hypot(v.x, v.y, v.z); }
+    function capVelocity(v) {
+      const speed = magnitude(v);
+      if (!Number.isFinite(speed) || speed <= maxSpeed) return v;
+      const scale = maxSpeed / speed;
+      return { x: v.x * scale, y: v.y * scale, z: v.z * scale };
+    }
+    function nextVelocity(previous, position, now) {
+      if (!previous) return { x: 0, y: 0, z: 0 };
+      const elapsed = now - previous.now;
+      if (!Number.isFinite(elapsed) || elapsed < 35 || elapsed > staleMs) return { x: 0, y: 0, z: 0 };
+      const seconds = elapsed / 1000;
+      const raw = capVelocity({
+        x: (position.x - previous.position.x) / seconds,
+        y: (position.y - previous.position.y) / seconds,
+        z: (position.z - previous.position.z) / seconds
+      });
+      return {
+        x: previous.velocity.x * (1 - smoothing) + raw.x * smoothing,
+        y: previous.velocity.y * (1 - smoothing) + raw.y * smoothing,
+        z: previous.velocity.z * (1 - smoothing) + raw.z * smoothing
+      };
+    }
+    function updateListener(position, now) {
+      const point = vector(position);
+      if (!point || !Number.isFinite(now)) return Object.freeze({ velocity: Object.freeze({ ...listenerVelocity }), valid: false });
+      if (listener && now - listener.now >= 35) listenerVelocity = nextVelocity({ ...listener, velocity: listenerVelocity }, point, now);
+      else if (listener && now - listener.now > staleMs) listenerVelocity = { x: 0, y: 0, z: 0 };
+      listener = { position: point, now };
+      return Object.freeze({ velocity: Object.freeze({ ...listenerVelocity }), valid: true });
+    }
+    function sampleSource(id, position, now) {
+      const point = vector(position);
+      const key = String(id || 'source').slice(0, 80);
+      if (!point || !Number.isFinite(now)) return Object.freeze({ radialSpeed: 0, pitchScale: 1, valid: false });
+      const previous = sources.get(key);
+      let velocity = { x: 0, y: 0, z: 0 };
+      if (previous) velocity = nextVelocity({ ...previous, velocity: previous.velocity }, point, now);
+      const listenerPoint = listener && listener.position;
+      let radialSpeed = 0;
+      if (listenerPoint) {
+        const dx = point.x - listenerPoint.x, dy = point.y - listenerPoint.y, dz = point.z - listenerPoint.z;
+        const distance = Math.hypot(dx, dy, dz);
+        if (distance > .25) {
+          radialSpeed = ((velocity.x - listenerVelocity.x) * dx + (velocity.y - listenerVelocity.y) * dy + (velocity.z - listenerVelocity.z) * dz) / distance;
+        }
+      }
+      radialSpeed = clamp(radialSpeed, -maxSpeed, maxSpeed);
+      const rawScale = clamp(soundSpeed / (soundSpeed + radialSpeed), 1 - maxShift, 1 + maxShift);
+      const pitchScale = previous ? previous.pitchScale * .38 + rawScale * .62 : rawScale;
+      sources.set(key, { position: point, now, velocity, pitchScale });
+      if (sources.size > 96) {
+        for (const [sourceKey, row] of sources) if (now - row.now > staleMs * 3) sources.delete(sourceKey);
+        while (sources.size > 96) sources.delete(sources.keys().next().value);
+      }
+      return Object.freeze({ radialSpeed, pitchScale: clamp(pitchScale, 1 - maxShift, 1 + maxShift),
+        sourceVelocity: Object.freeze({ ...velocity }), listenerVelocity: Object.freeze({ ...listenerVelocity }), valid: true });
+    }
+    function reset() {
+      listener = null;
+      listenerVelocity = { x: 0, y: 0, z: 0 };
+      sources.clear();
+    }
+    function snapshot() {
+      return Object.freeze({ sourceCount: sources.size, listenerSpeed: magnitude(listenerVelocity), maxShift });
+    }
+    return Object.freeze({ updateListener, sampleSource, reset, state: snapshot });
+  }
+
+  // Converts world-space source/listener coordinates into a stable listener-relative
+  // direction descriptor. PannerNode still performs the actual HRTF/equal-power spatialization.
+  function resolveAcousticDirection(listener, source, forward = { x: 0, y: 0, z: -1 }) {
+    const valid = point => point && Number.isFinite(Number(point.x)) && Number.isFinite(Number(point.y)) && Number.isFinite(Number(point.z));
+    if (!valid(listener) || !valid(source)) return Object.freeze({ valid: false, distance: 0, direction: Object.freeze({ x: 0, y: 0, z: 0 }), azimuth: 0, elevation: 0, frontDot: 0, sideDot: 0 });
+    const dx = Number(source.x) - Number(listener.x), dy = Number(source.y) - Number(listener.y), dz = Number(source.z) - Number(listener.z);
+    const distance = Math.hypot(dx, dy, dz);
+    if (!Number.isFinite(distance) || distance < .001) return Object.freeze({ valid: true, distance: 0, direction: Object.freeze({ x: 0, y: 0, z: 0 }), azimuth: 0, elevation: 0, frontDot: 1, sideDot: 0 });
+    const direction = { x: dx / distance, y: dy / distance, z: dz / distance };
+    let fx = valid(forward) ? Number(forward.x) : 0, fz = valid(forward) ? Number(forward.z) : -1;
+    const fl = Math.hypot(fx, fz);
+    if (fl < .001) { fx = 0; fz = -1; } else { fx /= fl; fz /= fl; }
+    const frontDot = clamp(direction.x * fx + direction.z * fz, -1, 1);
+    const sideDot = clamp(direction.x * -fz + direction.z * fx, -1, 1);
+    return Object.freeze({ valid: true, distance: Number(distance.toFixed(3)), direction: Object.freeze(direction),
+      azimuth: Number(Math.atan2(sideDot, frontDot).toFixed(5)), elevation: Number(Math.asin(clamp(direction.y, -1, 1)).toFixed(5)), frontDot, sideDot });
+  }
+
+  // A bounded geometric estimate along the listener-to-source path. A few cached
+  // heightfield samples approximate ridge/terrain-edge diffraction; this is not ray tracing.
+  function resolveTerrainEdgeDiffraction(profile = {}) {
+    const distance = clamp(profile.distance, 0, 220);
+    const listenerY = Number(profile.listenerY), sourceY = Number(profile.sourceY);
+    const samples = Array.isArray(profile.samples) ? profile.samples.slice(0, 5) : [];
+    if (distance < 6 || samples.length === 0 || !Number.isFinite(listenerY) || !Number.isFinite(sourceY)) {
+      return Object.freeze({ available: false, edgeStrength: 0, ridgeClearance: 0, edgeT: .5,
+        gainScale: 1, cutoffScale: 1, rangeScale: 1, rolloffAdd: 0 });
+    }
+    let ridgeClearance = 0, edgeT = .5, steepness = 0, previous = null, validSamples = 0;
+    for (const row of samples) {
+      if (!row || !Number.isFinite(Number(row.t)) || !Number.isFinite(Number(row.terrainY))) continue;
+      const t = clamp(row.t, 0, 1);
+      const lineY = listenerY + (sourceY - listenerY) * t;
+      const clearance = Number(row.terrainY) - lineY;
+      if (clearance > ridgeClearance) { ridgeClearance = clearance; edgeT = t; }
+      if (previous) {
+        const span = Math.max(.05, Math.abs(t - previous.t) * distance);
+        steepness = Math.max(steepness, Math.abs(Number(row.terrainY) - previous.terrainY) / span);
+      }
+      previous = { t, terrainY: Number(row.terrainY) };
+      validSamples++;
+    }
+    if (!validSamples) return Object.freeze({ available: false, edgeStrength: 0, ridgeClearance: 0, edgeT: .5,
+      gainScale: 1, cutoffScale: 1, rangeScale: 1, rolloffAdd: 0 });
+    // Low-frequency energy bends around a ridge: keep the loss moderate rather than hard-muting.
+    const prominence = clamp((ridgeClearance - .42) / 4.8, 0, 1);
+    const edgeSharpness = clamp(steepness / 1.15, 0, 1);
+    const edgeStrength = clamp(prominence * (.72 + edgeSharpness * .28), 0, .92);
+    return Object.freeze({ available: true, edgeStrength, ridgeClearance: Number(ridgeClearance.toFixed(3)), edgeT,
+      steepness: Number(steepness.toFixed(4)), gainScale: clamp(1 - edgeStrength * .20, .80, 1),
+      cutoffScale: clamp(1 - edgeStrength * .34, .66, 1), rangeScale: clamp(1 - edgeStrength * .12, .88, 1),
+      rolloffAdd: edgeStrength * .12 });
+  }
+
+  // Combines listener/source canopy and medium context with directional terrain-edge diffraction.
+  // All terrain influence is supplied as a small pre-sampled height profile; this function never raycasts.
+  function resolveMovingSourceAttenuation(state = {}) {
+    const listenerOcclusion = clamp(state.listenerOcclusion, 0, .92);
+    const sourceCover = clamp(state.sourceCanopyCover, 0, .92);
+    const explicitSourceOcclusion = clamp(state.sourceOcclusion, 0, .92);
+    let canopyOcclusion = 0;
+    if (state.sourceZone === 'dense_canopy' || sourceCover >= .58) canopyOcclusion = .10 + sourceCover * .54;
+    else if (state.sourceZone === 'light_canopy' || sourceCover >= .22) canopyOcclusion = .045 + sourceCover * .31;
+    const sourceOcclusion = clamp(Math.max(explicitSourceOcclusion, canopyOcclusion), 0, .92);
+    const sourceUnderwater = state.sourceZone === 'underwater' || state.sourceHabitat === 'underwater';
+    const listenerUnderwater = !!state.listenerUnderwater;
+    const mediumMismatch = sourceUnderwater !== listenerUnderwater;
+    const caveMismatch = (state.sourceZone === 'cave') !== !!state.listenerCave;
+    const combinedOcclusion = clamp(1 - (1 - listenerOcclusion * .42) * (1 - sourceOcclusion * .48) + (caveMismatch ? .12 : 0), 0, .88);
+    const diffraction = resolveTerrainEdgeDiffraction(state.terrainProfile || {});
+    const direction = resolveAcousticDirection(state.listenerPosition, state.sourcePosition, state.listenerForward);
+    const baseGain = mediumMismatch ? .26 : clamp(1 - combinedOcclusion * .36 - (caveMismatch ? .08 : 0), .48, 1);
+    const baseCutoff = mediumMismatch ? .34 : clamp(1 - combinedOcclusion * .52 - (caveMismatch ? .18 : 0), .32, 1);
+    const baseRange = mediumMismatch ? .58 : clamp(1 - combinedOcclusion * .19 - (caveMismatch ? .12 : 0), .70, 1);
+    const gainScale = clamp(baseGain * diffraction.gainScale, 0, 1);
+    const cutoffScale = clamp(baseCutoff * diffraction.cutoffScale, .2, 1);
+    const rangeScale = clamp(baseRange * diffraction.rangeScale, .35, 1);
+    return Object.freeze({ listenerOcclusion, sourceOcclusion, combinedOcclusion, mediumMismatch, caveMismatch, diffraction, direction,
+      gainScale, cutoffScale, rangeScale, rolloffAdd: combinedOcclusion * .24 + (mediumMismatch ? .12 : 0) + (caveMismatch ? .08 : 0) + diffraction.rolloffAdd });
+  }
+
+  function wildlifeCrossfadeKey(sourceId, species) {
+    const id = String(sourceId || '').slice(0, 80);
+    const island = /^island:(\d+):/.exec(id);
+    return island
+      ? 'wildlife:island:' + island[1] + ':species:' + String(species || 'unknown').slice(0, 32)
+      : 'wildlife:' + id;
+  }
+
   function create(options = {}) {
     const storage = options.storage || safeStorage;
     let parsed = null;
@@ -271,10 +601,13 @@
     let audio = null, master = null, effectsBus = null, compressor = null, noiseBuffer = null, environmentFilter = null, reflectionDelay = null, reflectionFilter = null, reflectionGain = null;
     const scheduledValues = new WeakMap();
     let layers = Object.create(null), unlocked = false, disposed = false, lastUpdate = 0;
+    const coarse = !!options.coarse;
+    const zoneTransition = createAcousticZoneTransition({ coarse });
     let currentMix = mixFor({ active: false }), currentAcoustics = acousticsFor({}), nextChirpAt = 0, chirpIndex = 0, resumePending = false, sceneActive = false, cueSequence = 0;
     const activeVoices = new Set(), lastCues = new Map(), cueHistory = [], faunaNextAt = new Map(), ecosystemNextAt = new Map();
-    let listenerPosition = { x: 0, y: 0, z: 0 }, lastFaunaAt = -Infinity, lastEcosystemAt = -Infinity;
-    const coarse = !!options.coarse;
+    const crossfadeVoices = new Map(), sourceVoices = new Map();
+    const motionTracker = createAcousticMotionTracker({ maxShift: coarse ? .042 : .055, smoothing: coarse ? .34 : .42 });
+    let listenerPosition = { x: 0, y: 0, z: 0 }, listenerForward = { x: 0, y: 0, z: -1 }, lastFaunaAt = -Infinity, lastEcosystemAt = -Infinity;
     const Ctor = options.AudioContextCtor || root.AudioContext || root.webkitAudioContext;
 
     function persist() {
@@ -292,13 +625,81 @@
         else param.value = value;
       } catch (_) { try { param.value = value; } catch (_) {} }
     }
-    function setPosition(panner, position) {
+    function setPosition(panner, position, timeConstant = 0.18) {
       if (!panner || !position) return;
       const p = position;
       const values = [Number(p.x) || 0, Number(p.y) || 0, Number(p.z) || 0];
       const params = [panner.positionX, panner.positionY, panner.positionZ];
-      if (params.every(Boolean)) params.forEach((param, i) => target(param, values[i], 0.18));
+      if (params.every(Boolean)) params.forEach((param, i) => target(param, values[i], timeConstant));
       else if (typeof panner.setPosition === 'function') panner.setPosition(values[0], values[1], values[2]);
+    }
+    function fadeVoiceOut(voice, durationMs) {
+      if (!voice || !activeVoices.has(voice) || voice.fadingOut || !audio) return false;
+      voice.fadingOut = true;
+      const start = audio.currentTime;
+      const end = start + clamp(durationMs, 24, 120) / 1000;
+      for (const param of [voice.gain && voice.gain.gain, voice.noiseGain && voice.noiseGain.gain]) {
+        if (!param) continue;
+        try {
+          if (typeof param.cancelScheduledValues === 'function') param.cancelScheduledValues(start);
+          if (typeof param.setValueAtTime === 'function') param.setValueAtTime(Math.max(.0001, Number(param.value) || .0001), start);
+          if (typeof param.linearRampToValueAtTime === 'function') param.linearRampToValueAtTime(.0001, end);
+          else param.value = .0001;
+        } catch (_) { try { param.value = .0001; } catch (_) {} }
+      }
+      try { voice.osc.stop(end + .012); } catch (_) {}
+      try { if (voice.noiseSource) voice.noiseSource.stop(end + .008); } catch (_) {}
+      return true;
+    }
+    function moveSourceVoice(sourceId, position, motion, metadata = {}) {
+      const voice = sourceVoices.get(String(sourceId || '').slice(0, 80));
+      if (!voice || !activeVoices.has(voice)) return;
+      if (position && Number.isFinite(Number(position.x)) && Number.isFinite(Number(position.y)) && Number.isFinite(Number(position.z))) {
+        voice.position = { x: Number(position.x), y: Number(position.y), z: Number(position.z) };
+        if (voice.panner) setPosition(voice.panner, voice.position, coarse ? .24 : .16);
+      }
+      if (motion && motion.valid) {
+        voice.sourceVelocity = motion.sourceVelocity || voice.sourceVelocity;
+        voice.motionAt = Number.isFinite(metadata.now) ? metadata.now : voice.motionAt;
+      }
+      if (Number.isFinite(metadata.sourceCanopyCover)) voice.sourceCanopyCover = clamp(metadata.sourceCanopyCover, 0, .92);
+      if (Number.isFinite(metadata.sourceOcclusion)) voice.sourceOcclusion = clamp(metadata.sourceOcclusion, 0, .92);
+      if (metadata.sourceZone) voice.sourceZone = String(metadata.sourceZone).slice(0, 24);
+      if (metadata.sourceHabitat) voice.sourceHabitat = String(metadata.sourceHabitat).slice(0, 24);
+      if (metadata.terrainProfile && typeof metadata.terrainProfile === 'object') voice.terrainProfile = metadata.terrainProfile;
+    }
+
+    function updateActivePropagation(now) {
+      if (!audio || !activeVoices.size) return;
+      for (const voice of activeVoices) {
+        if (!voice.propagationCue || !voice.panner || !voice.position) continue;
+        const age = Number.isFinite(voice.motionAt) ? clamp((now - voice.motionAt) / 1000, 0, coarse ? .09 : .13) : 0;
+        const velocity = voice.sourceVelocity || { x: 0, y: 0, z: 0 };
+        const predicted = {
+          x: voice.position.x + (Number(velocity.x) || 0) * age,
+          y: voice.position.y + (Number(velocity.y) || 0) * age,
+          z: voice.position.z + (Number(velocity.z) || 0) * age
+        };
+        setPosition(voice.panner, predicted, coarse ? .25 : .17);
+        const transmission = resolveMovingSourceAttenuation({
+          listenerOcclusion: currentAcoustics.occlusion, sourceCanopyCover: voice.sourceCanopyCover,
+          sourceOcclusion: voice.sourceOcclusion, sourceZone: voice.sourceZone, sourceHabitat: voice.sourceHabitat,
+          listenerUnderwater: currentAcoustics.underwater, listenerCave: currentAcoustics.cave,
+          terrainProfile: voice.terrainProfile, listenerPosition, sourcePosition: predicted, listenerForward
+        });
+        voice.direction = transmission.direction;
+        voice.diffraction = transmission.diffraction;
+        const effectiveRange = Math.max(8, voice.baseMaxDistance * currentAcoustics.voiceRangeScale * transmission.rangeScale);
+        const dx = predicted.x - listenerPosition.x, dy = predicted.y - listenerPosition.y, dz = predicted.z - listenerPosition.z;
+        const distance = Math.hypot(dx, dy, dz);
+        // A short terminal fade prevents a source crossing maxDistance from popping.
+        const edgeFade = clamp((1 - distance / effectiveRange) / .12, 0, 1);
+        if (voice.propagationGain) target(voice.propagationGain.gain, transmission.gainScale * edgeFade, coarse ? .28 : .19);
+        if (voice.filter && Number.isFinite(voice.baseCutoff)) target(voice.filter.frequency, Math.max(180, voice.baseCutoff * transmission.cutoffScale), coarse ? .30 : .20);
+        voice.panner.maxDistance = effectiveRange;
+        const nextRolloff = clamp(currentAcoustics.rolloff + transmission.rolloffAdd, .5, 3);
+        if (Math.abs((voice.panner.rolloffFactor || 0) - nextRolloff) > .06) voice.panner.rolloffFactor = nextRolloff;
+      }
     }
     function connectSpatial(gain, destination) {
       if (typeof audio.createPanner !== 'function') { gain.connect(destination); return null; }
@@ -389,8 +790,8 @@
         if (Number.isFinite(frequency)) target(layer.filter.frequency, frequency, .85);
         if (layer.panner) {
           layer.panner.rolloffFactor = acoustics.rolloff;
-          layer.panner.refDistance = acoustics.underwater ? 1.6 : acoustics.cave ? 2.2 : 4;
-          layer.panner.maxDistance = acoustics.underwater ? 90 : 180;
+          layer.panner.refDistance = acoustics.underwater ? 1.6 : acoustics.cave ? 2.2 : acoustics.zone === 'dense_canopy' ? 4.8 : 4;
+          layer.panner.maxDistance = acoustics.maxDistance || (acoustics.underwater ? 90 : 180);
         }
       }
     }
@@ -436,27 +837,46 @@
       while (cueHistory.length && now - cueHistory[0] > 1000) cueHistory.shift();
       if (cueHistory.length >= 5 || activeVoices.size >= 6) return false;
 
+      const propagationCue = name === 'fauna_call' || name === 'ecosystem_event';
+      const crossfadeKey = propagationCue && options.crossfadeKey ? String(options.crossfadeKey).slice(0, 112) : null;
+      const crossfadeMs = crossfadeKey ? clamp(options.crossfadeMs === undefined ? (coarse ? 72 : 48) : options.crossfadeMs, 24, 120) : 0;
+      const previousVoice = crossfadeKey ? crossfadeVoices.get(crossfadeKey) : null;
+      const sourceTransmission = propagationCue ? resolveMovingSourceAttenuation({
+        listenerOcclusion: currentAcoustics.occlusion, sourceCanopyCover: options.sourceCanopyCover,
+        sourceOcclusion: options.sourceOcclusion, sourceZone: options.sourceZone, sourceHabitat: options.sourceHabitat || (options.faunaProfile && options.faunaProfile.habitat),
+        listenerUnderwater: currentAcoustics.underwater, listenerCave: currentAcoustics.cave,
+        terrainProfile: options.terrainProfile, listenerPosition, sourcePosition: options.position, listenerForward
+      }) : null;
       const osc = audio.createOscillator();
       const filter = audio.createBiquadFilter();
       const gain = audio.createGain();
+      const propagationGainNode = propagationCue ? audio.createGain() : null;
       const start = audio.currentTime;
       const duration = spec.duration;
       const variation = 1 + (((cueSequence * 7) % 9) - 4) * 0.012;
-      const from = Math.max(35, spec.from * variation), to = Math.max(35, spec.to * variation);
-      osc.type = spec.wave; filter.type = spec.filter; filter.frequency.value = spec.cutoff;
+      const dopplerScale = propagationCue ? clamp(options.dopplerScale === undefined ? 1 : options.dopplerScale, .92, 1.08) : 1;
+      const from = Math.max(35, spec.from * variation * dopplerScale), to = Math.max(35, spec.to * variation * dopplerScale);
+      const propagationCutoff = propagationCue ? sourceTransmission.cutoffScale : 1;
+      const propagationGain = propagationCue ? currentAcoustics.voiceGainScale : 1;
+      if (propagationGainNode) propagationGainNode.gain.setValueAtTime(sourceTransmission.gainScale, start);
+      osc.type = spec.wave; filter.type = spec.filter; filter.frequency.value = Math.max(180, spec.cutoff * propagationCutoff);
       filter.Q.value = name === 'fauna_call' ? 1.2 : 0.72;
       osc.frequency.setValueAtTime(from, start);
       osc.frequency.exponentialRampToValueAtTime(to, start + duration);
       gain.gain.setValueAtTime(0.0001, start);
-      const peak = spec.level * (settings.softMode ? 0.66 : 1) * clamp(options.levelScale === undefined ? 1 : options.levelScale, 0, 1.35);
-      gain.gain.linearRampToValueAtTime(peak, start + Math.min(0.025, duration * 0.22));
+      const peak = spec.level * (settings.softMode ? 0.66 : 1) * propagationGain * clamp(options.levelScale === undefined ? 1 : options.levelScale, 0, 1.35);
+      const attack = crossfadeKey ? Math.min(crossfadeMs / 1000, duration * .42) : Math.min(0.025, duration * 0.22);
+      gain.gain.linearRampToValueAtTime(peak, start + attack);
       gain.gain.exponentialRampToValueAtTime(0.0001, start + duration + 0.025);
-      osc.connect(filter); filter.connect(gain);
+      osc.connect(filter);
+      if (propagationGainNode) { filter.connect(propagationGainNode); propagationGainNode.connect(gain); }
+      else filter.connect(gain);
       const panner = typeof audio.createPanner === 'function' ? connectSpatial(gain, effectsBus) : null;
       if (!panner && typeof audio.createPanner !== 'function') gain.connect(effectsBus);
       else if (panner) {
-        const aquaticFauna = name === 'fauna_call' && options.faunaProfile && options.faunaProfile.habitat === 'underwater';
-        panner.refDistance = currentAcoustics.underwater ? 1.6 : 2.6; panner.maxDistance = spec.maxDistance * (currentAcoustics.underwater && !aquaticFauna ? .58 : 1); panner.rolloffFactor = currentAcoustics.rolloff;
+        panner.refDistance = currentAcoustics.underwater ? 1.6 : currentAcoustics.zone === 'dense_canopy' ? 3.2 : 2.6;
+        const zoneRange = propagationCue ? currentAcoustics.voiceRangeScale * sourceTransmission.rangeScale : 1;
+        panner.maxDistance = spec.maxDistance * zoneRange; panner.rolloffFactor = currentAcoustics.rolloff + (sourceTransmission ? sourceTransmission.rolloffAdd : 0);
         setPosition(panner, options.position || { x: 0, y: 0, z: 0 });
       }
       let noiseSource = null, noiseFilter = null, noiseGain = null;
@@ -467,17 +887,34 @@
         noiseFilter.type = underwaterEvent ? 'bandpass' : name.includes('water') || name === 'hook_splash' ? 'highpass' : 'lowpass';
         noiseFilter.frequency.value = underwaterEvent ? Math.min(1100, spec.cutoff) : name.includes('water') || name === 'hook_splash' ? 1850 : Math.max(380, spec.cutoff * 0.72);
         noiseGain = audio.createGain(); noiseGain.gain.setValueAtTime(0.0001, start);
-        noiseGain.gain.linearRampToValueAtTime(spec.noise * (settings.softMode ? 0.68 : 1), start + Math.min(0.018, duration * 0.2));
+        noiseGain.gain.linearRampToValueAtTime(spec.noise * (settings.softMode ? 0.68 : 1) * propagationGain, start + (crossfadeKey ? Math.min(crossfadeMs / 1000, duration * .36) : Math.min(0.018, duration * 0.2)));
         noiseGain.gain.exponentialRampToValueAtTime(0.0001, start + duration * 0.72);
         noiseSource.connect(noiseFilter); noiseFilter.connect(noiseGain);
-        noiseGain.connect(panner || effectsBus);
+        if (propagationGainNode) noiseGain.connect(propagationGainNode);
+        else noiseGain.connect(panner || effectsBus);
       }
-      const voice = { osc, filter, gain, panner, noiseSource, noiseFilter, noiseGain };
+      const initialPosition = options.position && Number.isFinite(Number(options.position.x)) && Number.isFinite(Number(options.position.y)) && Number.isFinite(Number(options.position.z))
+        ? { x: Number(options.position.x), y: Number(options.position.y), z: Number(options.position.z) } : { x: 0, y: 0, z: 0 };
+      const voice = { osc, filter, gain, panner, noiseSource, noiseFilter, noiseGain, propagationGain: propagationGainNode,
+        propagationCue, baseCutoff: spec.cutoff, baseMaxDistance: spec.maxDistance, position: initialPosition,
+        sourceVelocity: options.sourceVelocity || { x: 0, y: 0, z: 0 }, motionAt: Number.isFinite(options.now) ? options.now : 0,
+        sourceCanopyCover: clamp(options.sourceCanopyCover, 0, .92), sourceOcclusion: clamp(options.sourceOcclusion, 0, .92),
+        sourceZone: options.sourceZone || '', sourceHabitat: options.sourceHabitat || (options.faunaProfile && options.faunaProfile.habitat) || '',
+        terrainProfile: options.terrainProfile || null, direction: sourceTransmission ? sourceTransmission.direction : null,
+        diffraction: sourceTransmission ? sourceTransmission.diffraction : null,
+        crossfadeKey, sourceId: options.liveSourceId || null, dopplerScale, fadingOut: false };
       activeVoices.add(voice);
+      if (crossfadeKey) {
+        if (previousVoice && previousVoice !== voice) fadeVoiceOut(previousVoice, crossfadeMs);
+        crossfadeVoices.set(crossfadeKey, voice);
+      }
+      if (voice.sourceId) sourceVoices.set(String(voice.sourceId).slice(0, 80), voice);
       const cleanup = () => {
         if (!activeVoices.has(voice)) return;
         activeVoices.delete(voice);
-        try { osc.disconnect(); filter.disconnect(); gain.disconnect(); panner && panner.disconnect(); noiseSource && noiseSource.disconnect(); noiseFilter && noiseFilter.disconnect(); noiseGain && noiseGain.disconnect(); } catch (_) {}
+        if (voice.crossfadeKey && crossfadeVoices.get(voice.crossfadeKey) === voice) crossfadeVoices.delete(voice.crossfadeKey);
+        if (voice.sourceId && sourceVoices.get(voice.sourceId) === voice) sourceVoices.delete(voice.sourceId);
+        try { osc.disconnect(); filter.disconnect(); gain.disconnect(); propagationGainNode && propagationGainNode.disconnect(); panner && panner.disconnect(); noiseSource && noiseSource.disconnect(); noiseFilter && noiseFilter.disconnect(); noiseGain && noiseGain.disconnect(); } catch (_) {}
       };
       osc.onended = cleanup;
       try { osc.start(start); osc.stop(start + duration + 0.04); if (noiseSource) { noiseSource.start(start); noiseSource.stop(start + duration * 0.78); } }
@@ -496,11 +933,19 @@
       if (!voice || !voice.active) return false;
       const sourceId = String(options.sourceId || options.species || 'fauna').slice(0, 72);
       const position = options.position || { x: 0, y: 0, z: 0 };
+      const motion = motionTracker.sampleSource(sourceId, position, now);
+      moveSourceVoice('fauna_call:' + sourceId, position, motion, options);
+      const crossfadeKey = wildlifeCrossfadeKey(sourceId, voice.species);
       const dx = (Number(position.x) || 0) - listenerPosition.x;
       const dy = (Number(position.y) || 0) - listenerPosition.y;
       const dz = (Number(position.z) || 0) - listenerPosition.z;
       const distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
-      if (!Number.isFinite(distance) || distance > voice.maxDistance) return false;
+      const sourceTransmission = resolveMovingSourceAttenuation({ listenerOcclusion: currentAcoustics.occlusion,
+        sourceCanopyCover: options.sourceCanopyCover, sourceOcclusion: options.sourceOcclusion, sourceZone: options.sourceZone,
+        sourceHabitat: voice.habitat, listenerUnderwater: currentAcoustics.underwater, listenerCave: currentAcoustics.cave,
+        terrainProfile: options.terrainProfile, listenerPosition, sourcePosition: position, listenerForward });
+      const acousticRange = clamp((currentAcoustics.voiceRangeScale === undefined ? 1 : currentAcoustics.voiceRangeScale) * sourceTransmission.rangeScale, .35, 1);
+      if (!Number.isFinite(distance) || distance > voice.maxDistance * acousticRange) return false;
       if (now - lastFaunaAt < 920) return false;
       let dueAt = faunaNextAt.get(sourceId);
       if (!Number.isFinite(dueAt)) {
@@ -511,20 +956,21 @@
       }
       if (now < dueAt) return false;
       const mismatchGain = voice.biomeMatch ? 1 : .78;
-      const habitatMismatch = (voice.habitat === 'underwater') !== !!currentAcoustics.underwater;
-      const habitatGain = habitatMismatch ? .26 : 1;
       const style = String(options.style || 'passive');
       const closeGain = distance < 8 && (style === 'shy' || style === 'skittish') ? .62 : distance < 8 && ['predator', 'charge', 'heavy', 'venom'].includes(style) ? 1.08 : 1;
       const groupGain = voice.groupGain;
-      const levelScale = clamp(mismatchGain * habitatGain * closeGain * groupGain, .08, 1.28);
+      const levelScale = clamp(mismatchGain * closeGain * groupGain, .08, 1.28);
       const profile = {
         from: voice.from, to: voice.to, duration: voice.duration, level: voice.level,
         wave: voice.wave, filter: voice.filter, cutoff: voice.cutoff, noise: voice.noise,
-        maxDistance: voice.maxDistance * (habitatMismatch ? .58 : 1), habitat: voice.habitat
+        maxDistance: voice.maxDistance, habitat: voice.habitat
       };
       const played = playCue('fauna_call', {
         sourceId, position, now, cooldownMs: voice.intervalMs,
-        faunaProfile: profile, levelScale
+        faunaProfile: profile, levelScale, dopplerScale: motion.pitchScale,
+        crossfadeKey, liveSourceId: 'fauna_call:' + sourceId, sourceCanopyCover: options.sourceCanopyCover,
+        sourceOcclusion: options.sourceOcclusion, sourceZone: options.sourceZone, sourceHabitat: voice.habitat, sourceVelocity: motion.sourceVelocity,
+        terrainProfile: options.terrainProfile
       });
       if (played) {
         const jitter = ((sourceId.length * 73 + voice.groupCount * 41) % Math.max(1, Math.round(voice.intervalMs * .22)));
@@ -547,15 +993,26 @@
       const dy = (Number(position.y) || 0) - listenerPosition.y;
       const dz = (Number(position.z) || 0) - listenerPosition.z;
       const distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
-      if (!Number.isFinite(distance) || distance > profile.maxDistance || now - lastEcosystemAt < 2600) return false;
+      const sourceTransmission = resolveMovingSourceAttenuation({ listenerOcclusion: currentAcoustics.occlusion,
+        sourceCanopyCover: options.sourceCanopyCover, sourceOcclusion: options.sourceOcclusion, sourceZone: options.sourceZone,
+        sourceHabitat: profile.habitat, listenerUnderwater: currentAcoustics.underwater, listenerCave: currentAcoustics.cave,
+        terrainProfile: options.terrainProfile, listenerPosition, sourcePosition: position, listenerForward });
+      const acousticRange = clamp((currentAcoustics.voiceRangeScale === undefined ? 1 : currentAcoustics.voiceRangeScale) * sourceTransmission.rangeScale, .35, 1);
+      if (!Number.isFinite(distance) || distance > profile.maxDistance * acousticRange || now - lastEcosystemAt < 2600) return false;
       const sourceId = String(options.sourceId || options.species || 'nearby').slice(0, 64);
+      const motion = motionTracker.sampleSource(sourceId, position, now);
+      moveSourceVoice('ecosystem_event:' + sourceId, position, motion, options);
       const key = profile.event + ':' + sourceId;
+      const crossfadeKey = wildlifeCrossfadeKey(sourceId, options.species || sourceId.split(':').at(-1));
       const dueAt = ecosystemNextAt.get(key);
       if (Number.isFinite(dueAt) && now < dueAt) return false;
       const magnitude = clamp(options.magnitude === undefined ? 1 : options.magnitude, 1, 4);
       const played = playCue('ecosystem_event', {
         sourceId: 'eco:' + key, position, now, cooldownMs: profile.cooldownMs,
-        ecosystemProfile: profile, levelScale: clamp(.82 + magnitude * .08, .82, 1.14)
+        ecosystemProfile: profile, levelScale: clamp(.82 + magnitude * .08, .82, 1.14),
+        dopplerScale: motion.pitchScale, crossfadeKey, liveSourceId: 'ecosystem_event:' + sourceId,
+        sourceCanopyCover: options.sourceCanopyCover, sourceOcclusion: options.sourceOcclusion, sourceZone: options.sourceZone,
+        sourceHabitat: profile.habitat, sourceVelocity: motion.sourceVelocity, terrainProfile: options.terrainProfile
       });
       if (played) {
         ecosystemNextAt.set(key, now + profile.cooldownMs);
@@ -589,14 +1046,18 @@
       sceneActive = state.active === true && !state.paused && !state.hidden && state.enabled !== false;
       if (now - lastUpdate < 95) return currentMix;
       lastUpdate = now;
-      currentMix = mixFor(state);
-      currentAcoustics = acousticsFor(state);
+      const acousticTransition = zoneTransition.update(state, now);
+      currentMix = acousticTransition.mix;
+      currentAcoustics = acousticTransition.acoustics;
       applyAcoustics(currentAcoustics);
       const listener = audio.listener;
       const pos = state.position || { x: 0, y: 0, z: 0 };
       listenerPosition = { x: Number(pos.x) || 0, y: Number(pos.y) || 0, z: Number(pos.z) || 0 };
       const forward = state.forward || { x: 0, y: 0, z: -1 };
       const up = state.up || { x: 0, y: 1, z: 0 };
+      listenerForward = { x: Number(forward.x) || 0, y: Number(forward.y) || 0, z: Number.isFinite(Number(forward.z)) ? Number(forward.z) : -1 };
+      motionTracker.updateListener(listenerPosition, now);
+      updateActivePropagation(now);
       const lpos = [listener.positionX, listener.positionY, listener.positionZ];
       if (lpos.every(Boolean)) lpos.forEach((param, i) => target(param, Number([pos.x, pos.y, pos.z][i]) || 0, 0.18));
       else if (listener.setPosition) listener.setPosition(pos.x || 0, pos.y || 0, pos.z || 0);
@@ -622,15 +1083,15 @@
       applyMix(currentMix); return stateSnapshot();
     }
     function stateSnapshot() {
-      return Object.freeze(Object.assign({}, settings, { unlocked, contextState: audio ? audio.state : 'closed', activeCueCount: activeVoices.size, mix: currentMix, acoustics: currentAcoustics }));
+      return Object.freeze(Object.assign({}, settings, { unlocked, contextState: audio ? audio.state : 'closed', activeCueCount: activeVoices.size, activeCrossfadeCount: crossfadeVoices.size, motion: motionTracker.state(), mix: currentMix, acoustics: currentAcoustics, acousticTransition: zoneTransition.state() }));
     }
     function dispose() {
       if (disposed) return; disposed = true; sceneActive = false;
       if (root.document && typeof root.document.removeEventListener === 'function') root.document.removeEventListener('visibilitychange', onVisibilityChange);
       for (const layer of Object.values(layers)) { try { layer.source.stop(); layer.source.disconnect(); layer.filter.disconnect(); layer.gain.disconnect(); layer.panner && layer.panner.disconnect(); } catch (_) {} }
       layers = Object.create(null);
-      for (const voice of Array.from(activeVoices)) { try { voice.osc.stop(); } catch (_) {} try { voice.osc.disconnect(); voice.filter.disconnect(); voice.gain.disconnect(); voice.panner && voice.panner.disconnect(); voice.noiseSource && voice.noiseSource.stop(); voice.noiseSource && voice.noiseSource.disconnect(); voice.noiseFilter && voice.noiseFilter.disconnect(); voice.noiseGain && voice.noiseGain.disconnect(); } catch (_) {} }
-      activeVoices.clear(); lastCues.clear(); cueHistory.length = 0; faunaNextAt.clear(); ecosystemNextAt.clear();
+      for (const voice of Array.from(activeVoices)) { try { voice.osc.stop(); } catch (_) {} try { voice.osc.disconnect(); voice.filter.disconnect(); voice.gain.disconnect(); voice.propagationGain && voice.propagationGain.disconnect(); voice.panner && voice.panner.disconnect(); voice.noiseSource && voice.noiseSource.stop(); voice.noiseSource && voice.noiseSource.disconnect(); voice.noiseFilter && voice.noiseFilter.disconnect(); voice.noiseGain && voice.noiseGain.disconnect(); } catch (_) {} }
+      activeVoices.clear(); crossfadeVoices.clear(); sourceVoices.clear(); lastCues.clear(); cueHistory.length = 0; faunaNextAt.clear(); ecosystemNextAt.clear(); motionTracker.reset(); zoneTransition.reset();
       try { master && master.disconnect(); effectsBus && effectsBus.disconnect(); environmentFilter && environmentFilter.disconnect(); reflectionDelay && reflectionDelay.disconnect(); reflectionFilter && reflectionFilter.disconnect(); reflectionGain && reflectionGain.disconnect(); compressor && compressor.disconnect(); } catch (_) {}
       if (audio && typeof audio.close === 'function') { try { audio.close(); } catch (_) {} }
       audio = master = effectsBus = compressor = noiseBuffer = environmentFilter = reflectionDelay = reflectionFilter = reflectionGain = null; unlocked = false;
@@ -638,7 +1099,7 @@
     return Object.freeze({ unlock, update, playCue, playFaunaCall, playEcosystemEvent, updateSettings, setEnabled: value => updateSettings({ enabled: !!value }), setMasterVolume: value => updateSettings({ masterVolume: clamp(value, 0, 100) }), setAmbienceVolume: value => updateSettings({ ambienceVolume: clamp(value, 0, 100) }), setEffectsVolume: value => updateSettings({ effectsVolume: clamp(value, 0, 100) }), setSoftMode: value => updateSettings({ softMode: !!value }), state: stateSnapshot, dispose });
   }
 
-  const api = Object.freeze({ create, normalizeSettings, mixFor, acousticsFor, faunaCallProfile, ecosystemEventProfile, createFaunaEventObserver, isFaunaActivityActive, FAUNA_CALL_PROFILES, ECOSYSTEM_EVENT_PROFILES, BIOME_SIGNATURES, CUE_SPECS, STORAGE_KEY });
+  const api = Object.freeze({ create, normalizeSettings, mixFor, acousticsFor, resolveAcousticZone, createAcousticZoneTransition, createAcousticMotionTracker, resolveAcousticDirection, resolveTerrainEdgeDiffraction, resolveMovingSourceAttenuation, wildlifeCrossfadeKey, ACOUSTIC_ZONE_PROFILES, faunaCallProfile, ecosystemEventProfile, createFaunaEventObserver, isFaunaActivityActive, FAUNA_CALL_PROFILES, ECOSYSTEM_EVENT_PROFILES, BIOME_SIGNATURES, CUE_SPECS, STORAGE_KEY });
   root.RAFT_AMBIENT_AUDIO_CORE = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

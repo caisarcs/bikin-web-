@@ -769,6 +769,174 @@ const sp=13+(gear.sarung?7:0)+(gear.jangkar?3:0);H.p.addScaledVector(dir.normali
 hk.scale.setScalar(hk.scale.x+(.8-hk.scale.x)*Math.min(1,dt*10));window.RAFT_HOOK_ROPE_CORE?.setWorldPosition(T,hk,H.p);ringW.visible=H.st==2;if(H.st==2){window.RAFT_HOOK_ROPE_CORE?.setWorldPosition(T,ringW,V(H.p.x,H.p.y+.03,H.p.z));ringW.scale.setScalar((gear.jangkar?1.5:1.05)/.45*(1+Math.sin(H.t*4)*.04));ringW.material.opacity=.3+Math.sin(H.t*4)*.1}
 if(H.its)H.its.forEach((it,i)=>{const a=i*2.4,r=i?.3+.12*i:0,tg=H.p.clone().addScaledVector(H.dn,-.26);tg.x+=Math.cos(a)*r;tg.z+=Math.sin(a)*r;it.p.lerp(tg,Math.min(1,dt*14))})
 drawRope(hand,H.st==3?.035:.07)}
+window.RAFT_HOOK_ROPE_DIAGNOSTICS=Object.freeze({snapshot(){
+ const core=window.RAFT_HOOK_ROPE_CORE,segments=Array.isArray(rope)?rope:[];
+ try{C.updateMatrixWorld(true);arm.updateMatrixWorld(true);hk.updateMatrixWorld(true);S.updateMatrixWorld(true);
+  const hand=ropeHandAnchor.getWorldPosition(new T.Vector3()),eye=hookRopeEyeAnchor.getWorldPosition(new T.Vector3()),gap=hand.distanceTo(eye);
+  const finite=segments.every(mesh=>mesh&&[mesh.position.x,mesh.position.y,mesh.position.z,mesh.scale.x,mesh.scale.y,mesh.scale.z].every(Number.isFinite));
+  const visible=segments.filter(mesh=>mesh.visible).length,active=H.st!==0,ready=!!(core&&typeof core.attachHeldHook==='function'&&typeof core.drawSegments==='function');
+  const aligned=Number.isFinite(gap)&&Math.abs(gap-.045)<.012;
+  const standby=!active&&!hk.visible,status=!ready?'FAIL':!finite?'FAIL':active?(visible===segments.length?'PASS':'WARNING'):(standby||aligned?'PASS':'WARNING');
+  return Object.freeze({status,state:H.st,active,gap:Number.isFinite(gap)?gap:null,segments:segments.length,visible,finite,aligned,ready,message:!ready?'Core tali kail tidak lengkap':!finite?'Ada transform segmen tali yang tidak valid':active?(visible===segments.length?'Kail aktif · semua segmen tali terlihat':'Kail aktif · sebagian segmen tidak terlihat'):standby?'Kail standby · tidak ada tali aktif untuk ditarik':aligned?'Kail siap · jarak eye ke pegangan stabil':'Kail standby · jarak eye perlu diperiksa'});
+ }catch(error){return Object.freeze({status:'FAIL',ready:false,message:String(error&&error.message||error).slice(0,140)})}
+}});
+
+const ISLAND_TEST_CORE=window.RAFT_ISLAND_TEST_CORE;
+let islandShowcase=null;
+function makeIslandShowcaseController(){
+ const access=window.RAFT_ISLAND_TEST_ACCESS;
+ if(!ISLAND_TEST_CORE||!access)return null;
+ let active=false,phase='idle',selected=[],prepared=[],createdIds=[],visibilitySnapshot=new Map(),positionSnapshot=new Map(),entityVisibility=[],cameraSnapshot=null,armVisibility=true,raftVisibility=true,sharkVisibility=true,rainVisibility=true,gpuRainVisibility=true,storyApplier=null,pendingStory=null,startAt=0,lastPrepareAt=0,preparedAt=0,stopReason='';
+ let panel=null,progressNode=null,titleNode=null,summaryNode=null,checkNode=null,cloudGroup=null,cloudGeometry=null,cloudMaterial=null;
+ const cloudMeshes=[];
+ const escapeHtml=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+ const localTarget=(x,y,z)=>S.localToWorld(new T.Vector3(x,y,z));
+ const ensurePanel=()=>{
+  if(panel&&panel.isConnected)return;
+  panel=document.createElement('section');panel.id='raftAdminIslandTest';panel.setAttribute('role','status');panel.setAttribute('aria-live','polite');
+  panel.style.cssText='position:fixed;left:10px;top:calc(10px + env(safe-area-inset-top,0px));z-index:100180;width:min(350px,calc(100vw - 20px));max-height:43vh;overflow:auto;padding:11px 12px;border:1px solid rgba(170,220,235,.65);border-radius:13px;background:rgba(4,20,31,.92);color:#f1f8fb;box-shadow:0 8px 28px #0008;font:12px/1.4 system-ui,sans-serif;pointer-events:auto;backdrop-filter:blur(8px)';
+  panel.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><b style="font-size:13px;letter-spacing:.4px">RAFT ADMIN · /TES</b><button data-raft-test-stop="1" type="button" style="border:0;border-radius:7px;background:#8d3b36;color:white;padding:5px 9px;font-weight:700">STOP</button></div><div data-progress style="margin-top:7px;opacity:.9">Menyiapkan showcase…</div><div style="height:5px;border-radius:5px;background:#ffffff22;margin:6px 0 8px;overflow:hidden"><div data-bar style="height:100%;width:0;background:#76d2df"></div></div><div data-title style="font-weight:700;margin:4px 0">Menunggu pulau</div><div data-summary style="opacity:.9;margin:4px 0 7px"></div><div data-checks></div><div style="opacity:.6;margin-top:7px;font-size:10px">Diagnostik read-only · tidak mengubah save atau progres pemain</div>';
+  panel.addEventListener('click',event=>{const target=event.target;if(target?.closest?.('[data-raft-test-stop]'))stop('Dihentikan admin.');});
+  document.body.appendChild(panel);progressNode=panel.querySelector('[data-progress]');titleNode=panel.querySelector('[data-title]');summaryNode=panel.querySelector('[data-summary]');checkNode=panel.querySelector('[data-checks]');
+ };
+ const statusColor=status=>status==='PASS'?'#74dca5':status==='FAIL'?'#ff7777':'#f4c56f';
+ const row=(name,status,detail)=>'<div style="display:flex;gap:7px;align-items:flex-start;padding:3px 0;border-top:1px solid #ffffff12"><b style="flex:0 0 54px;color:'+statusColor(status)+'">'+status+'</b><span style="flex:1"><b>'+escapeHtml(name)+'</b><span style="opacity:.76"> · '+escapeHtml(detail)+'</span></span></div>';
+ const commonChecks=()=>{
+  const checks=[];
+  const hook=window.RAFT_HOOK_ROPE_DIAGNOSTICS?.snapshot?.();
+  checks.push({name:'Tali kail · world-space',status:hook?.status||'FAIL',detail:hook?.message||'Diagnostik tali belum tersedia'});
+  checks.push({name:'Ambient audio',status:AMBIENT_AUDIO&&window.RAFT_AMBIENT_AUDIO_CORE?'PASS':'WARNING',detail:AMBIENT_AUDIO?'Runtime audio aktif':'Core atau runtime audio belum aktif'});
+  const waterMaterial=W?.material,refState=GFX.state?.(),reflection=!!(refState?.effective?.reflection||refState?.fx?.rf);
+  checks.push({name:'Air & refleksi',status:W&&waterMaterial?.normalMap?(reflection?'PASS':'WARNING'):'FAIL',detail:W&&waterMaterial?.normalMap?(reflection?'Water normal map aktif · refleksi grafis aktif':'Air aktif · refleksi dimatikan oleh preset grafis'):'Material air/normal map tidak ditemukan'});
+  checks.push({name:'Atmosfer & pencahayaan',status:sky&&S.fog&&hemi&&sun?'PASS':'FAIL',detail:sky&&S.fog&&hemi&&sun?'Sky shader, fog, hemisphere light, dan sun tersedia':'Satu atau lebih komponen atmosfer tidak tersedia'});
+  const perf=window.RAFT_PERFORMANCE_DIAGNOSTICS?.snapshot?.();
+  checks.push({name:'Render/runtime',status:window.RAFT_RENDER_DIAGNOSTICS?'FAIL':perf?'PASS':'WARNING',detail:window.RAFT_RENDER_DIAGNOSTICS?String(window.RAFT_RENDER_DIAGNOSTICS.message||'Render error aktif'):perf?'Snapshot performa tersedia · bukan benchmark perangkat fisik':'Snapshot performa belum tersedia'});
+  const socket=window.WSX?.(),connected=!!(window.RAFT_ITEM_TX?.online?.()||socket?.readyState===1);
+  checks.push({name:'Multiplayer/server',status:connected?'PASS':'WARNING',detail:connected?'Koneksi multiplayer terbuka':'Tidak terhubung · tes visual lokal tetap berjalan'});
+  const inventoryValid=inv&&Object.values(inv).every(value=>Number.isFinite(value)&&value>=0),craftReady=!!(ItemSystem&&typeof ItemSystem.craft==='function'&&typeof ItemSystem.canAfford==='function');
+  checks.push({name:'Inventory & crafting',status:inventoryValid&&craftReady?'PASS':'FAIL',detail:inventoryValid&&craftReady?Object.keys(inv).length+' jenis item · recipe/crafting core siap':'Data inventaris tidak valid atau crafting core hilang'});
+  const buildCore=window.RAFT_BUILDING,buildReady=!!(buildCore&&typeof buildCore.canPlaceFloor==='function'&&typeof buildCore.canPlaceStair==='function'&&typeof buildCore.levelFromHeight==='function');
+  checks.push({name:'Building & konstruksi',status:buildReady?'PASS':'FAIL',detail:buildReady?'Aturan placement, lantai, tangga, dan level tersedia':'Building placement core tidak lengkap'});
+  const survivalReady=!!(SURVIVAL&&typeof SURVIVAL.applyFood==='function'&&typeof SURVIVAL.canSprint==='function'),survivalValid=st&&['hp','f','w','s'].every(key=>Number.isFinite(st[key])&&st[key]>=0&&st[key]<=100);
+  checks.push({name:'Survival pemain',status:survivalReady&&survivalValid?'PASS':'FAIL',detail:survivalReady&&survivalValid?'Health, hunger, thirst, stamina dan rules core valid':'State survival atau rules core tidak valid'});
+  const faunaReady=!!(window.MON&&typeof window.MON.sync==='function'&&typeof window.MON.melee==='function'&&typeof window.MON.arrow==='function'&&typeof window.RAFT_SHARK_SYNC?.apply==='function');
+  checks.push({name:'Fauna, AI & hiu',status:faunaReady?'PASS':'FAIL',detail:faunaReady?'Sinkronisasi fauna, combat, panah, dan hiu tersedia':'Runtime fauna/hiu belum lengkap'});
+  const caveReady=!!(typeof window.RAFT_CAVE_RUNTIME?.enter==='function'&&typeof window.RAFT_CAVE_RUNTIME?.exit==='function'&&typeof window.RAFT_CAVE_RUNTIME?.applyMining==='function');
+  const resourceReady=!!(typeof window.RAFT_RESOURCE_RUNTIME?.applyMining==='function'&&typeof window.RAFT_RESOURCE_RUNTIME?.hydrate==='function');
+  checks.push({name:'Goa & pertambangan',status:caveReady&&resourceReady?'PASS':'FAIL',detail:caveReady&&resourceReady?'Cave runtime dan resource-node mining siap':'Cave/resource runtime tidak lengkap'});
+  const flora=window.RAFT_FLORA,floraReady=!!(flora&&typeof flora.gather==='function'&&Array.isArray(flora.plants));
+  checks.push({name:'Flora & panen',status:floraReady?'PASS':'WARNING',detail:floraReady?flora.count+' tanaman runtime · gather/hydrate tersedia':'Runtime flora belum siap'});
+  const vessel=window.RAFT_VESSEL_NAV,navigation=window.RAFT_NAV,vesselReady=!!(vessel&&typeof vessel.heading==='function'&&typeof vessel.sampleWind==='function'&&navigation&&typeof navigation.setCourse==='function');
+  checks.push({name:'Pelayaran & kapal',status:vesselReady?'PASS':'FAIL',detail:vesselReady?'Navigasi, heading, wind, dan kontrol kapal siap':'Core navigasi/kapal tidak lengkap'});
+  const drops=window.RAFT_ITEM_DROPS,dropsReady=!!(drops&&typeof drops.upsert==='function'&&typeof drops.sync==='function'&&typeof drops.remove==='function');
+  checks.push({name:'Item drop & pickup',status:dropsReady?'PASS':'FAIL',detail:dropsReady?'Lifecycle drop, sinkronisasi, dan pickup siap':'Runtime item drop tidak lengkap'});
+  return checks;
+ };
+ const islandChecks=q=>{
+  const g=q?.g,ud=g?.userData||{},foundation=ud.raftTerrainFoundation||{},world=window.RAFT_ISLAND_WORLD;
+  const checks=[];
+  const terrain=!!(g&&foundation&&Array.isArray(ud.raftFallbackTerrain)&&ud.raftFallbackTerrain.length>=2);
+  checks.push({name:'Terrain pulau',status:terrain?'PASS':'FAIL',detail:terrain?'Surface + cliff mesh tersedia · versi '+(foundation.version||'?'):'Terrain foundation atau fallback mesh tidak lengkap'});
+  const coast=Number(foundation.coastVersion||0),geology=Number(foundation.geologyVersion||0);
+  checks.push({name:'Pantai & geologi',status:coast>=2&&geology>=2?'PASS':coast>0&&geology>0?'WARNING':'FAIL',detail:'Coast v'+coast+' · geology v'+geology+' · strata '+(foundation.strataCount||0)});
+  const biome=world?.BIOMES?.[q.biome],blend=window.RAFT_BIOME_TRANSITION_DIAGNOSTICS?.layout?.(q.index);
+  checks.push({name:'Biome & transisi',status:biome?(blend?'PASS':'WARNING'):'FAIL',detail:biome?(biome.name||q.biome)+' · blending '+(blend?'tersedia':'diagnostik blending belum tersedia'):'Biome tidak terdaftar: '+q.biome});
+  const tree=window.RAFT_TREE_GENERATION_DIAGNOSTICS?.layout?.(q.index),treeCount=Number(tree?.trees)||0;
+  checks.push({name:'Pohon & vegetasi',status:treeCount>0?'PASS':'WARNING',detail:tree?'layout '+treeCount+' pohon':'Tree layout tidak tersedia'});
+  const ground=window.RAFT_PLANT_GROUND_COVER_DIAGNOSTICS?.layout?.(q.index),groundCount=ground?.counts?Object.values(ground.counts).reduce((sum,value)=>sum+(Number(value)||0),0):0;
+  checks.push({name:'Rumput & ground cover',status:groundCount>0?'PASS':'WARNING',detail:ground?'ground cover '+groundCount+' · biome '+(ground.biome||q.biome):'Layout ground cover tidak tersedia'});
+  let rockBatches=0;g?.traverse?.(object=>{if(object.userData?.islandRocks)rockBatches++});
+  const geo=ud.raftGeography,cliffs=Array.isArray(ud.raftFallbackTerrain)&&ud.raftFallbackTerrain[1];
+  checks.push({name:'Tebing, batu & relief',status:cliffs&&geo?'PASS':'WARNING',detail:'cliff '+(cliffs?'tersedia':'belum ditemukan')+' · rock batches '+rockBatches+' · river/lake/cave '+(geo?[(geo.rivers||[]).length,(geo.lakes||[]).length,(geo.caves||[]).length].join('/'):'n/a')});
+  const nodes=Array.isArray(ud.raftResourceNodes)?ud.raftResourceNodes.length:0,props=window.RAFT_ENVIRONMENTAL_PROPS_DIAGNOSTICS?.layout?.(q.index);
+  checks.push({name:'Resource & objek lingkungan',status:nodes>0||props?'PASS':'WARNING',detail:'resource nodes '+nodes+' · environmental props '+(props?JSON.stringify(props.counts):'layout belum tersedia')});
+  return checks;
+ };
+ const renderPanel=(elapsed=0,current=null)=>{
+  ensurePanel();
+  const common=commonChecks(),currentChecks=current?current.checks:[],history=prepared.map(item=>({name:item.q.name||('Pulau '+item.q.index),biome:item.q.biome,checks:item.checks}));
+  const all=[...prepared.flatMap(item=>item.checks),...common];
+  const tally=ISLAND_TEST_CORE.summarize(all);
+  if(progressNode){const seconds=phase==='touring'?Math.min(20,elapsed/1000).toFixed(1):'0.0';progressNode.textContent=phase==='preparing'?'Menyiapkan pulau '+Math.min(8,prepared.length+1)+'/8…':phase==='touring'?'Showcase '+Math.min(8,Math.floor(elapsed/2500)+1)+'/8 · '+seconds+'/20 detik':phase==='complete'?'Showcase selesai · 20.0/20 detik':phase==='stopped'?'Showcase dihentikan':'Menyiapkan showcase';}
+  if(panel){const bar=panel.querySelector('[data-bar]');if(bar)bar.style.width=(phase==='touring'?Math.min(100,elapsed/200):phase==='complete'?100:phase==='preparing'?Math.min(92,prepared.length/8*92):0)+'%';}
+  if(titleNode)titleNode.textContent=current?(current.q.name+' · '+(window.RAFT_ISLAND_WORLD?.BIOMES?.[current.q.biome]?.name||current.q.biome)):(phase==='preparing'?'Memuat 8 pulau acak…':phase==='complete'?'Hasil diagnostik akhir':'Menunggu showcase');
+  if(summaryNode)summaryNode.textContent='PASS '+tally.pass+' · WARNING '+tally.warning+' · FAIL '+tally.fail+' · '+tally.total+' pemeriksaan'+(history.length?' · '+history.length+'/8 pulau dianalisis':'');
+  if(checkNode){const visibleChecks=current?[...currentChecks,...common]:common;const historyHtml=history.map(item=>{const sum=ISLAND_TEST_CORE.summarize(item.checks);return '<div style="padding:4px 0;border-top:1px solid #ffffff20"><b>'+escapeHtml(item.name)+'</b> <span style="opacity:.72">('+escapeHtml(item.biome)+') · <span style="color:'+statusColor(sum.fail?'FAIL':sum.warning?'WARNING':'PASS')+'">'+sum.pass+'P / '+sum.warning+'W / '+sum.fail+'F</span></span></div>'}).join('');checkNode.innerHTML='<div style="font-weight:700;margin:4px 0">Pemeriksaan pulau aktif</div>'+visibleChecks.map(c=>row(c.name,c.status,c.detail)).join('')+(historyHtml?'<div style="font-weight:700;margin:7px 0 3px">Riwayat 8 pulau</div>'+historyHtml:'');}
+ };
+ const makeClouds=()=>{
+  if(cloudGroup)return;
+  cloudGroup=new T.Group();cloudGroup.name='raft-admin-island-showcase-clouds';cloudGroup.visible=false;cloudGeometry=new T.SphereGeometry(1,COARSE?7:10,COARSE?5:7);cloudMaterial=new T.MeshStandardMaterial({color:0xe8f2f4,transparent:true,opacity:.2,roughness:1,metalness:0,depthWrite:false});
+  for(let index=0;index<18;index++){const puff=new T.Mesh(cloudGeometry,cloudMaterial);const angle=index/18*Math.PI*2,radius=.92+(index%4)*.16;puff.position.set(Math.cos(angle)*radius,((index%5)-2)*.055,Math.sin(angle)*radius);puff.scale.set(.095+(index%3)*.035,.035+(index%2)*.018,.075+(index%4)*.018);puff.frustumCulled=false;cloudGroup.add(puff);cloudMeshes.push(puff)}S.add(cloudGroup);
+ };
+ const cleanupClouds=()=>{if(!cloudGroup)return;S.remove(cloudGroup);cloudGeometry?.dispose();cloudMaterial?.dispose();cloudGroup=null;cloudGeometry=null;cloudMaterial=null;cloudMeshes.length=0};
+ const restore=()=>{
+  active=false;
+  for(const [q,visible] of visibilitySnapshot){if(q?.g)q.g.visible=visible;}
+  for(const [q,position] of positionSnapshot){if(q?.g)q.g.position.copy(position);}
+  for(const [object,visible] of entityVisibility){if(object)object.visible=visible;}
+  entityVisibility=[];
+  if(cameraSnapshot){C.position.copy(cameraSnapshot.position);C.quaternion.copy(cameraSnapshot.quaternion);C.up.copy(cameraSnapshot.up);C.fov=cameraSnapshot.fov;C.zoom=cameraSnapshot.zoom;C.updateProjectionMatrix();C.updateMatrixWorld(true);}
+  if(typeof P!=='undefined'&&cameraSnapshot?.player){P.yaw=cameraSnapshot.player.yaw;P.pitch=cameraSnapshot.player.pitch;}
+  if(typeof K!=='undefined')Object.keys(K).forEach(key=>{K[key]=0});
+  if(typeof js!=='undefined')js={x:0,y:0};
+  cleanupClouds();
+  access.restoreCreated(createdIds);
+  visibilitySnapshot.clear();positionSnapshot.clear();createdIds=[];
+  if(pendingStory&&storyApplier){const next=pendingStory;pendingStory=null;try{storyApplier(next)}catch(error){console.error('[RAFT /tes] pending story apply',error)}}
+  try{R.shadowMap.needsUpdate=true}catch(_){}
+ };
+ const stop=reason=>{
+  if(!active&&phase!=='preparing')return false;
+  stopReason=reason||'Showcase selesai.';const completed=phase==='touring'&&performance.now()-startAt>=20000;
+  restore();phase=completed?'complete':'stopped';renderPanel(completed?20000:0,null);if(titleNode)titleNode.textContent=completed?'Showcase 8 pulau selesai':'Showcase dihentikan';
+  if(progressNode)progressNode.textContent=completed?'Selesai · 8 pulau ditampilkan selama 20 detik':stopReason;
+  return true;
+ };
+ const start=()=>{
+  if(!window.RAFT_ADMIN_CORE?.isAdmin(window.RAFT_ADMIN)&&!window.RAFT_ADMIN?.isAdmin)return {ok:false,message:'Mode /tes hanya untuk admin.'};
+  if(active)return {ok:false,message:'Showcase /tes sedang berjalan.'};
+  const pool=access.candidates(),selection=ISLAND_TEST_CORE.selectUnique(pool,8);
+  if(selection.length!==8)return {ok:false,message:'Pulau unik yang tersedia hanya '+selection.length+'/8.'};
+  selected=selection;prepared=[];createdIds=[];visibilitySnapshot.clear();positionSnapshot.clear();pendingStory=null;phase='preparing';active=true;lastPrepareAt=0;preparedAt=0;startAt=0;stopReason='';
+  cameraSnapshot={position:C.position.clone(),quaternion:C.quaternion.clone(),up:C.up.clone(),fov:C.fov,zoom:C.zoom,player:{yaw:P.yaw,pitch:P.pitch}};
+  for(const q of window.ISX||[]){if(q?.g){visibilitySnapshot.set(q,q.g.visible);positionSnapshot.set(q,q.g.position.clone());q.g.visible=false}}
+  const hide=o=>{if(o){entityVisibility.push([o,o.visible]);o.visible=false}};
+  hide(raft);hide(shark);hide(arm);hide(rain);hide(gpuRain);hide(localShadowCaster);for(const item of items||[])hide(item?.m);
+  makeClouds();renderPanel(0,null);return {ok:true,message:'Menyiapkan 8 pulau acak…'};
+ };
+ const update=now=>{
+  if(!active)return;
+  if(phase==='preparing'){
+   if(now-lastPrepareAt<110)return;lastPrepareAt=now;
+   const entry=selected[prepared.length];if(!entry){phase='touring';startAt=now;preparedAt=now;renderPanel(0,null);return}
+   try{const result=access.prepare(entry.id);if(!result?.q)throw new Error('Pulau '+entry.id+' tidak dapat dimuat');const q=result.q;if(!visibilitySnapshot.has(q))visibilitySnapshot.set(q,false);if(!positionSnapshot.has(q))positionSnapshot.set(q,q.g.position.clone());if(result.created)createdIds.push(q.index);q.g.visible=false;prepared.push({q,info:result.info,checks:islandChecks(q)});renderPanel(0,prepared[prepared.length-1]);}
+   catch(error){prepared.push({q:{index:entry.id,name:entry.name,biome:entry.biome},info:entry,checks:[{name:'Pemuatan pulau',status:'FAIL',detail:String(error&&error.message||error)}]});renderPanel(0,prepared[prepared.length-1]);}
+   if(prepared.length>=8){phase='touring';startAt=now;preparedAt=now;R.shadowMap.needsUpdate=true;}
+   return;
+  }
+  if(phase!=='touring')return;
+  const elapsed=Math.max(0,now-startAt);if(elapsed>=20000){stop('Showcase selesai.');return;}
+  const slot=Math.min(7,Math.floor(elapsed/2500)),local=(elapsed-slot*2500)/2500,current=prepared[slot];
+  if(!current?.q?.g){renderPanel(elapsed,current||null);return;}
+  for(const q of window.ISX||[])if(q?.g)q.g.visible=false;
+  current.q.g.visible=true;access.place(current.q.index);
+  const radius=Math.max(24,Number(current.q.R)||Number(current.info?.radius)||40),pose=ISLAND_TEST_CORE.orbitPose(radius,local,slot*.61),cx=current.q.g.position.x,cz=current.q.g.position.z,baseY=window.RAFT_ISLAND_WORLD?.terrainHeight?.(current.q.index,0,0)||0;
+  C.position.set(cx+pose.x,baseY+pose.height,cz+pose.z);
+  const target=localTarget(cx,baseY+pose.lookY,cz);C.up.set(0,1,0);C.lookAt(target);C.updateMatrixWorld(true);
+  sky.position.copy(C.position);W.position.set(Math.round(C.position.x/CS)*CS,0,Math.round(C.position.z/CS)*CS);
+  cloudGroup.position.set(cx,baseY+radius*1.62,cz);cloudGroup.scale.setScalar(radius*2.45);cloudGroup.visible=true;
+  const statusKey=slot+':'+current.q.index;if(current.lastStatusKey!==statusKey){current.lastStatusKey=statusKey;renderPanel(elapsed,current)}else if(now-(current.lastPanelAt||0)>280){current.lastPanelAt=now;renderPanel(elapsed,current)}
+  try{R.shadowMap.needsUpdate=now-(R.shadowMap.__raftTestLastUpdate||0)>500;R.shadowMap.__raftTestLastUpdate=now}catch(_){}
+ };
+ document.addEventListener('keydown',event=>{if(!active)return;if(event.code==='Escape'){event.preventDefault();event.stopImmediatePropagation();stop('Showcase dihentikan dengan Esc.');return}if(!['INPUT','TEXTAREA','SELECT'].includes(event.target?.tagName)){event.preventDefault();event.stopImmediatePropagation()}},true);
+ for(const type of ['click','pointerdown','touchstart'])document.addEventListener(type,event=>{if(!active||event.target?.closest?.('#raftAdminIslandTest'))return;event.preventDefault();event.stopImmediatePropagation()},true);
+ return Object.freeze({start,stop,update,isActive:()=>active,queueStory:story=>{if(active&&story&&typeof story==='object')pendingStory=story;},setStoryApplier:fn=>{if(typeof fn==='function')storyApplier=fn;},get status(){return Object.freeze({active,phase,selected:selected.map(row=>row.id),prepared:prepared.length,stopReason})}});
+}
+let islandShowcaseController=null;
+const getIslandShowcaseController=()=>{if(!islandShowcaseController)islandShowcaseController=makeIslandShowcaseController();return islandShowcaseController};
+window.RAFT_ISLAND_SHOWCASE=Object.freeze({start(){const controller=getIslandShowcaseController();return controller?controller.start():{ok:false,message:'Island showcase core belum siap.'}},stop(reason){return getIslandShowcaseController()?.stop(reason)||false},update(now){getIslandShowcaseController()?.update(now)},isActive(){return !!getIslandShowcaseController()?.isActive()},queueStory(story){getIslandShowcaseController()?.queueStory(story)},setStoryApplier(fn){getIslandShowcaseController()?.setStoryApplier(fn)},get status(){return getIslandShowcaseController()?.status||Object.freeze({active:false,phase:'unavailable',selected:[],prepared:0})}});
+
+
 // ===== LOOP =====
 let last=performance.now(),raftFloatTimer=0,raftTargetY=0,raftTargetPitch=0,raftTargetRoll=0,raftSafeSurface=false;
 function step(dt){tm+=dt;const ctl=started&&!menu&&!paused,adminState=window.RAFT_ADMIN||{},adminFlying=!!(ctl&&adminState.isAdmin&&adminState.flying);
@@ -877,19 +1045,28 @@ const GFX=RAFT.graphics||{gate:()=>true,frame(){},idle(){},shadowsOn:()=>true,at
 const AMBIENT_AUDIO=window.RAFT_AMBIENT_AUDIO_CORE?.create?.({coarse:COARSE})||null;if(AMBIENT_AUDIO)window.RAFT_AMBIENT_AUDIO=AMBIENT_AUDIO;
 const audioForward=V(),audioUp=V(0,1,0);
 let nextFootstepAt=0,nextSwimCueAt=0,nextBoatCreakAt=0,lastAudioWaterState=null;
+let acousticCanopySample={cover:0,nearby:0,trees:0,zone:'open_land'},acousticCanopySampleAt=-Infinity,acousticCanopyIsland=-2,acousticCanopyX=Infinity,acousticCanopyZ=Infinity;
 function updateAmbientAudio(now){if(!AMBIENT_AUDIO)return;try{
  C.getWorldDirection(audioForward);
  let nearest=null,nearestDistance=Infinity;
  const px=P.p.x,pz=P.p.z;
  for(const island of(window.ISX||[])){if(!island?.g)continue;const dx=px-island.g.position.x,dz=pz-island.g.position.z,distance=Math.hypot(dx,dz);if(distance<nearestDistance){nearestDistance=distance;nearest=island}}
  let shorePosition=null,forestPosition=null,onLand=false,biome='ocean',radius=20;
- if(nearest){const dx=px-nearest.g.position.x,dz=pz-nearest.g.position.z,length=Math.max(1,Math.hypot(dx,dz)),ux=dx/length,uz=dz/length;radius=Math.max(8,Number(nearest.R)||20);onLand=isl>=0||nearestDistance<radius*.98;biome=nearest.biome||'ocean';shorePosition={x:nearest.g.position.x+ux*radius*.96,y:Math.max(.2,C.position.y*.15),z:nearest.g.position.z+uz*radius*.96};forestPosition={x:nearest.g.position.x+ux*radius*.28,y:3.2,z:nearest.g.position.z+uz*radius*.28}}
+ if(nearest){const dx=px-nearest.g.position.x,dz=pz-nearest.g.position.z,length=Math.max(1,Math.hypot(dx,dz)),ux=dx/length,uz=dz/length;radius=Math.max(8,Number(nearest.R)||20);const activeIslandIndex=window.RAFT_EXPLORATION?.getIsland?.();onLand=activeIslandIndex===nearest.index||nearestDistance<radius*.98;biome=nearest.biome||'ocean';shorePosition={x:nearest.g.position.x+ux*radius*.96,y:Math.max(.2,C.position.y*.15),z:nearest.g.position.z+uz*radius*.96};forestPosition={x:nearest.g.position.x+ux*radius*.28,y:3.2,z:nearest.g.position.z+uz*radius*.28}}
  const inCave=!!window.RAFT_CAVE_RUNTIME?.getActive?.();
  const waterSurface=wh(P.p.x,P.p.z,tm),waterDepth=Math.max(0,waterSurface-P.p.y);
  const inWater=!inCave&&!drivingBoat&&waterDepth>.15,underwater=inWater&&waterDepth>1.05;
  const canopyBiome=['tropical','lush','mangrove','coral','oasis','mysterious'].includes(biome);
- const acousticOcclusion=inCave ? 0.76 : underwater ? 0.84 : (onLand && canopyBiome ? 0.10 : 0);
- AMBIENT_AUDIO.update({now,gameTime:tm,position:C.position,forward:audioForward,up:audioUp,biome,rain:wea.rn,wind:wea.ws,night:tod<.2||tod>.78,onLand,inCave,underwater,occlusion:acousticOcclusion,shorePosition,forestPosition,active:started&&!paused&&!menu,paused:paused||menu,hidden:!!document.hidden});
+ const localCanopyX=nearest?px-nearest.g.position.x:0,localCanopyZ=nearest?pz-nearest.g.position.z:0;
+ const canopyIsland=Number.isSafeInteger(nearest?.index)?nearest.index:-1;
+ const movedCanopy=Math.hypot(localCanopyX-acousticCanopyX,localCanopyZ-acousticCanopyZ);
+ if(onLand&&canopyBiome&&canopyIsland>=0&&(now-acousticCanopySampleAt>=360||canopyIsland!==acousticCanopyIsland||movedCanopy>=2.6)){
+  const sampled=window.RAFT_ACOUSTIC_CANOPY?.sample?.(canopyIsland,localCanopyX,localCanopyZ,P.p.y-(nearest?.g?.position.y||0));
+  acousticCanopySample=sampled||{cover:0,nearby:0,trees:0,zone:'open_land'};
+  acousticCanopySampleAt=now;acousticCanopyIsland=canopyIsland;acousticCanopyX=localCanopyX;acousticCanopyZ=localCanopyZ;
+ }else if(!onLand||!canopyBiome||canopyIsland<0){acousticCanopySample={cover:0,nearby:0,trees:0,zone:'open_land'};acousticCanopySampleAt=now;acousticCanopyIsland=canopyIsland;acousticCanopyX=localCanopyX;acousticCanopyZ=localCanopyZ}
+ const acousticOcclusion=inCave ? 0.76 : underwater ? 0.84 : 0;
+ AMBIENT_AUDIO.update({now,gameTime:tm,position:C.position,forward:audioForward,up:audioUp,biome,rain:wea.rn,wind:wea.ws,night:tod<.2||tod>.78,onLand,inCave,underwater,occlusion:acousticOcclusion,canopyCover:onLand?acousticCanopySample.cover:0,canopyTreeCount:acousticCanopySample.nearby,acousticZone:inCave?'cave':underwater?'underwater':acousticCanopySample.zone,shorePosition,forestPosition,active:started&&!paused&&!menu,paused:paused||menu,hidden:!!document.hidden});
  const active=started&&!paused&&!menu&&!document.hidden;
  const cuePosition={x:P.p.x,y:P.p.y,z:P.p.z};
  const speed=Math.hypot(P.v.x,P.v.z);
@@ -918,13 +1095,14 @@ function updateAmbientAudio(now){if(!AMBIENT_AUDIO)return;try{
  }catch(error){reportRaftFrameError('ambient audio',error)}}
 const ROE=window.RAFT?.optimizationCore?.create({coarse:COARSE,renderDistance:COARSE?1000:2000})||null;if(ROE)window.RAFT_OPTIMIZATION=ROE;
 const RLOD=window.RAFT?.renderLodCore?.create({THREE:T,camera:C,refreshMs:80})||null;if(RLOD)window.RAFT_RENDER_LOD=RLOD;
-let renderShadowLodAt=0;function updateRenderShadowLod(now){const renderBudget=RLOD?.budget?.(ROE?.state?.().tier,COARSE),interval=renderBudget?.shadowLodIntervalMs||620;if(!RLOD||now-renderShadowLodAt<interval)return;renderShadowLodAt=now;const cutoff=Math.max(28,Math.min(46,(GFX.state?.().renderDistance||900)*.14)),cutoffSq=cutoff*cutoff,receiveSq=48*48;S.updateMatrixWorld(true);function visitVisible(node){if(!node.visible)return;if(node.isMesh&&(node.castShadow||node.userData.raftShadowLod)&&!node.userData.raftAlwaysRender){const u=node.userData;if(!u.raftShadowLod)u.raftShadowLod={cast:!!node.castShadow,receive:!!node.receiveShadow};if(u.raftShadowLod.cast||u.raftShadowLod.receive){const e=node.matrixWorld.elements,dx=e[12]-(S.position.x||0)-P.p.x,dz=e[14]-(S.position.z||0)-P.p.z,d2=dx*dx+dz*dz;node.castShadow=u.raftShadowLod.cast&&d2<=cutoffSq;node.receiveShadow=u.raftShadowLod.receive&&d2<=receiveSq;}}for(let i=0;i<node.children.length;i++)visitVisible(node.children[i]);}visitVisible(S);}
+let renderShadowLodAt=0;function updateRenderShadowLod(now,focus=null){const focusX=Number.isFinite(focus?.x)?focus.x:P.p.x,focusZ=Number.isFinite(focus?.z)?focus.z:P.p.z,renderBudget=RLOD?.budget?.(ROE?.state?.().tier,COARSE),interval=renderBudget?.shadowLodIntervalMs||620;if(!RLOD||now-renderShadowLodAt<interval)return;renderShadowLodAt=now;const cutoff=Math.max(28,Math.min(46,(GFX.state?.().renderDistance||900)*.14)),cutoffSq=cutoff*cutoff,receiveSq=48*48;S.updateMatrixWorld(true);function visitVisible(node){if(!node.visible)return;if(node.isMesh&&(node.castShadow||node.userData.raftShadowLod)&&!node.userData.raftAlwaysRender){const u=node.userData;if(!u.raftShadowLod)u.raftShadowLod={cast:!!node.castShadow,receive:!!node.receiveShadow};if(u.raftShadowLod.cast||u.raftShadowLod.receive){const e=node.matrixWorld.elements,dx=e[12]-(S.position.x||0)-focusX,dz=e[14]-(S.position.z||0)-focusZ,d2=dx*dx+dz*dz;node.castShadow=u.raftShadowLod.cast&&d2<=cutoffSq;node.receiveShadow=u.raftShadowLod.receive&&d2<=receiveSq;}}for(let i=0;i<node.children.length;i++)visitVisible(node.children[i]);}visitVisible(S);}
 let shadowCX=NaN,shadowCZ=NaN,shadowSunX=NaN,shadowSunY=NaN,shadowSunZ=NaN;
-function updateShadowAnchor(){
+function updateShadowAnchor(focus=null){
  if(!started||!sun.castShadow||!GFX.core||!GFX.core.snapShadowCenter)return;
  const half=48,map=sun.shadow.mapSize.x||512;
  // Geser pusat dalam kelipatan empat texel: stabil, tetapi tidak memaksa shadow map dirender setiap frame saat berjalan.
- const a=GFX.core.snapShadowCenter(P.p.x,P.p.z,map/4,half);
+ const focusX=Number.isFinite(focus?.x)?focus.x:P.p.x,focusZ=Number.isFinite(focus?.z)?focus.z:P.p.z;
+ const a=GFX.core.snapShadowCenter(focusX,focusZ,map/4,half);
  const moved=!Number.isFinite(shadowCX)||Math.abs(a.x-shadowCX)>1e-6||Math.abs(a.z-shadowCZ)>1e-6;
  const sunMoved=!Number.isFinite(shadowSunX)||Math.abs(sunD.x-shadowSunX)>.002||Math.abs(sunD.y-shadowSunY)>.002||Math.abs(sunD.z-shadowSunZ)>.002;
  if(moved||sunMoved){shadowCX=a.x;shadowCZ=a.z;shadowSunX=sunD.x;shadowSunY=sunD.y;shadowSunZ=sunD.z;R.shadowMap.needsUpdate=true;}
@@ -932,7 +1110,35 @@ function updateShadowAnchor(){
  sun.target.position.set(a.x,0,a.z);sun.position.set(a.x+sunD.x*40,Math.max(sunD.y,.05)*40,a.z+sunD.z*40);sun.target.updateMatrixWorld(true);sun.updateMatrixWorld(true);
 }
 function renderRaftScene(){const gpuMs=GPU_TIMER?.poll?.();if(Number.isFinite(gpuMs))RENDER_DIAG?.recordGpu(gpuMs);const renderStarted=RENDER_DIAG?performance.now():0,queryStarted=GPU_TIMER?.begin?.()===true;try{R.render(S,C);if(!raftFrameError)clearRaftFrameError()}catch(e){reportRaftFrameError('WebGL render',e)}finally{if(queryStarted)GPU_TIMER?.end?.();if(RENDER_DIAG)RENDER_DIAG.recordRender(R.info,performance.now()-renderStarted)}}
-function loop(now){requestAnimationFrame(loop);if(!GFX.gate(now)){RENDER_DIAG?.recordSkippedFrame();return}const cpuStarted=RENDER_DIAG?performance.now():0;RENDER_DIAG?.beginFrame(now,cpuStarted);const dt=Math.min((now-last)/1000,.05);last=now;try{ROE?.sample(now,dt*1000,GFX.state?.())}catch(e){reportRaftFrameError('optimization engine',e)}try{AMBIENT_EVENTS?.update(C,dt,{night:dayN<.22,weather:wea.rn>.2?'rain':'clear',enabled:!GFX.state?.()?.reducedMotion})}catch(e){reportRaftFrameError('ambient events',e)}try{updateAmbientAudio(now)}catch(e){reportRaftFrameError('ambient audio',e)}const shouldStep=(started&&!paused)||(!started&&warm++<20);if(shouldStep){let stageAt=RENDER_DIAG?performance.now():0;try{step(dt)}catch(e){reportRaftFrameError('simulation',e)}if(RENDER_DIAG)RENDER_DIAG.recordStage('simulation',performance.now()-stageAt);stageAt=RENDER_DIAG?performance.now():0;try{RLOD?.update(now);window.RAFT_TREE_LOD_UPDATE?.(now)}catch(e){reportRaftFrameError('tree LOD',e)}if(RENDER_DIAG)RENDER_DIAG.recordStage('treeLodAnimation',performance.now()-stageAt);stageAt=RENDER_DIAG?performance.now():0;try{if(typeof window.RAFT_TREE_SHAKE_UPDATE==='function')window.RAFT_TREE_SHAKE_UPDATE(dt)}catch(e){reportRaftFrameError('tree shake',e)}if(RENDER_DIAG)RENDER_DIAG.recordStage('treeShake',performance.now()-stageAt);stageAt=RENDER_DIAG?performance.now():0;try{updateRenderShadowLod(now);if(started)updateShadowAnchor()}catch(e){reportRaftFrameError('shadow update',e)}if(RENDER_DIAG)RENDER_DIAG.recordStage('shadow',performance.now()-stageAt);renderRaftScene();stageAt=RENDER_DIAG?performance.now():0;try{GFX.frame(now)}catch(e){reportRaftFrameError('graphics',e)}if(RENDER_DIAG)RENDER_DIAG.recordStage('graphics',performance.now()-stageAt)}else{renderRaftScene();GFX.idle()}RENDER_DIAG?.endFrame(performance.now(),{tier:ROE?.state?.().tier||'balanced',coarse:COARSE,renderDistance:GFX.state?.().renderDistance||null,worldRender:window.RAFT_WORLD_RENDER_STATS||null})}
+function loop(now){
+ requestAnimationFrame(loop);
+ if(!GFX.gate(now)){RENDER_DIAG?.recordSkippedFrame();return}
+ const cpuStarted=RENDER_DIAG?performance.now():0;RENDER_DIAG?.beginFrame(now,cpuStarted);
+ const dt=Math.min((now-last)/1000,.05);last=now;
+ try{ROE?.sample(now,dt*1000,GFX.state?.())}catch(e){reportRaftFrameError('optimization engine',e)}
+ const showcaseRunning=window.RAFT_ISLAND_SHOWCASE?.isActive?.()===true;
+ if(showcaseRunning){
+  try{window.RAFT_ISLAND_SHOWCASE.update(now)}catch(e){reportRaftFrameError('admin island showcase',e)}
+  let stageAt=RENDER_DIAG?performance.now():0;
+  try{RLOD?.update(now);updateRenderShadowLod(now,C.position);updateShadowAnchor(C.position);window.RAFT_TREE_LOD_UPDATE?.(now)}catch(e){reportRaftFrameError('showcase LOD',e)}
+  if(RENDER_DIAG)RENDER_DIAG.recordStage('treeLodAnimation',performance.now()-stageAt);
+  stageAt=RENDER_DIAG?performance.now():0;
+  try{renderRaftScene();GFX.frame(now)}catch(e){reportRaftFrameError('showcase render',e)}
+  if(RENDER_DIAG)RENDER_DIAG.recordStage('graphics',performance.now()-stageAt);
+ }else{
+  try{AMBIENT_EVENTS?.update(C,dt,{night:dayN<.22,weather:wea.rn>.2?'rain':'clear',enabled:!GFX.state?.()?.reducedMotion})}catch(e){reportRaftFrameError('ambient events',e)}
+  try{updateAmbientAudio(now)}catch(e){reportRaftFrameError('ambient audio',e)}
+  const shouldStep=(started&&!paused)||(!started&&warm++<20);
+  if(shouldStep){
+   let stageAt=RENDER_DIAG?performance.now():0;try{step(dt)}catch(e){reportRaftFrameError('simulation',e)}if(RENDER_DIAG)RENDER_DIAG.recordStage('simulation',performance.now()-stageAt);
+   stageAt=RENDER_DIAG?performance.now():0;try{RLOD?.update(now);window.RAFT_TREE_LOD_UPDATE?.(now)}catch(e){reportRaftFrameError('tree LOD',e)}if(RENDER_DIAG)RENDER_DIAG.recordStage('treeLodAnimation',performance.now()-stageAt);
+   stageAt=RENDER_DIAG?performance.now():0;try{if(typeof window.RAFT_TREE_SHAKE_UPDATE==='function')window.RAFT_TREE_SHAKE_UPDATE(dt)}catch(e){reportRaftFrameError('tree shake',e)}if(RENDER_DIAG)RENDER_DIAG.recordStage('treeShake',performance.now()-stageAt);
+   stageAt=RENDER_DIAG?performance.now():0;try{updateRenderShadowLod(now);if(started)updateShadowAnchor()}catch(e){reportRaftFrameError('shadow update',e)}if(RENDER_DIAG)RENDER_DIAG.recordStage('shadow',performance.now()-stageAt);
+   renderRaftScene();stageAt=RENDER_DIAG?performance.now():0;try{GFX.frame(now)}catch(e){reportRaftFrameError('graphics',e)}if(RENDER_DIAG)RENDER_DIAG.recordStage('graphics',performance.now()-stageAt);
+  }else{renderRaftScene();GFX.idle()}
+ }
+ RENDER_DIAG?.endFrame(performance.now(),{tier:ROE?.state?.().tier||'balanced',coarse:COARSE,renderDistance:GFX.state?.().renderDistance||null,worldRender:window.RAFT_WORLD_RENDER_STATS||null});
+}
 window.RAFT_PERFORMANCE_DIAGNOSTICS=Object.freeze({snapshot:()=>RENDER_DIAG?.snapshot({tier:ROE?.state?.().tier||'balanced',coarse:COARSE,pixelRatio:R.getPixelRatio(),renderDistance:GFX.state?.().renderDistance||null,gpuFamily:GFX.gpu?.().budget?.gpuFamily||'unknown',gpuBudget:GFX.gpu?.().budget||null,worldRender:window.RAFT_WORLD_RENDER_STATS||null})||null,startBenchmark:(durationMs=15000,label='manual')=>RENDER_DIAG?.startBenchmark(performance.now(),durationMs,label)||null,stopBenchmark:()=>RENDER_DIAG?.stopBenchmark(performance.now(),{tier:ROE?.state?.().tier||'balanced',coarse:COARSE,pixelRatio:R.getPixelRatio(),gpuFamily:GFX.gpu?.().budget?.gpuFamily||'unknown',gpuBudget:GFX.gpu?.().budget||null})||null,reset:()=>RENDER_DIAG?.reset(),gpuTimerAvailable:!!GPU_TIMER?.available,gpuTimerBackend:GPU_TIMER?.backend||null});
 // ===== MENU UTAMA =====
 const DIFFS=[
@@ -1445,10 +1651,14 @@ const disposeInfiniteIsland=id=>{
  q.g.traverse?.(o=>{if(o.geometry&&!o.userData?.raftTreeForest&&!o.userData?.decorativeFoliage&&!o.userData?.islandRocks){try{o.geometry.dispose()}catch(_){}}});
  return true;
 };
+const createInfiniteIsland=(id,info)=>{const g=mk(id,info),q={g,R:info.radius,ch:[],nx:0,nz:0,ny:IWC.terrainHeight(id,0,0)+3,biome:info.biome,index:id,infinite:true,distance:info.distance,worldX:info.x,name:info.name};g.visible=false;g.userData.structureColliders=[];g.userData.ambientVillagers=g.userData.ambientVillagers||[];for(let cacheSlot=0;cacheSlot<3;cacheSlot++){const off=IWC.cacheOffsets(id)[cacheSlot];if(!off)continue;const x=off.x,z=off.z,y=IWC.terrainHeight(id,x,z),mesh=M(0x8a5a2b,X(1.8,1.2,1.4),x,y+.8,z,0x553300);mesh.castShadow=false;g.add(mesh);const claimed=!!proceduralCacheFlags[id+':'+cacheSlot];mesh.userData.got=claimed;mesh.visible=!claimed;q.ch.push({x,z,m:mesh,index:cacheSlot})}S.add(g);IS.push(q);ISLAND_BY_ID.set(id,q);try{window.RAFT_INFINITE_FOLIAGE?.attach?.(q)}catch(error){ISLAND_BY_ID.delete(id);const at=IS.indexOf(q);if(at>=0)IS.splice(at,1);S.remove(g);g.traverse?.(o=>{if(o.geometry)try{o.geometry.dispose()}catch(_){}});throw error}return q};
 const openWorldStreaming=window.RAFT_OPEN_WORLD_STREAMING?.create({world:IWC,getCenter:()=>({x:SG.X||0,d:SG.D||0}),getLoaded:()=>IS,isLoaded:id=>ISLAND_BY_ID.has(id),
- createIsland(id,info){const g=mk(id,info),q={g,R:info.radius,ch:[],nx:0,nz:0,ny:IWC.terrainHeight(id,0,0)+3,biome:info.biome,index:id,infinite:true,distance:info.distance,worldX:info.x,name:info.name};g.visible=false;g.userData.structureColliders=[];g.userData.ambientVillagers=g.userData.ambientVillagers||[];for(let cacheSlot=0;cacheSlot<3;cacheSlot++){const off=IWC.cacheOffsets(id)[cacheSlot];if(!off)continue;const x=off.x,z=off.z,y=IWC.terrainHeight(id,x,z),mesh=M(0x8a5a2b,X(1.8,1.2,1.4),x,y+.8,z,0x553300);mesh.castShadow=false;g.add(mesh);const claimed=!!proceduralCacheFlags[id+':'+cacheSlot];mesh.userData.got=claimed;mesh.visible=!claimed;q.ch.push({x,z,m:mesh,index:cacheSlot})}S.add(g);IS.push(q);ISLAND_BY_ID.set(id,q);try{window.RAFT_INFINITE_FOLIAGE?.attach?.(q)}catch(error){ISLAND_BY_ID.delete(id);const at=IS.indexOf(q);if(at>=0)IS.splice(at,1);S.remove(g);g.traverse?.(o=>{if(o.geometry)try{o.geometry.dispose()}catch(_){}});throw error}},
+ createIsland:createInfiniteIsland,
  disposeIsland:disposeInfiniteIsland,intervalMs:850,rangeX:5200,rangeD:5800,maxKeepDistance:9000,maxLoaded:40,maxAddPerTick:1,seed:IWC.DEFAULT_SEED});
 if(!openWorldStreaming)throw new Error('open-world-streaming-core.js belum dimuat');
+const islandTestCandidates=()=>{const rows=new Map();for(const q of IS){const info=IWC.getIsland(q.index);if(info)rows.set(q.index,info)}const centerX=Number(SG.X)||0,centerD=Number(SG.D)||0;for(const dx of[-12000,-6000,0,6000,12000])for(const dd of[-24000,-16000,-8000,0,8000,16000,24000]){const ids=IWC.nearbyInfiniteIslands(centerX+dx,centerD+dd,6200,6600,IWC.DEFAULT_SEED);for(const id of ids){const info=IWC.getIsland(id);if(info?.infinite)rows.set(id,info)}}return Array.from(rows.values()).map(info=>({id:info.index,index:info.index,name:info.name,biome:info.biome,radius:info.radius,infinite:!!info.infinite}));};
+const prepareIslandForTest=id=>{const info=IWC.getIsland(id);if(!info)return null;let q=getRuntimeIsland(id),created=false;if(!q){if(!info.infinite)return null;q=createInfiniteIsland(id,info);created=true}q.g.position.set(info.x-(SG.X||0),(0), (SG.D||0)-info.distance);return {q,info,created};};
+window.RAFT_ISLAND_TEST_ACCESS=Object.freeze({candidates:islandTestCandidates,prepare:prepareIslandForTest,restoreCreated(ids){for(const id of Array.isArray(ids)?ids:[])disposeInfiniteIsland(id);},place(id){const info=IWC.getIsland(id),q=getRuntimeIsland(id);if(!info||!q)return false;q.g.position.set(info.x-(SG.X||0),0,(SG.D||0)-info.distance);return true;},get center(){return {x:SG.X||0,d:SG.D||0}},get loadedCount(){return IS.length}});
 let streamingBudgetKey='';const ensureInfiniteIslands=()=>{const profile=ROE?.state?.().tier||(COARSE?'balanced':'quality'),budget=RLOD?.budget?.(profile,COARSE);if(budget){const key=[budget.streamingIntervalMs,budget.maxLoadedIslands].join(':');if(key!==streamingBudgetKey){openWorldStreaming.setBudget({intervalMs:budget.streamingIntervalMs,maxLoaded:budget.maxLoadedIslands,maxAddPerTick:1});streamingBudgetKey=key}}return openWorldStreaming.update(performance.now())};
 const mod=dt=>{if(!started||paused)return;
  ensureInfiniteIslands();
@@ -1735,6 +1945,7 @@ function syncVendorModels(){
  }
 }
 function applyStory(s){const G=window.SGX;if(!s||!G)return;let incoming=s;if(s.rv!==2){if(!raftRouteMigrationInitialized){const migrated=window.RAFT_ISLAND_WORLD?.migrateStory?.(s,P.p.x,P.p.z,Number.isFinite(s.X)?s.X:G.X);if(migrated){raftRouteMigrationOffset=migrated.offset;raftRouteMigrationInitialized=true;incoming=migrated.story}}else incoming={...s,D:Math.max(0,(Number(s.D)||0)+raftRouteMigrationOffset),rv:2}}else{raftRouteMigrationInitialized=true;raftRouteMigrationOffset=0}if(Math.hypot(G.D-incoming.D,(Number.isFinite(incoming.X)?incoming.X:G.X)-G.X)>.05){G.D=incoming.D;G.X=window.RAFT_NAV_CORE?.courseX(Number.isFinite(incoming.X)?incoming.X:G.X)||0;}G.H=window.RAFT_VESSEL_NAV?.heading(Number.isFinite(incoming.H)?incoming.H:G.H)||0;G.rd=window.RAFT_VESSEL_NAV?.clamp(Number.isFinite(incoming.rd)?incoming.rd:G.rd,-1,1)||0;G.tr=window.RAFT_VESSEL_NAV?.clamp(Number.isFinite(incoming.tr)?incoming.tr:G.tr,0,1)??.5;G.th=window.RAFT_VESSEL_NAV?.clamp(Number.isFinite(incoming.th)?incoming.th:G.th,0,1)??1;G.rv=2;const adminTarget=window.RAFT_ADMIN_ROUTE?.getDockTarget?.()??-1;G.i=adminTarget>=0?adminTarget:Math.min(window.RAFT_ACTIVE_ISLAND_COUNT||16,Math.max(G.i,incoming.i|0));window.RAFT_ROUTE_ORIGIN?.sync?.();(incoming.r||[]).forEach((v,k)=>{if(v)G.r[k]=1});if(Array.isArray(incoming.cut)){for(const key of incoming.cut)if(!G.cut.includes(key))G.cut.push(key);window.RAFT_TREE_SYNC?.apply()}}
+window.RAFT_ISLAND_SHOWCASE?.setStoryApplier?.(applyStory);
 function welcome(m){setAdminRole(m);showAuthFields(false);const b=$$('mpb'),t=$$('mpt');if(t)t.style.display='none';b.textContent='Masuk ke Dunia';b.style.display='block';msg('Selamat datang, '+m.n+'!');b.onclick=()=>{window.GFS&&GFS();enter(m)}}
 function enter(m){const localIdentity=window.RAFT_WORLD_IDENTITY,serverIdentity=m&&m.worldIdentity;if(serverIdentity&&(!localIdentity||serverIdentity.id!==localIdentity.id||serverIdentity.seed!==localIdentity.seed||serverIdentity.version!==localIdentity.version||(serverIdentity.shapeVersion||1)!==(localIdentity.shapeVersion||1)||(serverIdentity.terrainVersion||1)!==(localIdentity.terrainVersion||1)||(serverIdentity.coastVersion||1)!==(localIdentity.coastVersion||1)||(serverIdentity.geologyVersion||1)!==(localIdentity.geologyVersion||1)||(serverIdentity.biomeVersion||1)!==(localIdentity.biomeVersion||1)||(serverIdentity.tropicalVersion||1)!==(localIdentity.tropicalVersion||1)||(serverIdentity.jungleVersion||1)!==(localIdentity.jungleVersion||1)||(serverIdentity.mountainVersion||1)!==(localIdentity.mountainVersion||1)||(serverIdentity.swampVersion||1)!==(localIdentity.swampVersion||1)||(serverIdentity.volcanoVersion||1)!==(localIdentity.volcanoVersion||1)||(serverIdentity.rareVersion||1)!==(localIdentity.rareVersion||1)||(serverIdentity.biomeBlendVersion||1)!==(localIdentity.biomeBlendVersion||1)||(serverIdentity.treeVersion||1)!==(localIdentity.treeVersion||1)||(serverIdentity.plantVersion||1)!==(localIdentity.plantVersion||1)||(serverIdentity.treeInteractionVersion||1)!==(localIdentity.treeInteractionVersion||1)||(serverIdentity.resourceDistributionVersion||1)!==(localIdentity.resourceDistributionVersion||1)||(serverIdentity.environmentalPropsVersion||1)!==(localIdentity.environmentalPropsVersion||1))){msg('Identitas dunia tidak cocok. Muat ulang halaman agar seed pulau tersinkron.');return}const previousWorldRevision=worldRev;setAdminRole(m);mt=m.mt||mt;worldRev=Number.isSafeInteger(m.rev)&&m.rev>=0?m.rev:0;hostId=Number.isInteger(m.host)?m.host:0;selfId=Number.isInteger(m.id)?m.id:0;if(m.inventoryState)applyServerInventory({inventoryState:m.inventoryState,inventory:m.me?.inventory,durability:m.me?.durability,gear:m.me?.gear});if(started){joined=true;paused=false;menu=false;ov.remove();const recovery=window.RAFT_SESSION_RECOVERY?.planWelcomeRecovery(m,previousWorldRevision);if(recovery?.ok){worldRev=recovery.worldRevision;if(recovery.restoreWorld)applyWorld(m.w);if(recovery.restoreStory){applyStory(m.s);saveGame(true)}}window.RAFT_CACHE_SYNC?.apply(m.e,m.proceduralCaches);window.RAFT_ITEM_DROPS?.clearLocal();window.RAFT_TREE_SYNC?.hydrate(m.harvestedTrees||{});window.RAFT_FLORA?.hydrate(m.harvestedFlora||{});window.RAFT_CAVE_RUNTIME?.hydrate(m.caveMining||{});window.RAFT_RESOURCE_RUNTIME?.hydrate(m.resourceNodes||{});window.RAFT_SHARK_SYNC?.apply(m.shark);window.RAFT_DEATH_UI?.syncServerDrops(m.deaths||[]);window.RAFT_ITEM_DROPS?.sync(m.itemDrops||[]);if(!serverInventoryReady)send({t:'P',me:pers()});return}
  const d=saveData();if(m.me)Object.assign(d,m.me);if(m.w)Object.assign(d,m.w);if(m.s)d.story=m.s;
@@ -1900,18 +2111,30 @@ function mk(ty){
  g.userData.mobType=ty;return g
 }
 const W3=new T.Vector3();
-const faunaAudioObserver=window.RAFT_AMBIENT_AUDIO_CORE?.createFaunaEventObserver?.()||null;
+// F12.09: three bounded samples from the cached island heightfield approximate
+// ridge obstruction along a fauna-to-listener path. No mesh raycast or terrainSample geology work.
+function sampleFaunaAcousticTerrainPath(index,listenerX,listenerZ,sourceX,sourceZ,listenerY,sourceY){
+ try{
+  if(!Number.isSafeInteger(index)||![listenerX,listenerZ,sourceX,sourceZ,listenerY,sourceY].every(Number.isFinite)||!IWC?.terrainHeight)return null;
+  const dx=sourceX-listenerX,dz=sourceZ-listenerZ,distance=Math.hypot(dx,dz);if(distance<6||distance>54)return null;
+  const samples=[];for(const t of[.26,.5,.74]){const x=listenerX+dx*t,z=listenerZ+dz*t,terrainY=IWC.terrainHeight(index,x,z);if(!Number.isFinite(terrainY))return null;samples.push(Object.freeze({t,terrainY}))}
+  return Object.freeze({distance,listenerY,sourceY,samples:Object.freeze(samples)});
+ }catch(_){return null}
+}
+const faunaAudioObserver=window.RAFT_AMBIENT_AUDIO_CORE?.createFaunaEventObserver?.()||null;let faunaCanopyAudioSampleAt=-Infinity;
 window.MON={
  sync(m){if(m.i!==isl||!Number.isSafeInteger(m.i)||m.i<0||!window.ISX)return;seen=Date.now();const runtimeIsland=window.RAFT_GET_ISLAND?.(m.i);if(!runtimeIsland?.g)return;const par=runtimeIsland.g,px=P.p.x-par.position.x,pz=P.p.z-par.position.z,faunaRows=Array.isArray(m.m)?m.m:[],faunaGroupCounts=Object.create(null),faunaNearest=Object.create(null);for(const row of faunaRows)if(Array.isArray(row)&&row[4]>0)faunaGroupCounts[row[1]]=(faunaGroupCounts[row[1]]||0)+1;
+  const faunaCanopySampleNow=performance.now(),faunaCanopySampleDue=faunaCanopySampleNow-faunaCanopyAudioSampleAt>=360;let faunaCanopyAudioBudget=faunaCanopySampleDue?8:0;if(faunaCanopySampleDue)faunaCanopyAudioSampleAt=faunaCanopySampleNow;
   for(const a of faunaRows){let o=MN[a[0]];if(!o)o=MN[a[0]]={g:null,ty:a[1]};
    o.x=a[2];o.z=a[3];o.y=Number.isFinite(a[6])?a[6]:((mt[a[1]]||{}).height??1.6);o.ry=a[5];o.hp=a[4];
    const faunaWorldPosition={x:par.position.x+o.x,y:par.position.y+o.y,z:par.position.z+o.z},faunaDistance=Math.hypot(P.p.x-faunaWorldPosition.x,P.p.y-faunaWorldPosition.y,P.p.z-faunaWorldPosition.z),faunaMeta=mt[a[1]]||{};
    if(o.hp>0){const nearest=faunaNearest[a[1]];if(!nearest||faunaDistance<nearest.distance)faunaNearest[a[1]]={position:faunaWorldPosition,distance:faunaDistance,habitat:faunaMeta.habitat,activity:faunaMeta.activity,biome:runtimeIsland.biome};}
-   if(o.hp>0&&faunaDistance>2&&faunaDistance<48)window.RAFT_AMBIENT_AUDIO?.playFaunaCall?.({species:a[1],sourceId:'island:'+m.i+':mob:'+String(a[0]).slice(0,32),position:faunaWorldPosition,now:performance.now(),dayPhase:tod,activity:faunaMeta.activity,habitat:faunaMeta.habitat,style:faunaMeta.style,family:faunaMeta.family,biome:runtimeIsland.biome,biomes:faunaMeta.biomes,groupCount:faunaGroupCounts[a[1]]||1});
+   let sourceCanopyAudio=null;if(o.hp>0&&faunaDistance>2&&faunaDistance<48&&faunaCanopyAudioBudget>0){faunaCanopyAudioBudget--;const canopy=window.RAFT_ACOUSTIC_CANOPY?.sample?.(m.i,o.x,o.z,o.y)||null;const listenerEarY=P.p.y-par.position.y+1.42,sourceEarY=o.y+Math.max(.52,((mt[a[1]]||{}).height||1.6)*.62);const terrainProfile=sampleFaunaAcousticTerrainPath(m.i,px,pz,o.x,o.z,listenerEarY,sourceEarY);sourceCanopyAudio={...(canopy||{}),terrainProfile}}const nearestAudioSource=faunaNearest[a[1]];if(sourceCanopyAudio&&nearestAudioSource&&nearestAudioSource.position===faunaWorldPosition){nearestAudioSource.sourceCanopyCover=sourceCanopyAudio.cover;nearestAudioSource.sourceZone=sourceCanopyAudio.zone;nearestAudioSource.terrainProfile=sourceCanopyAudio.terrainProfile}
+   if(o.hp>0&&faunaDistance>2&&faunaDistance<48)window.RAFT_AMBIENT_AUDIO?.playFaunaCall?.({species:a[1],sourceId:'island:'+m.i+':mob:'+String(a[0]).slice(0,32),position:faunaWorldPosition,now:performance.now(),dayPhase:tod,activity:faunaMeta.activity,habitat:faunaMeta.habitat,style:faunaMeta.style,family:faunaMeta.family,biome:runtimeIsland.biome,biomes:faunaMeta.biomes,groupCount:faunaGroupCounts[a[1]]||1,sourceCanopyCover:sourceCanopyAudio?.cover,sourceZone:sourceCanopyAudio?.zone,terrainProfile:sourceCanopyAudio?.terrainProfile});
    const near=Math.hypot(px-o.x,pz-o.z)<=MON_RENDER_DISTANCE;
    if(near&&!o.g){o.g=mk(a[1]);par.add(o.g);o.g.position.set(a[2],o.y,a[3]);o.g.rotation.y=a[5]}
    if(o.g){o.g.visible=o.hp>0&&near;o.g.userData.h.scale.x=1.2*Math.max(.02,o.hp/((mt[a[1]]||{}).hp||1))}}
-  if(faunaAudioObserver){const event=faunaAudioObserver.observe({island:m.i,counts:faunaGroupCounts,nearest:faunaNearest,period:tod>=.25&&tod<.75?'day':'night',now:performance.now()});if(event)window.RAFT_AMBIENT_AUDIO?.playEcosystemEvent?.(event)}
+  if(faunaAudioObserver){const event=faunaAudioObserver.observe({island:m.i,counts:faunaGroupCounts,nearest:faunaNearest,period:tod>=.25&&tod<.75?'day':'night',now:performance.now()});if(event){const sourceMeta=faunaNearest[event.species]||{};window.RAFT_AMBIENT_AUDIO?.playEcosystemEvent?.({...event,sourceCanopyCover:sourceMeta.sourceCanopyCover,sourceZone:sourceMeta.sourceZone,terrainProfile:sourceMeta.terrainProfile})}}
  },
  melee(p,dir,rg,dmg,weapon){if(!joined||!Number.isSafeInteger(isl)||isl<0||!weapon)return false;let b=null,bd=1e9;
   for(const k in MN){const o=MN[k];if(o.hp<=0||!o.g||!o.g.visible)continue;o.g.getWorldPosition(W3);S.worldToLocal(W3);W3.y+=.6;const to=W3.clone().sub(p),d=to.length()-((mt[o.ty]||{}).sc||1)*.4;if(d<rg+1.3&&to.normalize().dot(dir)>.4&&d<bd){bd=d;b=k}}
@@ -1933,9 +2156,9 @@ function onm(e){let m;try{m=JSON.parse(e.data)}catch(_){return}window.VCM&&VCM(m
  case 'WP':break; // Kompatibilitas: server baru tidak lagi meminta persetujuan host.
  case 'WR':if(joined&&Number.isSafeInteger(m.rev)&&m.rev>=worldRev){worldRev=m.rev;applyServerInventory(m);if(m.w)applyWorld(m.w);toast(m.m||'Dunia disinkronkan ulang.')}break;
  case 'H':hostId=Number.isInteger(m.id)?m.id:0;break;
- case 'S':if(joined)applyStory(m.s);break;
+ case 'S':if(joined){if(window.RAFT_ISLAND_SHOWCASE?.isActive?.())window.RAFT_ISLAND_SHOWCASE.queueStory(m.s);else applyStory(m.s)}break;
  case 'AT':if(joined)window.RAFT_ADMIN_ROUTE?.setDockTarget(m.i);break;
- case 'AC':toast(m.m||'Command admin diproses.');break;
+ case 'AC':if(m.ok&&m.action==='test-start'){const result=window.RAFT_ISLAND_SHOWCASE?.start?.();toast(result?.ok?'Showcase /tes dimulai · 8 pulau acak / 20 detik.':(result?.message||m.m||'Showcase tidak dapat dimulai.'))}else if(m.ok&&m.action==='test-stop'){const stopped=window.RAFT_ISLAND_SHOWCASE?.stop?.('Showcase dihentikan melalui /tes stop.');toast(stopped?(m.m||'Showcase dihentikan.'):'Tidak ada showcase /tes yang sedang berjalan.')}else toast(m.m||'Command admin diproses.');break;
  case 'E':if(joined&&Number.isSafeInteger(m.i)&&Number.isInteger(m.c)){if(m.dynamic||m.i>=ST.length){proceduralCacheFlags[m.i+':'+m.c]=1;SG.pc=Object.assign(Object.create(null),proceduralCacheFlags)}else{const index=m.i*3+m.c;if(window.SGX)window.SGX.e[index]=1}const island=window.RAFT_GET_ISLAND?.(m.i),chest=island?.ch?.[m.c];if(chest){chest.m.userData.got=1;chest.m.userData.pending=0;chest.m.visible=false}if(window.CN&&window.CN.k===m.i&&window.CN.ci===m.c)window.CN=null;saveGame(true)}break;
  case 'VI':window.RAFT_VILLAGE_SYNC?.apply(m);break;
  case 'ED':if(joined){const chest=window.RAFT_GET_ISLAND?.(m.i)?.ch?.[m.c];if(chest)chest.m.userData.pending=0;toast(m.m||'Peti tidak dapat dibuka.')}break;
@@ -2077,6 +2300,16 @@ tr(()=>{const ck=document.createElement('div');ck.style.cssText=BX+'top:10px;lef
 /* 3) Pohon pulau: forest batching, terrain-aligned roots, individual server-authoritative harvesting. */
 tr(()=>{
  const TRS=[],ACTIVE_TREE_SHAKES=new Set(),TREE_CHUNK_STATES=[],treeHarvestState=Object.create(null),floraHarvestState=Object.create(null),attachedFoliageIds=new Set(),V=new T.Vector3(),UP=new T.Vector3(0,1,0),tm=new T.MeshStandardMaterial({color:0x76502f,roughness:.92}),FOLIAGE=window.RAFT_FOLIAGE_CORE,FOREST_ECOSYSTEM=window.RAFT_FOREST_ECOSYSTEM,TREE_RENDERER=window.RAFT_TREE_RENDERER,TREE_ASSET_API=window.RAFT_TREE_ASSET_FOREST,TREE_ASSET_FOREST=TREE_ASSET_API?.create?.({THREE:T,baseUrl:'./assets/tree-library/',treeRenderer:TREE_RENDERER});
+ const ACOUSTIC_CANOPY_CORE=window.RAFT_ACOUSTIC_CANOPY_CORE,ACOUSTIC_CANOPY_GRIDS=new Map();
+ function buildAcousticCanopyGrid(island){
+  const rows=TRS.filter(tree=>tree.island===island),sampler=ACOUSTIC_CANOPY_CORE?.createSampler?.(rows,{cellSize:18,searchRadius:18});
+  if(!sampler)return 0;
+  ACOUSTIC_CANOPY_GRIDS.set(island,{sampler,count:rows.length});
+  if(ACOUSTIC_CANOPY_GRIDS.size>24)ACOUSTIC_CANOPY_GRIDS.delete(ACOUSTIC_CANOPY_GRIDS.keys().next().value);
+  return rows.length;
+ }
+ function sampleAcousticCanopy(island,x,z,playerY){return ACOUSTIC_CANOPY_GRIDS.get(Number(island))?.sampler?.sample?.(x,z,playerY)||null}
+ window.RAFT_ACOUSTIC_CANOPY=Object.freeze({sample:sampleAcousticCanopy,stats:()=>Object.freeze({islands:ACOUSTIC_CANOPY_GRIDS.size,trees:Array.from(ACOUSTIC_CANOPY_GRIDS.values()).reduce((sum,row)=>sum+row.count,0)})});
  if(!FOLIAGE)throw new Error('foliage-core.js belum dimuat');if(!TREE_RENDERER)throw new Error('tree.js belum dimuat');
  const makeGeometry=(positions,indices,colors,uvs)=>{const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));if(colors)geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));if(uvs&&uvs.length===positions.length/3*2)geo.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));geo.setIndex(indices);geo.computeVertexNormals();geo.computeBoundingSphere();return geo};
  const matCache=new Map(),foliageMaterial=(hex,vertexColors=false)=>{const key=hex+':'+(vertexColors?1:0);if(!matCache.has(key)){const material=new T.MeshStandardMaterial({color:hex,roughness:.82,side:T.DoubleSide,vertexColors});material.emissive.setHex(0x102408);material.emissiveIntensity=.13;matCache.set(key,material)}return matCache.get(key)};
@@ -2195,6 +2428,9 @@ tr(()=>{
    if(batch.leaves.instanceColor)batch.leaves.instanceColor.needsUpdate=true;
    for(const mesh of Object.values(batch)){mesh.instanceMatrix.needsUpdate=true;mesh.frustumCulled=false;chunk.group.add(mesh)}
   }
+  // F12.05: compact per-island spatial bins reuse the actual tree layout for local canopy acoustics.
+  // The grid stores tree references, so server-authoritative harvesting immediately changes cover via tree.hp.
+  buildAcousticCanopyGrid(k);
   // Load only the model variants selected by this island's deterministic tree layout.
   // The existing procedural batches remain visible until every referenced GLB is ready.
   if(TREE_ASSET_FOREST){

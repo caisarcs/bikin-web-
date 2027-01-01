@@ -8,10 +8,10 @@ const startup = fs.readFileSync(path.join(root, 'js/startup-auth.js'), 'utf8');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const raft = fs.readFileSync(path.join(root, 'js/raft.js'), 'utf8');
 
-assert.ok(startup.includes('./js/ambient-audio-core.js?v=f1204-wildlife-ecosystem-acoustic-events'));
+assert.ok(startup.includes('./js/ambient-audio-core.js?v=f1208-acoustic-occlusion-dynamics-moving-source-attenuation'));
 assert.match(startup, /f1199=spatial-ambient-audio&f1200=gameplay-audio-cues&f1201=audio-mixing-surface-refinement&f1202=acoustic-propagation-biome-signatures/);
 assert.match(html, /f1199=spatial-ambient-audio&f1200=gameplay-audio-cues&f1201=audio-mixing-surface-refinement&f1202=acoustic-propagation-biome-signatures/);
-assert.ok(startup.indexOf('./js/ambient-audio-core.js?v=f1204-wildlife-ecosystem-acoustic-events') < startup.indexOf('./js/raft.js?v='));
+assert.ok(startup.indexOf('./js/ambient-audio-core.js?v=f1208-acoustic-occlusion-dynamics-moving-source-attenuation') < startup.indexOf('./js/raft.js?v='));
 for (const token of [
   "playCue?.('hook_cast'", "playCue?.('hook_splash'", "'hook_pickup':'hook_reel'",
   "playCue('water_entry'", "playCue('swim'", "'footstep_'+surface", "playCue('boat_creak'", "playFaunaCall?.({species:a[1]"
