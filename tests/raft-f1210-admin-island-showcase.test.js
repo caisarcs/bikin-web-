@@ -68,9 +68,14 @@ assert.match(client, /case 'AC':if\(m\.ok&&m\.action==='test-start'/);
 assert.match(client, /window\.RAFT_ISLAND_SHOWCASE\.queueStory\(m\.s\)/);
 assert.match(client, /const showcaseRunning=window\.RAFT_ISLAND_SHOWCASE\?\.isActive\?\.\(\)===true/);
 assert.match(client, /q\.g\.visible=false/);
+assert.match(client, /RAFT_TREE_SHOWCASE=Object\.freeze/ , 'showcase exposes a scoped tree-visibility override');
+assert.match(client, /showcaseTreeIslands\.has\(state\.island\)/, 'tree chunk LOD bypasses frustum culling for the selected showcase island');
+assert.match(client, /setIslandVisible\?\.\(current\.q\.index,true\)/, 'the current island enables its tree chunks during orbit');
+assert.match(client, /RAFT_TREE_SHOWCASE\?\.clear\?\.\(\)/, 'tree visibility override is cleared when showcase restores gameplay');
+
 assert.ok(startup.indexOf("'./js/raft-admin-core.js?v=f1210-admin-test-commands'") < startup.indexOf("'./js/raft.js?v="));
 assert.ok(startup.indexOf("'./js/raft-island-test-core.js?v=f1210-admin-island-showcase'") < startup.indexOf("'./js/raft.js?v="));
-assert.match(startup, /f1210=admin-island-showcase-diagnostics/);
-assert.match(html, /f1210=admin-island-showcase-diagnostics/);
+assert.match(startup, /f1211=admin-island-showcase-vegetation-lod-fix/);
+assert.match(html, /f1211=admin-island-showcase-vegetation-lod-fix/);
 assert.match(packageJson.scripts.test, /raft-f1210-admin-island-showcase\.test\.js/);
 console.log('raft-f1210-admin-island-showcase: PASS (8 unique islands, 20s/2.5s per island orbit, direct admin command parsing, server admin gating, restore, ambient scope, hook-rope diagnostics)');

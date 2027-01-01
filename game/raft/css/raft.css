@@ -293,3 +293,37 @@ button:disabled{opacity:.4}
 .raft-auth-hint{margin:0;color:#9abac4;font-size:11px;text-align:center}
 #raftAuthForm [hidden]{display:none!important}
 @media(max-width:480px){.raft-auth-card{border-radius:18px;padding:21px 17px}.raft-auth-mark{font-size:42px}}
+
+/* F12.13: login tidak terpotong + desain baru login & loading */
+#raftAuthGate,.raft-shader-loading{background:radial-gradient(circle at 12% 52%,#ffd89a 0 34px,#ffb36655 35px,transparent 150px),linear-gradient(#0b2a45,#315a74 34%,#e8955a 52%,#12606e 52.3%,#06222e);color:#f4efe4}
+#raftAuthGate::after,.raft-shader-loading::after{content:"";position:fixed;left:0;right:0;bottom:0;height:22vh;pointer-events:none;background:radial-gradient(circle at 50% 0,transparent 20px,#06222ecc 21px) 0 0/56px 100%;animation:raftWave 5s linear infinite}
+@keyframes raftWave{to{background-position-x:56px}}
+#raftAuthGate{flex-direction:column;align-items:center;justify-content:flex-start;touch-action:pan-y;padding-left:calc(14px + env(safe-area-inset-left,0px));padding-right:calc(14px + env(safe-area-inset-right,0px))}
+.raft-auth-card{position:relative;z-index:1;flex-shrink:0;margin:auto 0;padding:22px;border:0;border-radius:18px;background:#082a37f2}
+.raft-auth-card::before{content:"";display:block;height:12px;margin:-22px -22px 14px;border-radius:18px 18px 0 0;background:repeating-linear-gradient(90deg,#b07a46 0 38px,#6e4326 38px 42px)}
+.raft-auth-eyebrow{color:#ffc27d;font-size:12px;letter-spacing:0}
+.raft-auth-status.is-error{min-height:0;padding:8px 10px;border-radius:9px;background:#7a2e2a;color:#fff}
+#raftAuthSubmit{background:#f2a65a;color:#24140a}
+#raftAuthForm .raft-auth-show{display:flex;align-items:center;gap:8px;min-height:32px;cursor:pointer}
+#raftAuthForm .raft-auth-show input{width:18px;height:18px;min-height:0;margin:0;accent-color:#f2a65a}
+@media(orientation:landscape) and (max-height:560px){
+ #raftAuthGate{padding-top:10px;padding-bottom:10px}
+ .raft-auth-card{width:min(700px,100%);display:grid;grid-template-columns:1fr 1.3fr;grid-template-rows:auto auto auto auto 1fr;column-gap:22px;padding:18px}
+ .raft-auth-card::before{grid-column:1/-1;margin:-18px -18px 12px}
+ .raft-auth-card>*{grid-column:1}
+ #raftAuthForm{grid-column:2;grid-row:2/6;gap:7px}
+ #raftAuthForm input,#raftAuthForm button{min-height:40px;padding-top:7px;padding-bottom:7px}
+}
+.raft-shader-loading-card{position:relative;z-index:1;width:min(560px,100%);padding:0;border:0;background:none;box-shadow:none;text-shadow:0 2px 8px #000c}
+.raft-shader-loading-kicker{color:#ffd9ab;font-size:13px;letter-spacing:0}
+.raft-shader-loading-track{position:relative;height:6px;margin:56px 42px 0;overflow:visible;border:0;background:#f4efe440}
+.raft-shader-loading-track::after{content:"🏝️";position:absolute;right:-40px;bottom:-6px;font-size:34px}
+.raft-shader-loading-track span{position:relative;background:#bfe9e4}
+.raft-shader-loading-track span::before,.raft-shader-loading-track span::after{content:"";position:absolute;animation:raftBob 1.6s ease-in-out infinite alternate}
+.raft-shader-loading-track span::before{right:-16px;bottom:15px;width:26px;height:32px;background:#f4efe4;clip-path:polygon(0 0,100% 85%,0 100%)}
+.raft-shader-loading-track span::after{right:-24px;bottom:2px;width:48px;height:12px;border-radius:6px;background:repeating-linear-gradient(90deg,#b07a46 0 10px,#6e4326 10px 12px)}
+@keyframes raftBob{to{transform:translateY(-4px) rotate(3deg)}}
+.raft-shader-loading-meta{margin:16px 0 0;color:#e3f1f4;font-size:12px;letter-spacing:0}
+.raft-shader-loading-meta b{font-size:24px}
+@media(max-height:420px){.raft-shader-loading-status{min-height:0;margin:8px 0}.raft-shader-loading-track{margin-top:48px}}
+@media(prefers-reduced-motion:reduce){#raftAuthGate::after,.raft-shader-loading::after,.raft-shader-loading-track span::before,.raft-shader-loading-track span::after{animation:none}}

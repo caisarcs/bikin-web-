@@ -22,6 +22,15 @@
 
 ## 2. Baseline dan rilis terakhir
 
+### F12.11 — Admin Island Showcase Vegetation LOD Fix (rilis aktif)
+
+- **Baseline:** F12.10 — Admin Island Showcase & Diagnostics, dari ZIP lengkap yang diunggah pengguna.
+- **Perubahan inti:** showcase kini memberi override khusus pada tree-chunk LOD untuk pulau yang sedang ditampilkan, agar kanopi pohon tidak terbuang oleh frustum culling kamera orbit tinggi. Override hanya berlaku pada pulau aktif dan dibersihkan saat stop/restore.
+- **Cache:** token `f1211` diterapkan pada HTML/bootstrap/runtime.
+- **Validasi:** 6 tes fokus vegetasi/showcase lulus; `node --check` untuk `raft.js` dan `startup-auth.js` lulus; ZIP CRC lulus; 1.118 file baseline dipertahankan, 0 hilang, 0 baru, 5 berubah. `data/`, `backup/`, dan `public/` byte-identik.
+- **Batas:** belum dilakukan pemeriksaan visual browser atau perangkat fisik; keberhasilan tampilan vegetasi harus dikonfirmasi setelah ZIP dipasang.
+
+
 ### Baseline sebelum audit
 
 - **Rilis:** F11.77 — Cave Immersion & Mining Polish.
@@ -128,7 +137,20 @@
 - **Batas validasi:** belum dilakukan browser visual QA/screenshot, benchmark FPS/GPU fisik pada Mali-G615, pengukuran termal/baterai, atau multiplayer lintas perangkat fisik.
 - **Langkah berikutnya:** F11.84 — Biome Architecture.
 
+### F12.11 — Admin Island Showcase Vegetation LOD Fix
+
+- **Status tahap:** SELESAI (kode dan regresi otomatis); validasi visual browser/perangkat masih menunggu.
+- **Baseline:** arsip F12.10 yang diunggah pengguna; seluruh perubahan dibuat secara incremental.
+- **Temuan:** renderer pohon menggunakan chunk LOD yang awalnya tersembunyi dan hanya dibuka oleh pemeriksaan jarak/frustum. Kamera showcase mengorbit tinggi/jauh sehingga chunk pohon pulau terpilih dapat tetap ter-culled walaupun root pulau sudah terlihat. Akibatnya showcase dapat memperlihatkan terrain tanpa kanopi pohon.
+- **Perbaikan:** menambahkan override LOD yang hanya aktif untuk ID pulau yang sedang dipamerkan. Chunk pohon pulau itu dipaksa terlihat pada mode showcase dengan profil kanopi low-detail, sementara pulau lain tetap mengikuti LOD normal. Override dibersihkan saat showcase berhenti/selesai dan state gameplay dipulihkan.
+- **Vegetasi lain:** flora/ground-cover tetap berada di root pulau dan mengikuti visibilitas root; tidak dibuat ulang atau mengubah layout/seed/save. Perbaikan ini secara khusus mengatasi jalur chunk pohon yang di-culled.
+- **Cache:** token runtime diperbarui ke F12.11 agar browser tidak memakai `raft.js` lama.
+- **Tes:** regresi F12.10 diperluas untuk memastikan override LOD dipasang pada pulau aktif dan dibersihkan saat restore; sintaks dan tes fokus dijalankan.
+- **Batas validasi:** belum ada screenshot atau pengamatan browser/HP setelah pemasangan. Jika flora/ground-cover masih tidak terlihat, perlu log render stats dan pemeriksaan browser lanjutan; tidak mengklaim visual sudah terverifikasi.
+
 ### Riwayat rilis terdekat yang sudah selesai
+- **F12.10 — Admin Island Showcase & Diagnostics:** command admin `/tes`, 8 pulau acak selama 20 detik, panel diagnostik, dan pemeriksaan tali kail.
+- **F12.11 — Admin Island Showcase Vegetation LOD Fix:** override tree-chunk LOD untuk memastikan kanopi pohon pulau terpilih terlihat selama showcase; override dibersihkan saat pemulihan.
 
 - **F11.75 — Mali GPU Optimization & Benchmark Instrumentation:** profil konservatif Mali, adaptive resolution berbasis GPU time, dan instrumentasi benchmark/diagnostik.
 - **F11.75.1 — Vessel Scope Fix:** memperbaiki scope helper koordinat kapal yang menyebabkan `ReferenceError`.
@@ -1621,3 +1643,43 @@ Status per 1 Januari 2027. Fondasi yang sudah ditemukan tidak otomatis berarti t
 **Baseline terbaru:** F12.10 — Admin Island Showcase & In-Game Diagnostics.
 
 **Tahap berikutnya:** F13.00 — Island Visual Foundation Audit. Fokus: audit visual pulau menyeluruh sebelum implementasi detail terrain, pantai, vegetasi, tebing/batu, laut, bawah air, dan optimasi Mali.
+
+## F12.12 — Flora Bootstrap Isolation & Diagnostic Recovery
+
+**Status: IMPLEMENTASI DAN REGRESI TERARAH SELESAI — incremental dari arsip F12.11 yang diberikan pengguna.**
+
+### Temuan F12.11
+
+- Pemeriksaan `/tes` menandai `Flora & panen` sebagai WARNING ketika `window.RAFT_FLORA` belum dibuat.
+- Dalam bootstrap runtime F11/F12, pembuatan flora berada di dalam callback inisialisasi yang sama dengan sistem pohon. Sebelumnya callback melempar exception fatal jika `window.RAFT.treeShakeCore.update` tidak tersedia. Exception tersebut menghentikan sisa callback sebelum `FLORA` dan `window.RAFT_FLORA` dibuat.
+- Kondisi tersebut merupakan jalur kegagalan yang cukup untuk menjelaskan warning; belum ada console trace browser dari perangkat pengguna untuk memastikan apakah modul tree-shake memang penyebab runtime pada sesi tersebut.
+
+### Perbaikan
+
+- Ketergantungan animasi jatuh pohon diperlakukan sebagai fitur opsional, bukan syarat bootstrap seluruh flora/harvest.
+- Jika `treeShakeCore.updateOne` tersedia, animasi tetap berjalan seperti sebelumnya.
+- Jika modul animasi tidak tersedia, runtime mencatat warning khusus dan menonaktifkan hanya daftar animasi pohon yang sedang aktif; bootstrap berlanjut sehingga flora dan API panen tetap dapat diinisialisasi.
+- Cache token `raft.js` diperbarui dengan marker F12.12 pada bootstrap dan URL runtime untuk mencegah browser memakai bundle lama.
+- Ditambahkan regresi `tests/raft-f1212-flora-bootstrap-isolation.test.js` untuk memastikan guard opsional tidak melempar exception sebelum pembuatan flora dan API publik.
+- Tes startup-auth yang sebelumnya masih mengunci marker F12.10 diperbarui agar menerima marker F12.11/F12.12 dan tetap memeriksa urutan Three.js serta pemuatan modul.
+
+### Pengujian dan batas verifikasi
+
+- Tes F12.12 flora bootstrap isolation: PASS.
+- Tes F12.10 admin island showcase: PASS (8 pulau unik, 20 detik, parser admin, restore, diagnostik tali kail).
+- Tes F11.93 plants/grass/ground cover: PASS (2.479 instance dekoratif normal, 884 coarse, 19 spesies, 14 habitat; slot pohon/flora stabil).
+- Tes F11.94 tree interaction/harvesting: PASS.
+- Tes tree-shake core: PASS.
+- Tes startup-auth gate: PASS setelah ekspektasi cache marker lama diperbarui.
+- Tes lain yang tidak dijalankan pada batch terarah ini tidak diklaim lulus. Belum ada browser visual/manual QA atau konfirmasi bahwa warning hilang pada server/perangkat pengguna.
+- Jika warning tetap muncul setelah deployment dan hard refresh, diperlukan log console pertama sebelum pesan `Runtime flora belum siap` untuk menemukan exception lain di callback bootstrap.
+
+### Preservasi dan rilis
+
+- Baseline arsip F12.11: 1.118 file. F12.12 menambahkan satu file tes dan mempertahankan file baseline; file runtime, bootstrap, HTML, package manifest, tes startup-auth, dan `PROJECT_STATUS.md` diperbarui.
+- `package-lock.json`, save, backup, data, node_modules, dan halaman publik tidak disentuh oleh perubahan F12.12.
+- Tetap menggunakan satu tracker status proyek: `PROJECT_STATUS.md`.
+
+**Baseline terbaru:** F12.12 — Flora Bootstrap Isolation & Diagnostic Recovery.
+
+**Langkah berikutnya:** pasang F12.12, lakukan hard refresh, lalu jalankan `/tes`. Pastikan `Flora & panen` menunjukkan PASS dan jumlah tanaman runtime bukan nol. Jika masih WARNING, ambil console error pertama sebelum warning tersebut.

@@ -84,8 +84,8 @@
     './js/vessel-attachment-core.js?v=f1170-server-authoritative-vessel-attachments',
     './js/vessel-session-recovery-core.js?v=f1173-session-recovery',
     './js/vessel-visual-core.js?v=f1168-directional-vessel-visuals',
-    './js/raft-admin-core.js?v=f1210-admin-test-commands',
-    './js/raft-island-test-core.js?v=f1210-admin-island-showcase',
+    './js/raft-admin-core.js?v=f1211-admin-test-commands-vegetation',
+    './js/raft-island-test-core.js?v=f1211-admin-island-showcase-vegetation-lod-fix',
     './js/hazard-core.js',
     './js/world-state-core.js',
     './js/player-state-core.js',
@@ -106,12 +106,12 @@
     './js/environmental-events-core.js?v=f1198-ambient-events',
     './js/ambient-audio-core.js?v=f1208-acoustic-occlusion-dynamics-moving-source-attenuation&f1209=acoustic-source-direction-terrain-edge-diffraction',
     './js/acoustic-canopy-core.js?v=f1205-wildlife-habitat-acoustic-zones',
-    './js/raft.js?v=f1181-terrain-heightfield-geology-runtime&f1182=coastline-beach-formation&f1183=island-geological-layers&f1184=biome-architecture&f1185=tropical-island-biome&f1186=dense-jungle-biome&f1187=mountain-rocky-biome&f1188=mangrove-swamp-biome&f1189=volcanic-island-biome&f1190=mysterious-rare-island-biome&f1191=biome-blending-transition&f1192=tree-generation-system&f1193=plants-grass-ground-cover&f1194=tree-interaction-harvesting&f1194.1=tree-chunk-render-tuning&f1194.2=climate-rope-hotfix&f1195=resource-node-system&f1195.1=world-space-hook-rope&f1196=resource-distribution-rarity&f1197=environmental-objects-props&f1198=ambient-events' + '&f1199=spatial-ambient-audio&f1200=gameplay-audio-cues&f1201=audio-mixing-surface-refinement&f1202=acoustic-propagation-biome-signatures&f1203=spatial-wildlife-audio-behaviour&f1204=wildlife-ecosystem-acoustic-events&f1205=wildlife-habitat-acoustic-zones&f1206=acoustic-zone-transitions&f1207=acoustic-event-crossfades-doppler&f1208=acoustic-occlusion-dynamics-moving-source-attenuation&f1209=acoustic-source-direction-terrain-edge-diffraction&f1210=admin-island-showcase-diagnostics',
+    './js/raft.js?v=f1181-terrain-heightfield-geology-runtime&f1182=coastline-beach-formation&f1183=island-geological-layers&f1184=biome-architecture&f1185=tropical-island-biome&f1186=dense-jungle-biome&f1187=mountain-rocky-biome&f1188=mangrove-swamp-biome&f1189=volcanic-island-biome&f1190=mysterious-rare-island-biome&f1191=biome-blending-transition&f1192=tree-generation-system&f1193=plants-grass-ground-cover&f1194=tree-interaction-harvesting&f1194.1=tree-chunk-render-tuning&f1194.2=climate-rope-hotfix&f1195=resource-node-system&f1195.1=world-space-hook-rope&f1196=resource-distribution-rarity&f1197=environmental-objects-props&f1198=ambient-events' + '&f1199=spatial-ambient-audio&f1200=gameplay-audio-cues&f1201=audio-mixing-surface-refinement&f1202=acoustic-propagation-biome-signatures&f1203=spatial-wildlife-audio-behaviour&f1204=wildlife-ecosystem-acoustic-events&f1205=wildlife-habitat-acoustic-zones&f1206=acoustic-zone-transitions&f1207=acoustic-event-crossfades-doppler&f1208=acoustic-occlusion-dynamics-moving-source-attenuation&f1209=acoustic-source-direction-terrain-edge-diffraction&f1211=admin-island-showcase-vegetation-lod-fix&f1212=flora-bootstrap-isolation',
     './js/death-core.js?v=f1170-vessel-death-crate-frame',
     './js/f10.2-world.js?v=f1170-vessel-death-crate-frame'
   ];
 
-  function say(message) { if (status) status.textContent = String(message || ''); }
+  function say(message) { if (status) { status.classList.remove('is-error'); status.textContent = String(message || ''); } }
   function setLoadingProgress(value, message, titleText) {
     const amount = Math.max(0, Math.min(100, Math.round(value)));
     if (loading) { loading.hidden = false; loading.classList.remove('is-failed', 'is-ready'); }
@@ -339,12 +339,17 @@
       await bootGame();
     } catch (error) {
       say(error && error.message ? error.message : 'Autentikasi gagal. Coba lagi.');
+      status.classList.add('is-error');
       setBusy(false);
     }
   });
 
   toggle.addEventListener('click', () => setMode(mode === 'register' ? 'login' : 'register'));
   retry.addEventListener('click', () => { if (typeof retryAction === 'function') retryAction(); });
+  const showPassword = byId('raftAuthShow');
+  if (showPassword) showPassword.addEventListener('change', event => {
+    [password, oldPassword, confirmPassword].forEach(input => { input.type = event.target.checked ? 'text' : 'password'; });
+  });
   setMode('login');
   inspectSession();
 })();

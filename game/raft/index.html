@@ -2,13 +2,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;800&family=Special+Elite&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script>window.RAFT_REQUIRE_ONLINE=true;</script>
-<link rel="stylesheet" href="./css/raft.css">
+<link rel="stylesheet" href="./css/raft.css?ui=f1213">
     <link rel="stylesheet" href="/assets/css/fullscreen.css">
 </head><body>
 <div id="raftAuthGate" role="dialog" aria-modal="true" aria-labelledby="raftAuthTitle">
   <section class="raft-auth-card">
     <div class="raft-auth-mark" aria-hidden="true">🛶</div>
-    <div class="raft-auth-eyebrow">RAFT SURVIVAL · MULTIPLAYER</div>
+    <div class="raft-auth-eyebrow">Raft Survival Multiplayer</div>
     <h1 id="raftAuthTitle">Masuk ke Dunia Raft</h1>
     <p id="raftAuthStatus" class="raft-auth-status" role="status" aria-live="polite">Memeriksa sesi akun…</p>
     <form id="raftAuthForm" novalidate>
@@ -16,6 +16,7 @@
       <label id="raftAuthOldWrap" hidden><span>Password saat ini</span><input id="raftAuthOld" name="oldPassword" type="password" maxlength="128" autocomplete="current-password" placeholder="Password saat ini"></label>
       <label id="raftAuthPassWrap"><span id="raftAuthPassLabel">Password</span><input id="raftAuthPass" name="password" type="password" maxlength="128" autocomplete="current-password" placeholder="Password"></label>
       <label id="raftAuthConfirmWrap" hidden><span>Ulangi password baru</span><input id="raftAuthConfirm" name="confirmPassword" type="password" maxlength="128" autocomplete="new-password" placeholder="Konfirmasi password"></label>
+      <label class="raft-auth-show"><input id="raftAuthShow" type="checkbox"><span>Tampilkan password</span></label>
       <p id="raftAuthHint" class="raft-auth-hint">Gunakan akun yang sudah terdaftar.</p>
       <button id="raftAuthSubmit" type="submit">Masuk</button>
       <button id="raftAuthToggle" type="button" class="raft-auth-toggle">Belum punya akun? Daftar</button>
@@ -25,11 +26,11 @@
 </div>
 <div id="raftShaderLoading" class="raft-shader-loading" hidden role="status" aria-live="polite" aria-label="Memuat geometri, tekstur GPU, shader, dan frame pemanasan Raft">
   <div class="raft-shader-loading-card">
-    <div class="raft-shader-loading-kicker">RAFT SURVIVAL · THREE.JS R128</div>
+    <div class="raft-shader-loading-kicker">Raft Survival</div>
     <div id="raftShaderLoadTitle" class="raft-shader-loading-title">Memuat Seluruh Dunia</div>
     <div id="raftShaderLoadStatus" class="raft-shader-loading-status">Menyiapkan aset dunia, tekstur, dan shader…</div>
     <div class="raft-shader-loading-track"><span id="raftShaderLoadBar"></span></div>
-    <div class="raft-shader-loading-meta"><span>GEOMETRI · TEKSTUR GPU · SHADER</span><b id="raftShaderLoadPercent">0%</b></div>
+    <div class="raft-shader-loading-meta"><span>Berlayar menuju duniamu</span><b id="raftShaderLoadPercent">0%</b></div>
     <button id="raftShaderRetry" type="button" hidden>Coba Lagi</button>
   </div>
 </div>
@@ -62,5 +63,5 @@
 <div id="mfb"><div id="mft"></div><div id="mfh"><span id="mcf">KONFIRMASI <b class="gb">A</b> ATAU <b class="kb">⏎</b></span><span>/</span><span id="mbk">KEMBALI <b class="gb b">B</b> ATAU <b class="kb">ESC</b></span></div></div></div></div>
 
 <script src="/assets/js/fullscreen.js" defer></script>
-<script src="./js/startup-auth.js?v=f1181-terrain-heightfield-geology&f1182=coastline-beach-formation&f1183=island-geological-layers&f1184=biome-architecture&f1185=tropical-island-biome&f1186=dense-jungle-biome&f1187=mountain-rocky-biome&f1188=mangrove-swamp-biome&f1189=volcanic-island-biome&f1190=mysterious-rare-island-biome&f1191=biome-blending-transition&f1192=tree-generation-system&f1193=plants-grass-ground-cover&f1194=tree-interaction-harvesting&f1194.1=tree-chunk-render-tuning&f1194.2=climate-rope-hotfix&f1195=resource-node-system&f1195.1=world-space-hook-rope&f1196=resource-distribution-rarity&f1197=environmental-objects-props&f1198=ambient-events&f1199=spatial-ambient-audio&f1200=gameplay-audio-cues&f1201=audio-mixing-surface-refinement&f1202=acoustic-propagation-biome-signatures&f1203=spatial-wildlife-audio-behaviour&f1204=wildlife-ecosystem-acoustic-events&f1205=wildlife-habitat-acoustic-zones&f1206=acoustic-zone-transitions&f1207=acoustic-event-crossfades-doppler&f1208=acoustic-occlusion-dynamics-moving-source-attenuation&f1209=acoustic-source-direction-terrain-edge-diffraction&f1210=admin-island-showcase-diagnostics" defer></script>
+<script src="./js/startup-auth.js?v=f1181-terrain-heightfield-geology&f1182=coastline-beach-formation&f1183=island-geological-layers&f1184=biome-architecture&f1185=tropical-island-biome&f1186=dense-jungle-biome&f1187=mountain-rocky-biome&f1188=mangrove-swamp-biome&f1189=volcanic-island-biome&f1190=mysterious-rare-island-biome&f1191=biome-blending-transition&f1192=tree-generation-system&f1193=plants-grass-ground-cover&f1194=tree-interaction-harvesting&f1194.1=tree-chunk-render-tuning&f1194.2=climate-rope-hotfix&f1195=resource-node-system&f1195.1=world-space-hook-rope&f1196=resource-distribution-rarity&f1197=environmental-objects-props&f1198=ambient-events&f1199=spatial-ambient-audio&f1200=gameplay-audio-cues&f1201=audio-mixing-surface-refinement&f1202=acoustic-propagation-biome-signatures&f1203=spatial-wildlife-audio-behaviour&f1204=wildlife-ecosystem-acoustic-events&f1205=wildlife-habitat-acoustic-zones&f1206=acoustic-zone-transitions&f1207=acoustic-event-crossfades-doppler&f1208=acoustic-occlusion-dynamics-moving-source-attenuation&f1209=acoustic-source-direction-terrain-edge-diffraction&f1211=admin-island-showcase-vegetation-lod-fix&f1212=flora-bootstrap-isolation&ui=f1213" defer></script>
 </body></html>
