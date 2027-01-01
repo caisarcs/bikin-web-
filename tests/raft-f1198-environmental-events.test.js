@@ -1,0 +1,16 @@
+'use strict';
+const assert=require('node:assert/strict');
+const THREE=require('../game/raft/assets/vendor/three.r128.min.js');
+const api=require('../game/raft/js/environmental-events-core.js');
+assert.equal(typeof api.create,'function');
+const scene=new THREE.Scene();
+const events=api.create(THREE,scene,{coarse:true,seed:1198});
+assert.ok(events);assert.equal(scene.children.length,1);assert.equal(scene.children[0].name,'raft-ambient-event-particles');
+const camera=new THREE.PerspectiveCamera();camera.position.set(2,3,4);
+let result=null;for(let i=0;i<2400;i++)result=events.update(camera,1/60,{night:i>1200,weather:i%500<100?'rain':'clear',enabled:true});
+assert.ok(result);assert.ok(Number.isFinite(result.elapsed));assert.equal(result.count,18);
+const points=scene.children[0];assert.equal(points.geometry.attributes.position.count,18);
+for(const value of points.geometry.attributes.position.array)assert.ok(Number.isFinite(value));
+const state=events.state();assert.ok(['idle','leaf','dust','firefly','spray'].includes(state.mode));
+events.dispose();assert.equal(scene.children.length,0);
+console.log('RAFT F11.98 environmental events tests passed');

@@ -29,7 +29,7 @@ function load(identity) {
 }
 
 const generated = Identity.generatedIdentity(makeCrypto(), createdAt);
-assert.equal(generated.version, 16, 'fresh worlds use cumulative identity v16');
+assert.equal(generated.version, 18, 'fresh worlds use cumulative identity v18');
 assert.equal(generated.biomeBlendVersion, 2, 'fresh worlds enable biome blending v2');
 assert.equal(Identity.isValidIdentity(generated), true);
 assert.equal(Identity.normalizeIdentity(generated).biomeBlendVersion, 2);
@@ -133,7 +133,7 @@ const html = fs.readFileSync(htmlPath, 'utf8');
 const renderer = fs.readFileSync(rendererPath, 'utf8');
 const pkg = JSON.parse(fs.readFileSync(packagePath, 'utf8'));
 assert.match(identitySource, /IDENTITY_KEYS_V13/);
-assert.match(identitySource, /version: 16, id, seed[\s\S]*rareVersion: 2, biomeBlendVersion: 2, treeVersion: 2, plantVersion: 2, treeInteractionVersion: 2/);
+assert.match(identitySource, /version: 18, id, seed[\s\S]*rareVersion: 2, biomeBlendVersion: 2, treeVersion: 2, plantVersion: 2, treeInteractionVersion: 2/);
 assert.match(startup, /identity\.version === 16[\s\S]*identity\.biomeBlendVersion === 2[\s\S]*identity\.plantVersion === 2/);
 assert.match(startup, /identity\.version >= 13 \? \{ biomeBlendVersion: 2 \} : \{\}/);
 assert.match(generatorSource, /const BIOME_BLEND_VERSION[\s\S]*configuredIdentity\.biomeBlendVersion === 2/);

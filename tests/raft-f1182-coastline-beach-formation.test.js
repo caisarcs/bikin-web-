@@ -29,7 +29,7 @@ assert.equal(Identity.normalizeIdentity(v3Id).coastVersion, undefined, 'F11.81 s
 const generated = Identity.generatedIdentity({ randomBytes(size) {
   return Buffer.from(size === 16 ? '1234567890abcdef1234567890abcdef' : '39a51f27', 'hex');
 } }, createdAt);
-assert.equal(generated.version, 16, 'new worlds preserve prior biome features and add F11.94 cumulative tree-interaction schema');
+assert.equal(generated.version, 18, 'new worlds carry cumulative identity v18 while preserving coastline feature gates');
 assert.equal(generated.jungleVersion, 2);
 assert.equal(generated.mountainVersion, 2);
 assert.equal(generated.shapeVersion, 2);
@@ -111,7 +111,7 @@ const identitySource = fs.readFileSync(path.join(root, 'game/raft/js/world-ident
 const startup = fs.readFileSync(startupPath, 'utf8');
 const html = fs.readFileSync(htmlPath, 'utf8');
 const renderer = fs.readFileSync(rendererPath, 'utf8');
-assert.match(identitySource, /version: 16, id, seed, shapeVersion: 2, terrainVersion: 2, coastVersion: 2, geologyVersion: 2, biomeVersion: 2, tropicalVersion: 2, jungleVersion: 2, mountainVersion: 2, swampVersion: 2, volcanoVersion: 2, rareVersion: 2, biomeBlendVersion: 2, treeVersion: 2, plantVersion: 2, treeInteractionVersion: 2/);
+assert.match(identitySource, /version: 18, id, seed, shapeVersion: 2, terrainVersion: 2, coastVersion: 2, geologyVersion: 2, biomeVersion: 2, tropicalVersion: 2, jungleVersion: 2, mountainVersion: 2, swampVersion: 2, volcanoVersion: 2, rareVersion: 2, biomeBlendVersion: 2, treeVersion: 2, plantVersion: 2, treeInteractionVersion: 2/);
 assert.match(startup, /identity\.version === 5 && identity\.shapeVersion === 2 && identity\.terrainVersion === 2 && identity\.coastVersion === 2 && identity\.geologyVersion === 2/);
 assert.match(startup, /f1182=coastline-beach-formation/);
 assert.match(html, /f1182=coastline-beach-formation/);

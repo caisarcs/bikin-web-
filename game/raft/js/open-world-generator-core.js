@@ -93,6 +93,28 @@
     && configuredIdentity.swampVersion === 2 && configuredIdentity.volcanoVersion === 2
     && configuredIdentity.rareVersion === 2 && configuredIdentity.biomeBlendVersion === 2
     && configuredIdentity.treeVersion === 2 && configuredIdentity.plantVersion === 2 ? 2 : 1;
+  // F11.96 changes only surface node distribution/reward tiers on fresh v17 worlds.
+  // Existing v1-v16 worlds keep their original resource layout and rewards.
+  const RESOURCE_DISTRIBUTION_VERSION = configuredIdentity && configuredIdentity.version >= 17
+    && configuredIdentity.shapeVersion === 2 && configuredIdentity.terrainVersion === 2
+    && configuredIdentity.coastVersion === 2 && configuredIdentity.geologyVersion === 2
+    && configuredIdentity.biomeVersion === 2 && configuredIdentity.tropicalVersion === 2
+    && configuredIdentity.jungleVersion === 2 && configuredIdentity.mountainVersion === 2
+    && configuredIdentity.swampVersion === 2 && configuredIdentity.volcanoVersion === 2
+    && configuredIdentity.rareVersion === 2 && configuredIdentity.biomeBlendVersion === 2
+    && configuredIdentity.treeVersion === 2 && configuredIdentity.plantVersion === 2
+    && configuredIdentity.treeInteractionVersion === 2 && configuredIdentity.resourceDistributionVersion === 2 ? 2 : 1;
+  // F11.97 decorates F11.96 v17 worlds without migrating their saved identity; v18 records the marker explicitly.
+  const ENVIRONMENTAL_PROPS_VERSION = configuredIdentity && configuredIdentity.version >= 17
+    && configuredIdentity.shapeVersion === 2 && configuredIdentity.terrainVersion === 2
+    && configuredIdentity.coastVersion === 2 && configuredIdentity.geologyVersion === 2
+    && configuredIdentity.biomeVersion === 2 && configuredIdentity.tropicalVersion === 2
+    && configuredIdentity.jungleVersion === 2 && configuredIdentity.mountainVersion === 2
+    && configuredIdentity.swampVersion === 2 && configuredIdentity.volcanoVersion === 2
+    && configuredIdentity.rareVersion === 2 && configuredIdentity.biomeBlendVersion === 2
+    && configuredIdentity.treeVersion === 2 && configuredIdentity.plantVersion === 2
+    && configuredIdentity.treeInteractionVersion === 2 && configuredIdentity.resourceDistributionVersion === 2
+    && (configuredIdentity.version < 18 || configuredIdentity.environmentalPropsVersion === 2) ? 2 : 1;
   const BEACH_VERSION = COAST_VERSION; 
   const WORLD_ID = configuredIdentity && typeof configuredIdentity.id === 'string' && /^[a-z0-9][a-z0-9-]{7,63}$/.test(configuredIdentity.id)
     ? configuredIdentity.id : 'legacy-default-5a17f8';
@@ -113,6 +135,7 @@
   const PLANT_GROUND_COVER_PROFILE_CACHE = new Map();
   const PLANT_GROUND_COVER_LAYOUT_CACHE = new Map();
   const PLANT_GROUND_COVER_SAMPLE_CACHE = new Map();
+  const ENVIRONMENTAL_PROPS_CACHE = new Map();
   const SHRUB_CACHE = new Map();
   const WATERWAY_CACHE = new Map();
   const NATURAL_LAKE_CACHE = new Map();
@@ -454,6 +477,8 @@
       ...(TREE_GENERATION_VERSION >= 2 ? { treeVersion: TREE_GENERATION_VERSION } : {}),
       ...(PLANT_GROUND_COVER_VERSION >= 2 ? { plantVersion: PLANT_GROUND_COVER_VERSION } : {}),
       ...(root.RAFT_WORLD_IDENTITY?.treeInteractionVersion === 2 ? { treeInteractionVersion: 2 } : {}),
+      ...(RESOURCE_DISTRIBUTION_VERSION >= 2 ? { resourceDistributionVersion: RESOURCE_DISTRIBUTION_VERSION } : {}),
+      ...(ENVIRONMENTAL_PROPS_VERSION >= 2 ? { environmentalPropsVersion: ENVIRONMENTAL_PROPS_VERSION } : {}),
       ...(VOLCANIC_VERSION >= 2 && volcanicProfile(index, seed)?.eligible ? { environmentBiome: 'volcanic' }
         : RARE_ISLAND_VERSION >= 2 && rareIslandProfile(index, seed)?.eligible ? { environmentBiome: 'mysterious', rarity: rareIslandProfile(index, seed).rarity, rareTheme: rareIslandProfile(index, seed).theme } : {}),
       worldLayer: island.worldLayer || (island.infinite ? 'procedural' : 'catalogue')
@@ -3146,6 +3171,148 @@
     return cacheSet(SHRUB_CACHE, key, Object.freeze(rows), 128);
   }
 
+  // F11.97: deterministic environment props are render-only and never enter harvesting/save state.
+  const ENVIRONMENTAL_PROP_POOLS = Object.freeze({
+    tropical: Object.freeze(['wood', 'shell', 'rubble']),
+    lush: Object.freeze(['wood', 'rubble']),
+    mangrove: Object.freeze(['wood', 'shell', 'rubble']),
+    coral: Object.freeze(['shell', 'wood', 'rubble']),
+    rocky: Object.freeze(['stone', 'rubble', 'wood']),
+    cold: Object.freeze(['ice', 'stone', 'wood']),
+    wreck: Object.freeze(['debris', 'wood', 'stone']),
+    urban: Object.freeze(['debris', 'stone']),
+    oasis: Object.freeze(['wood', 'stone', 'rubble']),
+    volcanic: Object.freeze(['stone', 'debris']),
+    mysterious: Object.freeze(['stone', 'debris'])
+  });
+  const ENVIRONMENTAL_PROP_TINTS = Object.freeze({
+    wood: Object.freeze({ tropical: 0x79563a, lush: 0x624833, mangrove: 0x594332, coral: 0x98734d, cold: 0x76624f, wreck: 0x74553d, oasis: 0x8a6b43, volcanic: 0x4f4038 }),
+    shell: Object.freeze({ tropical: 0xd4c5a5, mangrove: 0xb8ad8a, coral: 0xe5d5b0 }),
+    rubble: Object.freeze({ tropical: 0x766d5e, lush: 0x696554, mangrove: 0x5f5b4e, coral: 0xaaa18d, rocky: 0x777d79, wreck: 0x686b68, urban: 0x777673, oasis: 0x8b8067, volcanic: 0x514b47, mysterious: 0x646f68 }),
+    ice: Object.freeze({ cold: 0xb7d4df }),
+    stone: Object.freeze({ rocky: 0x777d7a, cold: 0x858e91, wreck: 0x70716d, urban: 0x777673, oasis: 0x93856b, volcanic: 0x484b4b, mysterious: 0x737e77 })
+  });
+  const environmentalTint = (family, biome) => ENVIRONMENTAL_PROP_TINTS[family]?.[biome]
+    || (family === 'wood' ? 0x73543a : family === 'shell' ? 0xd6c7aa : family === 'ice' ? 0xb7d4df : family === 'stone' ? 0x777d7a : 0x77736b);
+
+  function environmentalPropsProfile(index, seed = DEFAULT_SEED) {
+    if (ENVIRONMENTAL_PROPS_VERSION < 2) return null;
+    const island = getIsland(index, seed);
+    if (!island) return null;
+    const volcanic = VOLCANIC_VERSION >= 2 ? volcanicProfile(index, seed) : null;
+    const rare = RARE_ISLAND_VERSION >= 2 ? rareIslandProfile(index, seed) : null;
+    const biome = volcanic?.eligible ? 'volcanic' : rare?.eligible ? 'mysterious' : island.biome;
+    const pool = ENVIRONMENTAL_PROP_POOLS[biome] || ENVIRONMENTAL_PROP_POOLS.tropical;
+    const area = landAreaEstimate(index, seed);
+    return Object.freeze({ version: ENVIRONMENTAL_PROPS_VERSION, island: index, biome, baseBiome: island.biome,
+      rareTheme: rare?.eligible ? rare.theme : null, volcanicStyle: volcanic?.eligible ? volcanic.style : null,
+      pool, landArea: area, normalCap: 44, coarseCap: 18,
+      normalDensity: biome === 'urban' || biome === 'wreck' ? .00012 : .000095,
+      coastalBias: ['tropical', 'coral', 'mangrove', 'wreck', 'cold'].includes(biome) ? .58 : .34 });
+  }
+
+  function environmentalPropsLayout(index, seed = DEFAULT_SEED, options = {}) {
+    const island = getIsland(index, seed), profile = environmentalPropsProfile(index, seed), coarse = !!options?.coarse;
+    const empty = () => Object.freeze({ version: ENVIRONMENTAL_PROPS_VERSION, island: index, eligible: false,
+      biome: island?.biome || null, profile: profile || null, instances: Object.freeze([]),
+      counts: Object.freeze({ total: 0, wood: 0, shell: 0, rubble: 0, debris: 0, ice: 0, stone: 0 }),
+      budget: Object.freeze({ coarse, target: 0, cap: coarse ? 18 : 44, generated: 0 }) });
+    if (ENVIRONMENTAL_PROPS_VERSION < 2 || !island || !profile) return empty();
+    const cacheKey = `${Number(seed) >>> 0}:${index}:ep${ENVIRONMENTAL_PROPS_VERSION}:c${coarse ? 1 : 0}`;
+    if (ENVIRONMENTAL_PROPS_CACHE.has(cacheKey)) return ENVIRONMENTAL_PROPS_CACHE.get(cacheKey);
+
+    const cap = coarse ? profile.coarseCap : profile.normalCap;
+    const minimum = coarse ? 6 : 9;
+    const target = Math.max(minimum, Math.min(cap, Math.round(profile.landArea * profile.normalDensity * (coarse ? .48 : 1))));
+    const random = rng(deriveIslandSeed(seed, index, 0xF1197E97));
+    const treeKeepout = treeLayout(index, seed).map(row => ({ x: Math.cos(row.angle) * row.radius, z: Math.sin(row.angle) * row.radius,
+      radius: 2.65 + (row.scale || 1) * 1.2 }));
+    const rockKeepout = rockLayout(index, island.radius, seed).map(row => ({ x: row.x, z: row.z,
+      radius: 1.9 + Math.max(row.scaleX || 1, row.scaleZ || 1) * .72 }));
+    const depositKeepout = GEOLOGY_VERSION >= 2 ? geologyDepositLayout(index, seed).map(row => ({ x: row.x, z: row.z, radius: Math.max(5.2, row.radius * .52) })) : [];
+    const rows = [], counts = { total: 0, wood: 0, shell: 0, rubble: 0, debris: 0, ice: 0, stone: 0 };
+    const maxAttempts = target * 72;
+    const keepout = (x, z, list) => list.some(row => Math.hypot(x - row.x, z - row.z) < row.radius);
+
+    for (let attempt = 0; rows.length < target && attempt < maxAttempts; attempt++) {
+      const angle = random() * Math.PI * 2, coast = coastRadius(index, angle, seed) * .972;
+      const coastalPick = random() < profile.coastalBias;
+      const radial = coast * (coastalPick ? .73 + random() * .20 : .20 + Math.sqrt(random()) * .66);
+      const x = Math.cos(angle) * radial, z = Math.sin(angle) * radial;
+      if (!isLand(index, x, z, seed) || isLake(index, x, z, seed)) continue;
+      if (island.worldLayer === 'large-procedural' && villageClearance(index, x, z, 3.1, seed)) continue;
+      const y = terrainHeightBase(index, x, z, seed);
+      if (!Number.isFinite(y) || y < .82) continue;
+      const localBiome = BIOME_VERSION >= 2 ? (biomeFieldSample(index, x, z, seed)?.primaryBiome || profile.biome) : profile.biome;
+      const terrain = NOISE?.sample ? NOISE.sample(x, z, deriveIslandSeed(seed, index, 0xF1197E97), localBiome) : null;
+      const slope = terrain?.slope || 0;
+      if (slope > .72) continue;
+      const beach = BEACH_VERSION >= 2 ? beachSample(index, x, z, seed) : null;
+      const wetland = MANGROVE_SWAMP_VERSION >= 2 ? wetlandSample(index, x, z, seed) : null;
+      const mountain = MOUNTAIN_VERSION >= 2 ? mountainSample(index, x, z, seed, slope) : null;
+      const volcanic = VOLCANIC_VERSION >= 2 ? volcanicSample(index, x, z, seed) : null;
+      const rare = RARE_ISLAND_VERSION >= 2 ? rareIslandSample(index, x, z, seed) : null;
+      if (keepout(x, z, treeKeepout) || keepout(x, z, rockKeepout) || keepout(x, z, depositKeepout)) continue;
+      if (rows.some(row => Math.hypot(x - row.x, z - row.z) < (row.family === 'wood' ? 5.2 : 4.0))) continue;
+
+      let family = 'rubble', kind = 'weathered-fragment';
+      if (volcanic?.biome === 'volcanic') {
+        if (random() < .62) { family = 'stone'; kind = 'basalt-fragment'; }
+        else { family = 'debris'; kind = 'pumice-clast'; }
+      } else if (rare?.biome === 'mysterious') {
+        if (random() < .68) { family = 'stone'; kind = 'ancient-stone-fragment'; }
+        else { family = 'debris'; kind = 'weathered-relic-shard'; }
+      } else if (beach && ['wet-sand', 'dry-sand', 'dune'].includes(beach.zone)) {
+        if (beach.shoreType === 'pebble' || beach.shoreType === 'black-sand') { family = random() < .62 ? 'stone' : 'wood'; kind = family === 'stone' ? 'tide-worn-stone' : 'washed-driftwood'; }
+        else if (beach.shoreType === 'coral-sand' || beach.shoreType === 'tidal-pool') { family = random() < .58 ? 'shell' : 'wood'; kind = family === 'shell' ? 'shell-cluster' : 'washed-driftwood'; }
+        else { const pick = random(); family = pick < .46 ? 'wood' : pick < .82 ? 'shell' : 'rubble'; kind = family === 'wood' ? 'washed-driftwood' : family === 'shell' ? 'shell-cluster' : 'shoreline-fragment'; }
+      } else if (wetland) {
+        const pick = random(); family = pick < .54 ? 'wood' : pick < .83 ? 'shell' : 'rubble';
+        kind = family === 'wood' ? 'mangrove-drift-log' : family === 'shell' ? 'mudflat-shell-bed' : 'mudstone-fragment';
+      } else if (profile.biome === 'cold') {
+        const pick = random(); family = pick < .56 ? 'ice' : pick < .82 ? 'stone' : 'wood';
+        kind = family === 'ice' ? 'frosted-ice-chunk' : family === 'stone' ? 'frost-weathered-stone' : 'frozen-driftwood';
+      } else if (profile.biome === 'wreck' || profile.biome === 'urban') {
+        const pick = random(); family = pick < .62 ? 'debris' : pick < .86 ? 'wood' : 'stone';
+        kind = profile.biome === 'urban' ? (family === 'stone' ? 'concrete-rubble' : 'collapsed-structure-fragment')
+          : (family === 'wood' ? 'shipwreck-plank' : family === 'stone' ? 'barnacle-stone' : 'rusted-scrap');
+      } else if (profile.biome === 'coral') {
+        const pick = random(); family = pick < .58 ? 'shell' : pick < .82 ? 'wood' : 'rubble';
+        kind = family === 'shell' ? 'coral-shell-cluster' : family === 'wood' ? 'reef-driftwood' : 'coral-limestone-fragment';
+      } else if (profile.biome === 'rocky') {
+        family = random() < .68 ? 'stone' : 'rubble'; kind = family === 'stone' ? 'weathered-scree' : 'shale-fragment';
+      } else if (profile.biome === 'mangrove') {
+        family = random() < .56 ? 'wood' : 'shell'; kind = family === 'wood' ? 'mangrove-drift-log' : 'mudflat-shell-bed';
+      } else if (profile.biome === 'oasis') {
+        family = random() < .58 ? 'wood' : 'stone'; kind = family === 'wood' ? 'dry-palm-frond' : 'sun-weathered-stone';
+      } else {
+        family = random() < .62 ? 'wood' : 'rubble'; kind = family === 'wood' ? 'fallen-forest-log' : 'forest-floor-fragment';
+      }
+      if (!profile.pool.includes(family) && !(profile.biome === 'mysterious' && ['stone', 'debris'].includes(family))) continue;
+      if (family === 'ice' && slope > .42) continue;
+      if (family === 'wood' && slope > .55) continue;
+
+      const yaw = random() * Math.PI * 2;
+      const tint = environmentalTint(family, profile.biome);
+      const row = Object.freeze({ id: `env-${rows.length}`, slot: rows.length, family, kind,
+        x: Number(x.toFixed(3)), z: Number(z.toFixed(3)), y: Number(y.toFixed(3)),
+        yaw: Number(yaw.toFixed(5)), tiltX: Number(((random() - .5) * Math.min(.22, slope * .16)).toFixed(4)),
+        tiltZ: Number(((random() - .5) * Math.min(.22, slope * .16)).toFixed(4)),
+        length: Number((1.15 + random() * 2.15).toFixed(3)), thickness: Number((.12 + random() * .11).toFixed(3)),
+        width: Number((.42 + random() * .58).toFixed(3)), height: Number((.16 + random() * .42).toFixed(3)),
+        scale: Number((.42 + random() * .72).toFixed(3)),
+        scaleX: Number((.62 + random() * .58).toFixed(3)), scaleY: Number((.48 + random() * .62).toFixed(3)),
+        scaleZ: Number((.58 + random() * .52).toFixed(3)), tint, slope: Number(slope.toFixed(3)),
+        habitat: wetland?.zone || mountain?.vegetationBand || beach?.zone || volcanic?.surface || rare?.zone || 'inland',
+        decorativeOnly: true, harvestable: false, collidable: false });
+      rows.push(row); counts.total++; counts[family]++;
+    }
+    const result = Object.freeze({ version: ENVIRONMENTAL_PROPS_VERSION, island: index, eligible: true,
+      biome: profile.biome, baseBiome: profile.baseBiome, profile, instances: Object.freeze(rows), counts: Object.freeze(counts),
+      budget: Object.freeze({ coarse, target, cap, generated: rows.length, attempts: maxAttempts }) });
+    return cacheSet(ENVIRONMENTAL_PROPS_CACHE, cacheKey, result, 96);
+  }
+
   // F11.93 species profiles are decorative only; they never add harvestable flora slots.
   const PLANT_GROUND_COVER_SPECIES = Object.freeze({
     tropical: Object.freeze(['grass-tuft', 'fern-clump', 'wildflower', 'coastal-vine', 'leaf-litter']),
@@ -3367,13 +3534,13 @@
     return !!island && Number.isFinite(distance) && Number.isFinite(margin) && margin >= 0
       && Math.abs(distance - island.distance) <= island.radius + margin;
   }
-  const api = Object.freeze({ DEFAULT_SEED, WORLD_ID, SHAPE_VERSION, TERRAIN_VERSION, COAST_VERSION, BEACH_VERSION, GEOLOGY_VERSION, BIOME_VERSION, TROPICAL_VERSION, DENSE_JUNGLE_VERSION, MOUNTAIN_VERSION, MANGROVE_SWAMP_VERSION, VOLCANIC_VERSION, RARE_ISLAND_VERSION, BIOME_BLEND_VERSION, TREE_GENERATION_VERSION, PLANT_GROUND_COVER_VERSION, islandIdentity, LAND_FORMS, MAX_STORED_TREE_CUTS, WORLD_DISTANCE_SCALE, ROUTE_SPACING_SCALE, ISLAND_RADIUS_SCALE, ACTIVE_ISLAND_COUNT, BASE_STORY, STORY, BIOMES, LAKES, EXTRA_DISTANCE, EXTRA_NAMES, EXTRA_BIOMES, TREES_BY_BIOME, TREE_ASSET_POOLS, baseTreeCount,
+  const api = Object.freeze({ DEFAULT_SEED, WORLD_ID, SHAPE_VERSION, TERRAIN_VERSION, COAST_VERSION, BEACH_VERSION, GEOLOGY_VERSION, ENVIRONMENTAL_PROPS_VERSION, BIOME_VERSION, TROPICAL_VERSION, DENSE_JUNGLE_VERSION, MOUNTAIN_VERSION, MANGROVE_SWAMP_VERSION, VOLCANIC_VERSION, RARE_ISLAND_VERSION, BIOME_BLEND_VERSION, TREE_GENERATION_VERSION, PLANT_GROUND_COVER_VERSION, RESOURCE_DISTRIBUTION_VERSION, islandIdentity, LAND_FORMS, MAX_STORED_TREE_CUTS, WORLD_DISTANCE_SCALE, ROUTE_SPACING_SCALE, ISLAND_RADIUS_SCALE, ACTIVE_ISLAND_COUNT, BASE_STORY, STORY, BIOMES, LAKES, EXTRA_DISTANCE, EXTRA_NAMES, EXTRA_BIOMES, TREES_BY_BIOME, TREE_ASSET_POOLS, baseTreeCount,
     INFINITE_CELL_SIZE, INFINITE_ID_BASE, INFINITE_START_CELL, INFINITE_OCCUPANCY, INFINITE_MAX_CELL, INFINITE_WORLD_LIMIT,
     WORLD_CELL_ID_BASE, WORLD_LARGE_CELL_ID_BASE, WORLD_CELL_COORD_LIMIT, WORLD_MIN_RADIUS,
     LARGE_ISLAND_OCCUPANCY, LARGE_ISLAND_MIN_RADIUS, LARGE_ISLAND_MAX_RADIUS,
     pairWorldCell, unpairWorldCell, pairLargeWorldCell, unpairLargeWorldCell,
     infiniteIslandForWorldCell, largeIslandForWorldCell, nearbyWorldIslands,
-    generateExtras, allIslands, getIsland, pairCell, unpairCell, infiniteIslandForCell, nearbyInfiniteIslands, radii, islandShape, coastRadius, coastlineLayout, landAreaEstimate, totalTreeCount, dockClearance, dockingProgress, migrateStory, legacyRadii, landscapeLayout, lakeInfo, isLake, naturalLakeLayout, waterwayLayout, riverSample, isRiver, caveLayout, coastProfile, beachProfile, beachSample, beachLayout, biomeTransitionLayout, biomeTransition, biomeBlendLayout, biomeBlendSample, biomeArchitectureProfile, biomeFieldSample, tropicalHabitatLayout, tropicalUnderstoryLayout, denseJungleLayout, mountainProfile, mountainLayout, mountainSample, mountainReliefAt, mangroveWetlandProfile, mangroveWetlandLayout, wetlandSample, volcanicProfile, volcanicLayout, volcanicSample, volcanicReliefAt, rareIslandProfile, rareIslandLayout, rareIslandSample, riverSurfaceHeight, terrainHeight, terrainHeightBase, terrainHeightfield, sampleTerrainHeightfield, terrainSample, geologyProfile, geologySample, geologyDepositLayout, geologyPotential, sampleModelHeight, isLand, villageClearance, villageSegmentClearance, cacheOffsets, cacheReward, treeCount, treeLayout, treeGenerationLayout, treeSpeciesProfile, treeGrowthProfile, treeStructureLayout, rockLayout, floraLayout, shrubLayout, plantGroundCoverProfile, plantGroundCoverLayout, plantGroundCoverSample, PLANT_GROUND_COVER_SPECIES, FLORA_BY_BIOME, SHRUB_DENSITY_BY_BIOME, HABITAT_ECOSYSTEM, ecosystemProfile, ISLAND_SIZE_THRESHOLDS, islandSize, isVillageEligible, routeOrder, adjacentIslands, withinTravelWindow, hashSeed, deriveIslandSeed, modelShapeFactors, deformModelPoint });
+    generateExtras, allIslands, getIsland, pairCell, unpairCell, infiniteIslandForCell, nearbyInfiniteIslands, radii, islandShape, coastRadius, coastlineLayout, landAreaEstimate, totalTreeCount, dockClearance, dockingProgress, migrateStory, legacyRadii, landscapeLayout, lakeInfo, isLake, naturalLakeLayout, waterwayLayout, riverSample, isRiver, caveLayout, coastProfile, beachProfile, beachSample, beachLayout, biomeTransitionLayout, biomeTransition, biomeBlendLayout, biomeBlendSample, biomeArchitectureProfile, biomeFieldSample, tropicalHabitatLayout, tropicalUnderstoryLayout, denseJungleLayout, mountainProfile, mountainLayout, mountainSample, mountainReliefAt, mangroveWetlandProfile, mangroveWetlandLayout, wetlandSample, volcanicProfile, volcanicLayout, volcanicSample, volcanicReliefAt, rareIslandProfile, rareIslandLayout, rareIslandSample, riverSurfaceHeight, terrainHeight, terrainHeightBase, terrainHeightfield, sampleTerrainHeightfield, terrainSample, geologyProfile, geologySample, geologyDepositLayout, geologyPotential, sampleModelHeight, isLand, villageClearance, villageSegmentClearance, cacheOffsets, cacheReward, treeCount, treeLayout, treeGenerationLayout, treeSpeciesProfile, treeGrowthProfile, treeStructureLayout, rockLayout, floraLayout, shrubLayout, environmentalPropsProfile, environmentalPropsLayout, plantGroundCoverProfile, plantGroundCoverLayout, plantGroundCoverSample, PLANT_GROUND_COVER_SPECIES, FLORA_BY_BIOME, SHRUB_DENSITY_BY_BIOME, HABITAT_ECOSYSTEM, ecosystemProfile, ISLAND_SIZE_THRESHOLDS, islandSize, isVillageEligible, routeOrder, adjacentIslands, withinTravelWindow, hashSeed, deriveIslandSeed, modelShapeFactors, deformModelPoint });
   root.RAFT_OPEN_WORLD_GENERATOR = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

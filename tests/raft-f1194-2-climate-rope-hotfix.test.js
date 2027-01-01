@@ -6,6 +6,7 @@ const THREE = require('../game/raft/assets/vendor/three.r128.min.js');
 
 const raft = fs.readFileSync('game/raft/js/raft.js', 'utf8');
 const startup = fs.readFileSync('game/raft/js/startup-auth.js', 'utf8');
+const ropeCore = fs.readFileSync('game/raft/js/hook-rope-core.js', 'utf8');
 const html = fs.readFileSync('game/raft/index.html', 'utf8');
 
 // The climate sampler is private to the navigation IIFE. The render loop must use
@@ -42,19 +43,21 @@ const cached = vm.runInNewContext('window.RAFT_BIOME_TRANSITION_CLIMATE.sample(1
 assert.equal(cached.island, 7);
 assert.equal(sampleCalls, 1, 'local climate sampling remains throttled by the existing cache cadence');
 
-// The rope attachment is a real Object3D child of the viewmodel arm at the front
-// of the fingers, and both the hook and the rendered rope derive from that anchor.
-assert.match(raft, /const ropeHandAnchor=new T\.Object3D\(\);ropeHandAnchor\.name='raftHookRopeHandAnchor';ropeHandAnchor\.position\.set\(0,-\.012,-\.205\);arm\.add\(ropeHandAnchor\)/);
-assert.match(raft, /const handModelParts=arm\.children\.filter\(o=>o!==hdl\);handModelParts\.forEach\(o=>o\.visible=false\)/);
-assert.match(raft, /const showHookHand=hid0==='hook'\|\|H\.st!==0;if\(showHookHand!==viewmodelHandVisible\)\{viewmodelHandVisible=showHookHand;handModelParts\.forEach\(o=>\{o\.visible=showHookHand\}\)\}/, 'the actual arm/hand is visible while holding or using the hook');
-assert.match(raft, /function hookStep\(dt,tm\)\{C\.updateMatrixWorld\(true\);const hand=ropeHandAnchor\.getWorldPosition\(_hand\)/);
-assert.match(raft, /hk\.position\.copy\(ropeHandAnchor\.position\)\.addScaledVector\(dir,/);
-assert.match(raft, /_top\.set\(0,\.29,0\);hk\.localToWorld\(_top\)/, 'rope terminates at the hook eye attachment');
-assert.match(raft, /m\.scale\.set\(1,l\*1\.06,1\)/, 'short overlaps prevent visible gaps between rope segments');
+// The hook eye is a real attachment object and the rope uses a dedicated
+// world-space solver rather than adding camera-world vectors to arm-local positions.
+assert.match(raft, /const ropeHandAnchor=new T\.Object3D\(\);ropeHandAnchor\.name='raftHookRopeHandAnchor'/);
+assert.match(raft, /hookRopeEyeAnchor\.name='raftHookRopeEyeAnchor'/);
+assert.match(raft, /RAFT_HOOK_ROPE_CORE\?\.attachHeldHook\(T,arm,C,ropeHandAnchor,hk,hookRopeEyeAnchor,aim/);
+assert.match(raft, /RAFT_HOOK_ROPE_CORE\?\.drawSegments\(T,S,rope,hand,_top,k\)/);
+assert.match(raft, /C\.updateMatrixWorld\(true\);arm\.updateMatrixWorld\(true\);const hand=ropeHandAnchor\.getWorldPosition\(_hand\)/);
+assert.doesNotMatch(raft, /hk\.position\.copy\(ropeHandAnchor\.position\)\.addScaledVector\(dir/,
+  'mixed camera-world and arm-local hook placement is removed');
+assert.match(raft, /S\.attach\(hk\)/, 'launch preserves world pose when detaching the hook from the viewmodel');
+assert.match(raft, /RAFT_HOOK_ROPE_CORE\?\.setWorldPosition\(T,hk,H\.p\)/, 'flying/reeling hook remains in world coordinates');
+assert.match(ropeCore, /mesh\.scale\.set\(1, length \* 1\.035, 1\)/, 'rope segment scale is rebuilt from current endpoints every frame');
 assert.doesNotMatch(raft, /arm\.localToWorld\(V\(0,-\.04,-\.1\)\)/, 'the old palm-interior anchor is removed');
-assert.match(raft, /function launchHook\(\).*?C\.updateMatrixWorld\(true\);arm\.updateMatrixWorld\(true\);hk\.getWorldPosition\(H\.p\);/s);
 
-// Exercise the anchor transform using the project's actual Three.js r128 build.
+// Exercise the existing hand anchor world transform using Three.js r128.
 {
   const camera = new THREE.Group();
   camera.position.set(4, 2, -3);
@@ -76,5 +79,6 @@ assert.match(raft, /function launchHook\(\).*?C\.updateMatrixWorld\(true\);arm\.
 }
 
 assert.match(startup, /f1194\.2=climate-rope-hotfix/);
+assert.match(startup, /hook-rope-core\.js\?v=f1195\.1-world-space-hook-rope/);
 assert.match(html, /f1194\.2=climate-rope-hotfix/);
 console.log('raft-f1194.2-climate-rope-hotfix: PASS');

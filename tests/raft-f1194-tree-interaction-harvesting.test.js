@@ -16,11 +16,13 @@ const makeCrypto = () => ({ randomBytes(size) {
   throw new Error('unexpected random byte request');
 } });
 const identity = Identity.generatedIdentity(makeCrypto(), 1767401000000);
-assert.equal(identity.version, 16, 'fresh worlds use the F11.94 identity');
+assert.equal(identity.version, 18, 'fresh worlds use cumulative F11.97 identity v18 with tree-interaction metadata');
 assert.equal(identity.treeInteractionVersion, 2);
 assert.equal(Identity.isValidIdentity(identity), true);
 const legacyV15 = { ...identity, version: 15 };
 delete legacyV15.treeInteractionVersion;
+delete legacyV15.resourceDistributionVersion;
+delete legacyV15.environmentalPropsVersion;
 assert.equal(Identity.isValidIdentity(legacyV15), true, 'F11.93 save remains valid without forced migration');
 assert.equal(Identity.normalizeIdentity(legacyV15).treeInteractionVersion, undefined);
 assert.equal(Identity.isValidIdentity({ ...identity, treeInteractionVersion: 1 }), false);
@@ -123,6 +125,8 @@ assert.equal(Authority.applyTreeChop(harvestedTrees, inventory, { island, slot: 
 // Legacy v15 rewards and update payload remain on the exact old path (including injected RNG).
 const beforeLegacy = { ...identity, version: 15 };
 delete beforeLegacy.treeInteractionVersion;
+delete beforeLegacy.resourceDistributionVersion;
+delete beforeLegacy.environmentalPropsVersion;
 let legacyInventory = Inventory.fromLegacy({ kapak: 1 }, {}, { createId: () => 'f1194_legacy_axe' });
 const legacyResult = Authority.applyTreeChop({}, legacyInventory, { island, slot: 1, weapon: 'kapak' },
   { identity: beforeLegacy, seed, position: (() => { const row = IslandWorld.treeLayout(island, seed)[1]; return { x: Math.cos(row.angle) * row.radius, z: Math.sin(row.angle) * row.radius }; })(), random: () => .99, capacity: 5000 });
@@ -141,11 +145,11 @@ const authoritySource = fs.readFileSync(path.join(root, 'game/raft/js/raft-world
 const shakeSource = fs.readFileSync(path.join(root, 'game/raft/js/tree-shake-core.js'), 'utf8');
 const packageJson = require(path.join(root, 'package.json'));
 assert.match(identitySource, /IDENTITY_KEYS_V16/);
-assert.match(identitySource, /version: 16, id, seed[\s\S]*treeInteractionVersion: 2/);
+assert.match(identitySource, /version: 18, id, seed[\s\S]*treeInteractionVersion: 2/);
 assert.match(startup, /identity\.version === 16[\s\S]*identity\.treeInteractionVersion === 2/);
 assert.ok(startup.indexOf("'./js/tree-interaction-core.js?v=f1194-tree-interaction'") < startup.indexOf("'./js/tree-shake-core.js'")
   && startup.indexOf("'./js/tree-shake-core.js'") < startup.indexOf("'./js/raft.js?v=f1181-terrain-heightfield-geology-runtime"), 'interaction and shake cores load before the game renderer');
-assert.match(html, /f1194=tree-interaction-harvesting&f1194.1=tree-chunk-render-tuning&f1194.2=climate-rope-hotfix/);
+assert.match(html, /f1194=tree-interaction-harvesting&f1194.1=tree-chunk-render-tuning&f1194.2=climate-rope-hotfix&f1195=resource-node-system/);
 assert.match(renderer, /function addTreeStump\(tree\)/);
 assert.match(renderer, /function updateTreeDamageMarks\(tree,hits\)/);
 assert.match(renderer, /treeShakeCore\?\.startFall\(t,update\.fallMotion\)/);

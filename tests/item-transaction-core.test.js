@@ -71,4 +71,18 @@ const consumedReplay = Transactions.apply(ledger, request('request_consume_001',
 assert.equal(consumedReplay.replayed, true);
 assert.equal(Inventory.count(ledger.state, 'koin'), 11);
 
-console.log('item-transaction-core: server-ledger revisions, craft validation, idempotency, stale replay, drop/pickup, grant denial, instance durability PASS');
+// World mining updates must survive the inventory transaction envelope so the
+// server can broadcast the resource-node state to every connected client.
+let committedResourceNodes = null;
+const resourceUpdate = { island: 0, nodeId: 'outcrop-0', hits: 2, depleted: false, hitsRequired: 4 };
+const resourceTransaction = Transactions.apply(ledger, request('request_resource_001', 5, 'world', {
+  worldAction: 'mineResource', island: 0, nodeId: 'outcrop-0'
+}), {
+  applyWorldAction: () => ({ ok: true, resourceNodes: { '0:outcrop-0': { hits: 2, depleted: false } }, resourceNodesUpdate: resourceUpdate }),
+  commitWorld: applied => { committedResourceNodes = applied.resourceNodes; }
+});
+assert.equal(resourceTransaction.ok, true);
+assert.deepEqual(resourceTransaction.resourceNodesUpdate, resourceUpdate);
+assert.deepEqual(committedResourceNodes, { '0:outcrop-0': { hits: 2, depleted: false } });
+
+console.log('item-transaction-core: server-ledger revisions, craft validation, idempotency, stale replay, drop/pickup, grant denial, instance durability, resource-node update propagation PASS');

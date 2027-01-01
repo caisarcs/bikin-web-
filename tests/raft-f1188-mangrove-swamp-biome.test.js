@@ -36,7 +36,7 @@ const fresh = { version: 10, id: 'f1188a88-f1188a88-f1188a88-f1188a88', seed, sh
 assert.equal(Identity.isValidIdentity(fresh), true, 'F11.88 v10 identity remains valid after F11.89');
 assert.equal(Identity.isValidIdentity({ ...fresh, swampVersion: 1 }), false);
 const latest = Identity.generatedIdentity(makeCrypto(), createdAt);
-assert.equal(latest.version, 16, 'new worlds preserve prior biome layers in F11.94 identity v16');
+assert.equal(latest.version, 18, 'new worlds preserve prior biome layers in cumulative F11.97 identity v18');
 assert.equal(latest.biomeBlendVersion, 2, 'fresh worlds include biome blending v2');
 assert.equal(latest.volcanoVersion, 2);
 assert.equal(Identity.isValidIdentity(latest), true);
@@ -128,7 +128,7 @@ const html = fs.readFileSync(htmlPath, 'utf8');
 assert.match(identitySource, /const IDENTITY_KEYS_V10/);
 assert.match(identitySource, /const IDENTITY_KEYS_V10/);
 assert.match(identitySource, /const IDENTITY_KEYS_V11/);
-assert.match(identitySource, /version: 16, id, seed, shapeVersion: 2, terrainVersion: 2, coastVersion: 2, geologyVersion: 2, biomeVersion: 2, tropicalVersion: 2, jungleVersion: 2, mountainVersion: 2, swampVersion: 2, volcanoVersion: 2, rareVersion: 2, biomeBlendVersion: 2, treeVersion: 2, plantVersion: 2, treeInteractionVersion: 2/);
+assert.match(identitySource, /version: 18, id, seed, shapeVersion: 2, terrainVersion: 2, coastVersion: 2, geologyVersion: 2, biomeVersion: 2, tropicalVersion: 2, jungleVersion: 2, mountainVersion: 2, swampVersion: 2, volcanoVersion: 2, rareVersion: 2, biomeBlendVersion: 2, treeVersion: 2, plantVersion: 2, treeInteractionVersion: 2/);
 assert.match(startup, /identity\.version === 10[\s\S]*identity\.swampVersion === 2/);
 assert.match(startup, /identity\.version >= 10 \? \{ swampVersion: 2 \} : \{\}/);
 assert.match(generatorSource, /function mangroveWetlandProfile/);

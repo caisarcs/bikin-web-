@@ -28,6 +28,7 @@ const MPSEC = require('./game/raft/js/multiplayer-security-core.js');
 const WebSocketFrames = require('./game/raft/js/websocket-frame-core.js');
 const IslandWorld = require('./game/raft/js/island-world-core.js');
 const CaveCore = require('./game/raft/js/cave-mining-core.js');
+const ResourceNodeCore = require('./game/raft/js/resource-node-core.js');
 const ACTIVE_ISLAND_COUNT = IslandWorld.ACTIVE_ISLAND_COUNT || 5;
 const MAX_TREE_RECORDS = 100000; // bounded save footprint; the procedural world itself has no island-count cap.
 const MobLoot = require('./game/raft/js/mob-loot-core.js');
@@ -99,6 +100,8 @@ const faunaValidationBase = rawFauna?.islands || FaunaPopulation.createInitial(I
 if (!FaunaPopulation.validateProceduralSnapshot(rawProceduralFauna, faunaValidationBase)) throw new Error('world.json memiliki populasi fauna procedural tidak valid; save dipertahankan.');
 const rawCaveMining = rawWorld.caveMining === undefined ? {} : rawWorld.caveMining;
 if (!CaveCore.validateSnapshot(rawCaveMining)) throw new Error('world.json memiliki progres tambang goa tidak valid; save dipertahankan.');
+const rawResourceNodes = rawWorld.resourceNodes === undefined ? {} : rawWorld.resourceNodes;
+if (!ResourceNodeCore.validateSnapshot(rawResourceNodes, IslandWorld.DEFAULT_SEED)) throw new Error('world.json memiliki progres endapan mineral permukaan tidak valid; save dipertahankan.');
 const rawProceduralCaches = rawWorld.proceduralCaches || {};
 if (!ProceduralCaches.validateSnapshot(rawProceduralCaches)) throw new Error('world.json memiliki status peti procedural tidak valid; save dipertahankan.');
 const rawShark = rawWorld.shark === undefined ? {} : rawWorld.shark;
@@ -111,7 +114,7 @@ const world = { v: SCHEMA, rev: rawWorld.rev === undefined ? 0 : rawWorld.rev, w
   e: Array.from({ length: cacheCount }, (_, i) => Array.isArray(rawWorld.e) && (rawWorld.e[i] === 1 || rawWorld.e[i] === true) ? 1 : 0),
   deaths: DeathCore.expireDrops(rawWorld.deaths, Date.now()), itemDrops: ItemDrops.expire(rawWorld.itemDrops, Date.now()),
   harvestedTrees: rawWorld.harvestedTrees || {}, harvestedFlora: rawWorld.harvestedFlora || {}, fauna: rawFauna ? FaunaPopulation.restore(rawFauna) : null,
-  proceduralFauna: rawProceduralFauna, proceduralCaches: rawProceduralCaches, caveMining: rawCaveMining,
+  proceduralFauna: rawProceduralFauna, proceduralCaches: rawProceduralCaches, caveMining: rawCaveMining, resourceNodes: rawResourceNodes,
   shark: { x: Number.isFinite(rawShark.x) ? rawShark.x : 14, z: Number.isFinite(rawShark.z) ? rawShark.z : 0,
     ry: Number.isFinite(rawShark.ry) ? rawShark.ry : 0, hp: Number.isFinite(rawShark.hp) ? rawShark.hp : 100,
     deadUntil: Number.isSafeInteger(rawShark.deadUntil) ? rawShark.deadUntil : 0, angle: Number.isFinite(rawShark.angle) ? rawShark.angle : 0,
@@ -614,7 +617,7 @@ function join(c, m) {
   if (ledger) syncInventoryProfile(p, ledger);
   tx(c, { t: 'w', id: c.id, n: c.n, role: c.role, isAdmin: c.role === 'admin', host: getHost() ? getHost().id : c.id, me: p.me, worldIdentity: world.worldIdentity,
     inventoryState: ledger ? ledger.state : null, w: world.w, rev: world.rev, s: world.s, e: world.e, proceduralCaches: world.proceduralCaches, itemDrops: clientItemDropSnapshot(c),
-    harvestedTrees: world.harvestedTrees, harvestedFlora: world.harvestedFlora, caveMining: world.caveMining, deaths: deathDropSnapshot(), shark: world.shark,
+    harvestedTrees: world.harvestedTrees, harvestedFlora: world.harvestedFlora, caveMining: world.caveMining, resourceNodes: world.resourceNodes, deaths: deathDropSnapshot(), shark: world.shark,
     mt: MTC, vc: [...cl.values()].filter(o => o.j && o.vc).map(o => o.id) });
   tx(c, { t: 'hi', id: c.id, n: c.n, o: [...cl.values()].filter(o => o !== c && o.j).map(o => ({ t: 'p', id: o.id, n: o.n, x: o.x, y: o.y, z: o.z, r: o.r })) });
   bc({ t: 'c', n: 'Server', m: c.n + ' bergabung.' }, c);
@@ -686,7 +689,7 @@ function handleItemTransaction(c, request, now = Date.now()) {
     return;
   }
   const ledger = inventoryLedger(c.uid, profile);
-  const worldActions = new Set(['plantCrop', 'fertilizeCrop', 'harvestCrop', 'collectSaltWater', 'startStation', 'collectProcess', 'storageTransfer', 'chopTree', 'gatherFlora', 'mineCave', 'refuelEngine']);
+  const worldActions = new Set(['plantCrop', 'fertilizeCrop', 'harvestCrop', 'collectSaltWater', 'startStation', 'collectProcess', 'storageTransfer', 'chopTree', 'gatherFlora', 'mineCave', 'mineResource', 'refuelEngine']);
   const isWorldAction = worldActions.has(request.action);
   const transaction = { requestId: request.requestId, baseRevision: request.baseRevision, action: isWorldAction ? 'world' : request.action,
     worldAction: isWorldAction ? request.action : undefined, itemId: request.itemId, quantity: request.quantity, recipeId: request.recipeId, offerId: request.offerId,
@@ -768,6 +771,34 @@ function handleItemTransaction(c, request, now = Date.now()) {
         return { ok: true, inventoryState: nextInventory, damage: { broken: damaged.broken, itemId: damaged.itemId, instanceUid: damaged.instanceUid, durability: damaged.durability },
           caveMining: nextCaveMining, caveMiningUpdate: { ...mining.update, reward: mining.reward } };
       }
+      if (txRequest.worldAction === 'mineResource') {
+        const nodeId = txRequest.nodeId, weapon = txRequest.weapon;
+        const miningWait = ResourceNodeCore.miningCooldownRemaining(c.lastResourceMineAt, now);
+        if (miningWait > 0) return { ok: false, reason: `Tunggu ${(miningWait / 1000).toFixed(1)} detik sebelum ayunan berikutnya.` };
+        if (!c.il || now - c.il.t > 1200 || c.il.i !== txRequest.island || c.il.caveId)
+          return { ok: false, reason: 'Kamu harus berada di permukaan pulau yang sama untuk menambang.' };
+        if (!['beliung', 'beliungbesi'].includes(weapon) || !(profile.me.gear || {})[weapon])
+          return { ok: false, reason: 'Gunakan beliung yang sudah dibuat untuk menambang.' };
+        if (!ResourceNodeCore.isNearNode(c.il.i, nodeId, c.il.x, c.il.y, c.il.z, 5.4, common.seed))
+          return { ok: false, reason: 'Dekati singkapan mineral sebelum menambang.' };
+        const instance = state.slots.find(row => row.id === weapon && row.durability > 0);
+        if (!instance) return { ok: false, reason: 'Beliung rusak atau tidak tersedia.' };
+        const mining = ResourceNodeCore.applyHit(world.resourceNodes, c.il.i, nodeId, common.seed);
+        if (!mining.ok) return mining;
+        const damaged = ItemInventory.damage(state, instance.uid, 1);
+        if (!damaged.ok) return { ok: false, reason: damaged.reason || 'Daya tahan beliung gagal diperbarui.' };
+        let nextInventory = damaged.state;
+        if (mining.reward) {
+          const added = ItemInventory.add(nextInventory, mining.reward.itemId, mining.reward.quantity,
+            { capacity: ItemSystem.DEFAULT_CAPACITY });
+          if (!added.ok) return { ok: false, reason: 'Tas penuh. Kosongkan ruang sebelum mengambil mineral.' };
+          nextInventory = added.state;
+        }
+        const nextResourceNodes = { ...world.resourceNodes, [mining.key]: { hits: mining.update.hits, depleted: mining.update.depleted } };
+        c.lastResourceMineAt = now;
+        return { ok: true, inventoryState: nextInventory, damage: { broken: damaged.broken, itemId: damaged.itemId, instanceUid: damaged.instanceUid, durability: damaged.durability },
+          resourceNodes: nextResourceNodes, resourceNodesUpdate: { ...mining.update, reward: mining.reward } };
+      }
       if (txRequest.worldAction === 'chopTree' || txRequest.worldAction === 'gatherFlora') {
         if (!c.il || now - c.il.t > 1200 || c.il.i !== txRequest.island) return { ok: false, reason: 'Kamu harus berada di pulau yang sama.' };
         const position = { x: c.il.x, z: c.il.z };
@@ -805,6 +836,7 @@ function handleItemTransaction(c, request, now = Date.now()) {
       if (applied.harvestedTrees) world.harvestedTrees = applied.harvestedTrees;
       if (applied.harvestedFlora) world.harvestedFlora = applied.harvestedFlora;
       if (applied.caveMining) world.caveMining = applied.caveMining;
+      if (applied.resourceNodes) world.resourceNodes = applied.resourceNodes;
     }
   });
   if (result.replayed) {
@@ -815,6 +847,7 @@ function handleItemTransaction(c, request, now = Date.now()) {
   if (result.ok && result.treeUpdate) bc({ t: 'TH', ...result.treeUpdate });
   if (result.ok && result.floraUpdate) bc({ t: 'FU', ...result.floraUpdate });
   if (result.ok && result.caveMiningUpdate) bc({ t: 'CM', ...result.caveMiningUpdate });
+  if (result.ok && result.resourceNodesUpdate) bc({ t: 'RN', ...result.resourceNodesUpdate });
   if (result.ok && result.damage && result.damage.broken) profile.me.gear = { ...(profile.me.gear || {}), [result.damage.itemId]: false };
   if (result.ok && request.action === 'drop') {
     world.itemDrops = ItemDrops.expire([...world.itemDrops, ...dropEntries], now);

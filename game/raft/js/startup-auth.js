@@ -49,6 +49,7 @@
     './js/error-logger.js',
     './assets/vendor/three.r128.min.js',
     './js/three-fallback.js',
+    './js/hook-rope-core.js?v=f1195.1-world-space-hook-rope',
     './js/core.js',
     './js/items.js',
     './js/item-system-core.js',
@@ -63,9 +64,10 @@
     './js/npc.js',
     './js/procedural-noise-core.js?v=f1145-advanced-procedural-noise',
     './js/biome-architecture-core.js?v=f1184-biome-architecture',
-    './js/open-world-generator-core.js?v=f1181-terrain-heightfield-geology&f1182=coastline-beach-formation&f1183=island-geological-layers&f1184=biome-architecture&f1185=tropical-island-habitat&f1186=dense-jungle-canopy&f1187=mountain-rocky-biome&f1188=mangrove-swamp-biome&f1189=volcanic-island-biome&f1190=mysterious-rare-island-biome&f1191=biome-blending-transition&f1192=tree-generation-system&f1193=plants-grass-ground-cover&f1194=tree-interaction-harvesting&f1194.1=tree-chunk-render-tuning&f1194.2=climate-rope-hotfix',
+    './js/open-world-generator-core.js?v=f1181-terrain-heightfield-geology&f1182=coastline-beach-formation&f1183=island-geological-layers&f1184=biome-architecture&f1185=tropical-island-habitat&f1186=dense-jungle-canopy&f1187=mountain-rocky-biome&f1188=mangrove-swamp-biome&f1189=volcanic-island-biome&f1190=mysterious-rare-island-biome&f1191=biome-blending-transition&f1192=tree-generation-system&f1193=plants-grass-ground-cover&f1194=tree-interaction-harvesting&f1194.1=tree-chunk-render-tuning&f1194.2=climate-rope-hotfix&f1195=resource-node-system&f1196=resource-distribution-rarity&f1197=environmental-objects-props',
     './js/island-world-core.js?v=f1150-modular-open-world',
     './js/cave-mining-core.js?v=f1177-cave-immersive-tunnel',
+    './js/resource-node-core.js?v=f1196-biome-resource-distribution-rarity',
     './js/open-world-streaming-core.js?v=f1158-adaptive-stream-budget',
     './js/island-collision-core.js',
     './js/islands.js',
@@ -100,7 +102,9 @@
     './js/raft-optimization-core.js?v=f1154-layered-forest-ecosystem',
     './js/render-diagnostics-core.js?v=f1175-mali-gpu-optimization',
     './js/render-lod-core.js?v=f1158-adaptive-world-render',
-    './js/raft.js?v=f1181-terrain-heightfield-geology-runtime&f1182=coastline-beach-formation&f1183=island-geological-layers&f1184=biome-architecture&f1185=tropical-island-biome&f1186=dense-jungle-biome&f1187=mountain-rocky-biome&f1188=mangrove-swamp-biome&f1189=volcanic-island-biome&f1190=mysterious-rare-island-biome&f1191=biome-blending-transition&f1192=tree-generation-system&f1193=plants-grass-ground-cover&f1194=tree-interaction-harvesting&f1194.1=tree-chunk-render-tuning&f1194.2=climate-rope-hotfix',
+    './js/environmental-events-core.js?v=f1198-ambient-events',
+    './js/ambient-audio-core.js?v=f1204-wildlife-ecosystem-acoustic-events',
+    './js/raft.js?v=f1181-terrain-heightfield-geology-runtime&f1182=coastline-beach-formation&f1183=island-geological-layers&f1184=biome-architecture&f1185=tropical-island-biome&f1186=dense-jungle-biome&f1187=mountain-rocky-biome&f1188=mangrove-swamp-biome&f1189=volcanic-island-biome&f1190=mysterious-rare-island-biome&f1191=biome-blending-transition&f1192=tree-generation-system&f1193=plants-grass-ground-cover&f1194=tree-interaction-harvesting&f1194.1=tree-chunk-render-tuning&f1194.2=climate-rope-hotfix&f1195=resource-node-system&f1195.1=world-space-hook-rope&f1196=resource-distribution-rarity&f1197=environmental-objects-props&f1198=ambient-events' + '&f1199=spatial-ambient-audio&f1200=gameplay-audio-cues&f1201=audio-mixing-surface-refinement&f1202=acoustic-propagation-biome-signatures&f1203=spatial-wildlife-audio-behaviour&f1204=wildlife-ecosystem-acoustic-events',
     './js/death-core.js?v=f1170-vessel-death-crate-frame',
     './js/f10.2-world.js?v=f1170-vessel-death-crate-frame'
   ];
@@ -214,7 +218,7 @@
     try {
       const identityResponse = await api('/api/raft/world/identity');
       const identity = identityResponse && identityResponse.identity;
-      const validIdentityVersion = identity && (identity.version === 1 || identity.version === 2 || identity.version === 3 || identity.version === 4 || identity.version === 5 || identity.version === 6 || identity.version === 7 || identity.version === 8 || identity.version === 9 || identity.version === 10 || identity.version === 11 || identity.version === 12 || identity.version === 13 || identity.version === 14 || identity.version === 15 || identity.version === 16);
+      const validIdentityVersion = identity && (identity.version === 1 || identity.version === 2 || identity.version === 3 || identity.version === 4 || identity.version === 5 || identity.version === 6 || identity.version === 7 || identity.version === 8 || identity.version === 9 || identity.version === 10 || identity.version === 11 || identity.version === 12 || identity.version === 13 || identity.version === 14 || identity.version === 15 || identity.version === 16 || identity.version === 17 || identity.version === 18);
       const validShapeVersion = identity && ((identity.version === 1 && identity.shapeVersion == null && identity.terrainVersion == null)
         || (identity.version === 2 && identity.shapeVersion === 2 && identity.terrainVersion == null)
         || (identity.version === 3 && identity.shapeVersion === 2 && identity.terrainVersion === 2)
@@ -230,7 +234,9 @@
         || (identity.version === 13 && identity.shapeVersion === 2 && identity.terrainVersion === 2 && identity.coastVersion === 2 && identity.geologyVersion === 2 && identity.biomeVersion === 2 && identity.tropicalVersion === 2 && identity.jungleVersion === 2 && identity.mountainVersion === 2 && identity.swampVersion === 2 && identity.volcanoVersion === 2 && identity.rareVersion === 2 && identity.biomeBlendVersion === 2)
         || (identity.version === 14 && identity.shapeVersion === 2 && identity.terrainVersion === 2 && identity.coastVersion === 2 && identity.geologyVersion === 2 && identity.biomeVersion === 2 && identity.tropicalVersion === 2 && identity.jungleVersion === 2 && identity.mountainVersion === 2 && identity.swampVersion === 2 && identity.volcanoVersion === 2 && identity.rareVersion === 2 && identity.biomeBlendVersion === 2 && identity.treeVersion === 2)
         || (identity.version === 15 && identity.shapeVersion === 2 && identity.terrainVersion === 2 && identity.coastVersion === 2 && identity.geologyVersion === 2 && identity.biomeVersion === 2 && identity.tropicalVersion === 2 && identity.jungleVersion === 2 && identity.mountainVersion === 2 && identity.swampVersion === 2 && identity.volcanoVersion === 2 && identity.rareVersion === 2 && identity.biomeBlendVersion === 2 && identity.treeVersion === 2 && identity.plantVersion === 2)
-        || (identity.version === 16 && identity.shapeVersion === 2 && identity.terrainVersion === 2 && identity.coastVersion === 2 && identity.geologyVersion === 2 && identity.biomeVersion === 2 && identity.tropicalVersion === 2 && identity.jungleVersion === 2 && identity.mountainVersion === 2 && identity.swampVersion === 2 && identity.volcanoVersion === 2 && identity.rareVersion === 2 && identity.biomeBlendVersion === 2 && identity.treeVersion === 2 && identity.plantVersion === 2 && identity.treeInteractionVersion === 2));
+        || (identity.version === 16 && identity.shapeVersion === 2 && identity.terrainVersion === 2 && identity.coastVersion === 2 && identity.geologyVersion === 2 && identity.biomeVersion === 2 && identity.tropicalVersion === 2 && identity.jungleVersion === 2 && identity.mountainVersion === 2 && identity.swampVersion === 2 && identity.volcanoVersion === 2 && identity.rareVersion === 2 && identity.biomeBlendVersion === 2 && identity.treeVersion === 2 && identity.plantVersion === 2 && identity.treeInteractionVersion === 2)
+        || (identity.version === 17 && identity.shapeVersion === 2 && identity.terrainVersion === 2 && identity.coastVersion === 2 && identity.geologyVersion === 2 && identity.biomeVersion === 2 && identity.tropicalVersion === 2 && identity.jungleVersion === 2 && identity.mountainVersion === 2 && identity.swampVersion === 2 && identity.volcanoVersion === 2 && identity.rareVersion === 2 && identity.biomeBlendVersion === 2 && identity.treeVersion === 2 && identity.plantVersion === 2 && identity.treeInteractionVersion === 2 && identity.resourceDistributionVersion === 2)
+        || (identity.version === 18 && identity.shapeVersion === 2 && identity.terrainVersion === 2 && identity.coastVersion === 2 && identity.geologyVersion === 2 && identity.biomeVersion === 2 && identity.tropicalVersion === 2 && identity.jungleVersion === 2 && identity.mountainVersion === 2 && identity.swampVersion === 2 && identity.volcanoVersion === 2 && identity.rareVersion === 2 && identity.biomeBlendVersion === 2 && identity.treeVersion === 2 && identity.plantVersion === 2 && identity.treeInteractionVersion === 2 && identity.resourceDistributionVersion === 2 && identity.environmentalPropsVersion === 2));
       if (!identity || !validIdentityVersion || !validShapeVersion || typeof identity.id !== 'string'
         || !/^[a-z0-9][a-z0-9-]{7,63}$/.test(identity.id)
         || !Number.isInteger(identity.seed) || identity.seed < 0 || identity.seed > 0xffffffff
@@ -254,6 +260,8 @@
         ...(identity.version >= 14 ? { treeVersion: 2 } : {}),
         ...(identity.version >= 15 ? { plantVersion: 2 } : {}),
         ...(identity.version >= 16 ? { treeInteractionVersion: 2 } : {}),
+        ...(identity.version >= 17 ? { resourceDistributionVersion: 2 } : {}),
+        ...(identity.version >= 18 ? { environmentalPropsVersion: 2 } : {}),
         createdAt: identity.createdAt, source: identity.source });
       for (let i = 0; i < gameScripts.length; i++) await loadOne(gameScripts[i], i);
       if (typeof window.RAFT_START_SHADER_PRELOAD !== 'function') throw new Error('Modul utama Raft tidak mendaftarkan tahap pemanasan dunia.');

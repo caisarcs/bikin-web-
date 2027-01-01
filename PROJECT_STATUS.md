@@ -1,8 +1,8 @@
 # RAFT SURVIVAL — MASTER PROJECT STATUS
 
-**Pembaruan terakhir:** F11.94.2 — Climate Scope & Hook Rope Attachment Hotfix  
-**Tanggal:** 31 Desember 2026  
-**Status proyek:** Rilis terbaru F11.94.2 adalah hotfix incremental di atas F11.94.1 untuk memperbaiki scope sampler climate transition dan sambungan tali kail ke model tangan pemain. World identity v16, harvesting server-authoritative lima hit, chunk tuning, save `{hits,cut}`, koordinat, slot panen, item/reward ID, dan otoritas server tetap dipertahankan; dunia v1–v15 tetap kompatibel tanpa migrasi paksa. Tahap roadmap formal berikutnya tetap F11.95 — Resource Node System.
+**Pembaruan terakhir:** F12.03 — Spatial Wildlife Audio Behaviour  
+**Tanggal:** 1 Januari 2027  
+**Status proyek:** F12.03 melanjutkan sistem ambience/audio F11.99–F12.02 dengan 28 profil suara fauna per spesies, panggilan spasial per mob, jadwal day/night/dawn-dusk, group-aware cadence, habitat/biome attenuation, dan batas event global. Fitur akustik F12.02 serta rekonsiliasi catatan F12.01 tetap dipertahankan. Audit ZIP F12.01 menemukan `PROJECT_STATUS.md` di dalamnya masih berhenti pada F12.00 dan source audio belum memuat sebagian implementasi yang sebelumnya diklaim; pekerjaan F12.01 tersebut karena itu dicatat transparan sebagai rekonsiliasi dan dilengkapi/diuji pada rilis F12.02, bukan dibackdate. Bagian C roadmap Island System tetap lengkap sampai F11.97: tree generation, plants/ground cover, tree harvesting, resource nodes, rarity, environmental props, serta hotfix F11.94.1/F11.94.2/F11.95.1 sudah dicatat. F11.95 mining tetap server-authoritative dan tersimpan; F11.95.1 adalah perbaikan final hook-rope world-space. World identity lama tetap kompatibel tanpa migrasi paksa. Belum ada QA visual browser manual, uji dengar audio langsung lintas-browser/perangkat, atau benchmark fisik Mali-G615.
 
 > **FILE CATATAN TUNGGAL.** File ini adalah satu-satunya file Markdown baru yang dipakai sebagai pelacak status utama proyek. Semua status selesai, belum selesai, sedang dikerjakan, temuan audit, keputusan teknis, dan pekerjaan tersisa harus diperbarui di file ini. Jangan membuat file `.md` status/laporan/roadmap baru pada rilis berikutnya. Dokumentasi `.md` lama yang sudah ada di proyek tetap dipertahankan, tidak dihapus atau dipindah.
 
@@ -148,7 +148,7 @@
 
 ---
 
-## 3. Peta kondisi sistem (diperbarui sampai F11.91)
+## 3. Peta kondisi sistem (fondasi pulau sampai F11.91; audio runtime sampai F12.03)
 
 Keterangan status:
 - **AKTIF** — kode sudah tersambung pada jalur runtime utama dan memiliki tes/regresi terkait.
@@ -248,11 +248,25 @@ Keterangan status:
 - **AKTIF (F11.79):** bootstrap browser menunggu identitas server sebelum memuat generator, dan klien menolak welcome WebSocket bila identitas dunia tidak cocok.
 - **BELUM TUNTAS:** persistence fitur pulau baru, distribusi sumber daya, cave network, population/NPC lanjutan, serta lifecycle save lintas sistem tetap harus diuji pada tahap berikutnya.
 
+
+### 3.10 Audio lingkungan, cue gameplay, propagasi akustik, dan panggilan fauna
+
+- **AKTIF (F11.99–F12.00):** `ambient-audio-core.js` menyediakan ambience prosedural dan cue gameplay melalui Web Audio; audio dibuka setelah interaksi pengguna, mempunyai master/ambience/effects volume, soft mode, cooldown, pembatas event, HRTF desktop, dan equal-power panning untuk perangkat coarse/touch.
+- **AKTIF (rekonsiliasi F12.01, dikodekan dan diuji pada F12.02):** campuran underwater memiliki noise layer tersendiri dan low-pass untuk output ambience/cue; langkah kaki mengenali kayu, kayu basah, pasir, pasir basah, rumput, lumpur, kerikil, salju, dan batu. Runtime memilih surface berdasarkan cave/deck, hujan, biome, dan kedekatan tepi pulau.
+- **AKTIF (F12.02):** 11 profil tanda akustik tersedia untuk tropical, lush, mangrove, coral, rocky, cold, wreck, urban, oasis, volcanic, dan mysterious. Profil mengubah spectral cutoff/frequency layer, relative gain, dan distance rolloff.
+- **AKTIF (F12.02):** acoustic filtering meredam suara sesuai underwater/cave/occlusion lingkungan. Desktop dapat memakai satu shared early-reflection delay tanpa feedback; graph tersebut tidak dibuat pada perangkat coarse/touch agar lebih ringan.
+- **BATAS IMPLEMENTASI:** nilai occlusion runtime saat ini adalah heuristic status lingkungan (cave, underwater, canopy), bukan raycast/line-of-sight per sumber melalui mesh dinding/pohon. Early reflection adalah satu pantulan pendek, bukan convolution reverb atau simulasi akustik fisik ruang.
+- **AKTIF (F12.03):** katalog 28 spesies fauna memiliki procedural voice envelope spesifik spesies (pitch range, waveform, filter, durasi, level, jarak, interval dan stagger). Panggilan diposisikan di koordinat dunia setiap mob; source identity memakai island + mob ID agar cooldown tidak berbagi satu suara generik per spesies/pulau.
+- **AKTIF (F12.03):** scheduler panggilan memperhitungkan activity day/night/dawn-dusk dari metadata fauna, biome compatibility, habitat darat/udara/permukaan/underwater, jarak dengar, ukuran kelompok hidup, dan kedekatan pemain untuk mengubah level panggilan shy/skittish vs predator/heavy. Satu global fauna interval, event cap dan voice cap membatasi kepadatan suara.
+- **AKTIF (F12.03):** metadata client fauna kini menyertakan `biomes` dan `group` yang immutable; tidak mengubah species ID, loot, stats, population, world identity, save shape, atau simulasi server.
+- **BATAS IMPLEMENTASI F12.03:** suara fauna masih procedural oscillator/noise cue, bukan rekaman spesies autentik atau perilaku akustik natural yang direkam. Pemilihan panggilan mengikuti jadwal/activity dan kondisi habitat/posisi, tetapi belum membaca state AI internal seperti feeding, fleeing, mating, atau predator pursuit sebagai state-event eksplisit.
+- **BELUM DIVERIFIKASI SECARA FISIK:** belum ada QA dengar langsung lintas-browser/perangkat, pemetaan speaker/headphone, pengujian latensi/autoplay pada browser mobile, dan benchmark CPU/baterai Mali-G615.
+
 ---
 
-## 4. Roadmap Island System — status 40 tahap (diperbarui sampai F11.91)
+## 4. Roadmap Island System — status 40 tahap (bagian A–C diselaraskan sampai F11.97; baseline proyek F12.03)
 
-Status per 31 Desember 2026. Fondasi yang sudah ditemukan tidak otomatis berarti tahap roadmap selesai; setiap tahap baru dinyatakan selesai setelah implementasi, integrasi, pengujian, pemeriksaan preservasi, dan ZIP rilis tervalidasi.
+Status per 1 Januari 2027. Fondasi yang sudah ditemukan tidak otomatis berarti tahap roadmap selesai; setiap tahap baru dinyatakan selesai setelah implementasi, integrasi, pengujian, pemeriksaan preservasi, dan ZIP rilis tervalidasi. Label F11.98–F12.17 pada tahap D–H adalah kode tahap dalam rancangan Island System awal, bukan nomor rilis aktual. Rilis aktual F11.98–F12.03 sudah dipakai untuk pekerjaan lingkungan/audio/fauna lintas-sistem. Karena itu, label seperti D/F12.02 — Wildlife AI tidak berarti milestone fauna itu selesai ketika rilis aktual F12.02 audio diterbitkan. Nilai status D–H berdasarkan judul dan cakupan fiturnya, lalu tetapkan nomor rilis aktual berikutnya saat tahap tersebut dijadwalkan.
 
 ### A. Fondasi generator dunia
 
@@ -276,12 +290,17 @@ Status per 31 Desember 2026. Fondasi yang sudah ditemukan tidak otomatis berarti
 
 ### C. Vegetasi dan sumber daya
 
-- [~] **F11.92 — Tree Generation System:** pohon prosedural, variasi spesies, GLB assets dan chunk/LOD sudah aktif; ekspansi jenis dan kecocokan tiap bioma masih terbuka.
-- [~] **F11.93 — Plants, Grass & Ground Cover:** flora, rumput, shrubs dan scatter sudah ada; variasi dan interaksi ekologi belum lengkap.
-- [~] **F11.94 — Tree Interaction & Harvesting:** tebang/harvest dan state server sudah ada; perilaku tumbang, regrowth, dan detail interaksi lanjutan belum tuntas.
-- [~] **F11.95 — Resource Node System:** resource/vein dasar dan cave ores ada; node permukaan dan geologi spesifik bioma perlu ditingkatkan.
-- [~] **F11.96 — Resource Distribution & Rarity:** distribusi berbasis bioma dan reward dasar tersedia; rarity tier/pulau langka dan balance dunia belum tuntas.
-- [~] **F11.97 — Environmental Objects & Props:** props, cache, air terjun, ruins, dan struktur dasar tersedia; variasi lingkungan lengkap belum tuntas.
+- [x] **F11.92 — Tree Generation System:** sistem pohon procedural selesai untuk milestone ini: sembilan family spesies, empat growth stage, pemilihan varian GLB dari katalog existing, struktur akar/epiphyte dekoratif, chunk/LOD, diagnostics, dan kompatibilitas slot panen lama. Penambahan spesies/penyempurnaan kecocokan visual per bioma tetap menjadi backlog lanjutan.
+- [x] **F11.93 — Plants, Grass & Ground Cover:** profil flora/ground-cover deterministik berbasis bioma, variasi tumbuhan dan scatter, coarse/normal budgets, serta integrasi renderer selesai. Interaksi ekologi, panen/regrowth yang lebih kaya, dan validasi visual perangkat tetap backlog.
+- [x] **F11.94 — Tree Interaction & Harvesting:** lima-hit tree interaction untuk world v16, validasi kapak/durability/jarak/cooldown di server, dampak batang, fall motion deterministik, stump, reward existing, dan sinkronisasi state `{hits,cut}` selesai. Penyempurnaan visual/fisik di perangkat tetap perlu QA.
+  - [x] **F11.94.1 — Tree Chunk Render Tuning (patch):** desktop memakai tree chunk size 120 dan coarse/touch 128; diagnostics diperluas. Benchmark layout mengurangi jumlah kelompok chunk/batch terestimasi, bukan bukti kenaikan FPS/draw-call GPU.
+  - [x] **F11.94.2 — Climate Scope & Hook Rope Attachment Hotfix:** memperbaiki akses lintas-scope `sampleLocalBiomeTransitionClimate()` dan menghubungkan anchor genggaman kail. Perbaikan rope pada hotfix ini kemudian disempurnakan/digantikan oleh solusi world-space F11.95.1.
+- [x] **F11.95 — Surface Resource Node System:** singkapan mineral deterministik dari prospek geologi, ID `outcrop-{slot}`, mining server-authoritative, validasi tool/jarak/cooldown, persistence `world.resourceNodes`, reward item existing, serta broadcast/hydration multiplayer selesai.
+  - [x] **F11.95.1 — World-Space Hook Rope Stabilization (patch):** posisi tangan, eye kail, pose kail, dan segmen tali diselaraskan dalam world space untuk menghilangkan drift; tes transformasi otomatis 6.000 frame lulus. QA visual langsung di browser/HP tetap belum dilakukan.
+- [x] **F11.96 — Resource Distribution & Rarity:** world baru v17 mendapat weighted item pool berbasis resource affinity bioma dan rarity common/uncommon/rare/epic; pengaruh pulau rare/mythic dan volcanic deterministik. World v1–v16 mempertahankan reward F11.95 tanpa migrasi paksa dan tidak ada item ID baru.
+- [x] **F11.97 — Environmental Objects & Props:** enam family props dekoratif (wood, shell, rubble, debris, ice, stone) ditempatkan deterministik mengikuti biome/terrain/shoreline, dibatch dengan InstancedMesh, tanpa harvest, collider, item, atau perubahan slot lama. Semua tes milestone dan pemeriksaan preservasi dinyatakan lulus; visual QA browser/perangkat masih backlog.
+
+**Catatan cakupan bagian C:** F11.94.1, F11.94.2, dan F11.95.1 adalah subrilis/patch yang sebelumnya belum dicantumkan dalam ringkasan roadmap, tetapi masing-masing sudah memiliki catatan detail pada bagian riwayat rilis. F11.98–F12.02 adalah rilis lintas-sistem lingkungan/audio (ambient events, spatial ambience, gameplay audio, mixing/surface cues, dan acoustic propagation), bukan milestone vegetasi/sumber daya bagian C.
 
 ### D. Fauna dan ekosistem
 
@@ -944,3 +963,392 @@ Status per 31 Desember 2026. Fondasi yang sudah ditemukan tidak otomatis berarti
 - **Langkah berikutnya:** F11.95 — Resource Node System.
 
 **Tahap berikutnya:** F11.95 — Resource Node System.
+
+
+## F11.95 — Surface Resource Node System
+
+**Status: SELESAI — dibangun incremental dari F11.94.2.**
+
+### Generasi dan identitas node
+
+- Modul baru `game/raft/js/resource-node-core.js` menyediakan layout singkapan mineral permukaan yang diambil dari `geologyDepositLayout()` dan `geologyProfile()` pada fondasi geologi v2 existing. Tidak dibuat sistem deposit/geologi kedua yang terpisah.
+- Setiap prospek geologi yang valid menghasilkan satu node deterministik dengan ID stabil `outcrop-{slot}` dalam identitas pulau terkait. Node memuat koordinat X/Z prospek, elevasi terrain, radius render, mineral, host rock, biome, landform, formation, grade, serta profil hit/reward.
+- Grade rich/moderate/trace memerlukan 5/4/3 hit dan menghasilkan 3/2/1 unit saat hit final. Pemetaan mineral memakai ID inventaris existing (`bijihbesi`, `bijihtembaga`, `tanahliat`, `kerang`, atau fallback `batu`); tidak menambahkan item ID baru.
+- Layout dites deterministik pada 16 pulau katalog serta beberapa ID pulau procedural sparse (100000, 200000, 500000). Setiap node harus berada di land, punya elevasi finite, memakai ID item valid, dan konsisten dengan slot prospect geologi.
+
+### Mining server-authoritative dan persistensi
+
+- Mining permukaan menggunakan transaksi item world-action `mineResource`. Server mewajibkan location ping masih baru, posisi pada pulau yang sama, berada di permukaan (bukan dalam cave), kedekatan yang tervalidasi terhadap node, beliung yang dimiliki, instance durability positif, dan cooldown 460 ms.
+- Jumlah hit, status depleted, durability, kapasitas inventori, dan reward ditentukan server. Klien tidak dapat mengirim jumlah reward atau memutuskan node telah habis.
+- State disimpan additive pada `world.resourceNodes` memakai key `island:outcrop-slot` dan row `{hits,depleted}`. World lama tanpa properti ini default ke `{}`; validator menolak key/node yang tidak dikenal, nilai hit di luar rentang, dan flag depleted yang tidak cocok. Batas snapshot 100.000 row.
+- Saat transaksi berhasil, server commit state dunia, mem-persist save, mengirim `resourceNodesUpdate` pada balasan inventori, serta membroadcast event `RN` ke seluruh klien. Hydration saat pemain masuk memulihkan node yang sudah ditambang agar seluruh pemain melihat state yang sama.
+- `item-transaction-core.js` menyalurkan `resourceNodesUpdate` tanpa mengubah format transaksi legacy lain. `package-lock.json` dan daftar dependency tidak berubah.
+
+### Renderer dan interaksi
+
+- `raft.js` menambahkan visual singkapan dengan geometri bersama sederhana dan palet berdasarkan material. Render node diposisikan pada elevasi terrain hasil generator; state rusak/depleted mengubah tampilan/visibilitas.
+- Pemain dapat mengarahkan crosshair ke singkapan lalu menambang memakai beliung atau beliung besi melalui kontrol UI/Key J yang sudah terintegrasi. Interaksi cave tetap terpisah dan tidak mengganti vein mining existing.
+- Cache key HTML/bootstrap/runtime diperbarui agar browser memuat `resource-node-core.js` dan implementasi F11.95 terbaru.
+
+### Pengujian dan batas verifikasi
+
+- `tests/raft-f1195-resource-node-system.test.js` mencakup 60 lebih singkapan deterministik pada katalog dan pulau procedural, kompatibilitas item ID, koordinat land/elevasi, hit progression/reward final, depletion/anti-double-mine, cooldown, validasi snapshot, server-authority, save, runtime wiring, dan broadcast multiplayer.
+- `tests/item-transaction-core.test.js` memverifikasi propagasi `resourceNodesUpdate` dari transaksi world-action. Pada rangkaian batch sebelumnya seluruh 142 perintah tes tercatat lulus setelah tes cache lama diperbarui. Pada verifikasi ulang terakhir, tes `server-integration.test.js` mencetak PASS tetapi proses tidak menutup event loop dan runner timeout setelah 300 detik; hasil cetak PASS tidak dihitung sebagai eksekusi ulang yang selesai bersih. Tes vessel-server integration sebelumnya lulus pada batch individual/terpisah, tetapi tidak diulang pada pemanggilan terakhir yang terkena timeout.
+- Integrasi tali kail F11.95.1 dan tes rilis terdaftar pada `package.json`; keseluruhan 142 perintah tes dijalankan dalam batch/individual, dengan semua tes lulus setelah penyesuaian ekspektasi cache lama. Ini bukan klaim bahwa satu invocation gabungan `npm test` selesai sebagai satu proses.
+- `node --check` lulus untuk 275 file JavaScript di luar `node_modules/`. Smoke test server lokal dengan direktori data sementara memberikan HTTP 200 untuk `/game/raft/`, `raft.js`, `hook-rope-core.js`, `resource-node-core.js`, dan `startup-auth.js`; direktori sementara dibersihkan setelah server dihentikan.
+- Preservasi: 1.095 file baseline F11.94.2 tetap ada; tidak ada file baseline yang hilang. Empat file baru ditambahkan (`resource-node-core.js`, `hook-rope-core.js`, serta dua tes regresi). Sebanyak 36 file existing selain `PROJECT_STATUS.md` dimodifikasi untuk runtime/cache dan ekspektasi tes. `data/`, `backup/`, `node_modules/`, `public/`, serta `package-lock.json` byte-identik dengan F11.94.2. Tidak ada Markdown baru.
+- Batas verifikasi: runner memakai Node v22.16.0, sedangkan `package.json` mensyaratkan `^22.23.4 || ^24.22.1 || ^26.12.1`; tes lulus pada runner tersebut, tetapi pemeriksaan rilis akhir sebaiknya diulang pada runtime yang didukung. Belum dilakukan browser visual QA interaktif, pengujian multiplayer lintas perangkat fisik, atau benchmark FPS/GPU/suhu/baterai Mali-G615 MC2.
+
+## F11.95.1 — World-Space Hook Rope Stabilization
+
+**Status: SELESAI sebagai koreksi teknis incremental di atas F11.95.**
+
+### Root cause tali yang makin menjauh
+
+- Investigasi ulang F11.94.2 menemukan bahwa pengujian sebelumnya hanya membuktikan anchor tangan bergerak, tetapi belum membuktikan eye/loop kail tetap terikat terhadap titik genggam selama animasi panjang.
+- Implementasi lama mencampur arah dari kamera/world space dengan posisi lokal lengan. Ketidaksesuaian basis koordinat dapat membuat selisih endpoint berubah ketika kamera, lengan, atau viewmodel bergerak. Karena itu perbaikan F11.94.2 tidak cukup; F11.95.1 menggantikannya.
+
+### Perbaikan transformasi
+
+- Modul baru `game/raft/js/hook-rope-core.js` menghitung posisi tangan dan orientasi kamera dalam world space. Pose kail diselesaikan di world space, lalu dikonversi ke local space arm hanya saat hook sedang dipegang.
+- `raftHookRopeHandAnchor` berada pada area genggaman jari, sedangkan `raftHookRopeEyeAnchor` ditempatkan pada loop/eye kail. Eye kail dipatok pada jarak target sekitar 4,5 cm dari titik genggam ketika kail berada di tangan; posisi dihitung ulang setiap frame dan tidak mengintegrasikan offset frame sebelumnya.
+- Ketika kail dilepas, state/posisi fisik terbang, mengapung, dan ditarik tetap disimpan dalam world space. Segmen tali dibangun ulang dari endpoint world-space terkini setiap frame, kemudian dikonversi ke ruang scene untuk render. Perubahan parent memakai helper world-position/world-quaternion agar tidak mengubah lokasi akibat perpindahan parent.
+- Cache key `hook-rope-core.js`, runtime `raft.js`, bootstrap auth, dan halaman Raft diperbarui untuk memaksa browser memuat implementasi baru.
+
+### Tes regresi dan batas verifikasi
+
+- `tests/raft-f1195-1-hook-rope-world-space.test.js` menggunakan Three.js r128 proyek untuk menggerakkan kamera yaw/pitch, posisi lengan, dan rotasi viewmodel selama 6.000 frame. Jarak eye kail–genggaman tetap pada target 4,5 cm dengan galat maksimum kurang dari 0,00001 unit dan tanpa drift kumulatif dalam simulasi transformasi.
+- Tes tambahan membangun ulang 10 segmen tali melalui 1.200 variasi endpoint dan memeriksa koordinat/ukuran finite. Tes juga memastikan implementasi lama yang mencampur koordinat telah dihapus dari jalur runtime.
+- Uji tersebut merupakan verifikasi matematis/transforms otomatis, bukan inspeksi visual pada browser atau perangkat Android. Tampilan final, posisi tangan menurut kamera first-person aktual, dan stabilitas pada FPS fisik masih perlu pengujian langsung.
+- **Baseline rilis:** F11.94.2, SHA-256 `2cc57df249e72a05813f1b5125949015876df51eb6ebfc80adb34a21615423c9`.
+- **Arsip lengkap F11.95.1:** `raft-survival-F11.95.1-resource-nodes-hook-rope-fix-full.zip`; SHA-256 akhir disediakan pada file checksum pendamping `.zip.sha256`. Arsip harus memuat seluruh 1.099 file kerja dan diverifikasi byte-per-byte setelah pengemasan.
+
+**Tahap berikutnya:** F11.97 — Environmental Objects & Props. Lanjutkan incremental dan pertahankan save lama.
+
+
+## F11.96 — Resource Distribution & Rarity
+
+**Status: SELESAI — dibangun incremental dari F11.95.1.**
+
+### World identity dan kompatibilitas
+
+- World baru dibuat dengan schema identity v17 dan marker `resourceDistributionVersion: 2`. Validasi identity tetap strict: v1–v16 diterima dengan bentuk/field lamanya, sedangkan v17 wajib membawa semua marker kumulatif sampai `treeInteractionVersion: 2` serta `resourceDistributionVersion: 2`.
+- `open-world-generator-core.js` hanya mengaktifkan `RESOURCE_DISTRIBUTION_VERSION = 2` jika identity v17 lengkap. `resource-node-core.js` membaca marker dari facade `RAFT_ISLAND_WORLD`, sehingga server dan browser memakai keputusan versi yang sama.
+- World v1–v16 tidak dimigrasikan otomatis. `nodeLayout()` mempertahankan item, grade, hit count, reward dan key `outcrop-{slot}` yang digunakan F11.95. Posisi X/Z tetap berasal dari `geologyDepositLayout()`; tidak ada node dipindah dan `world.resourceNodes` tetap memakai key `island:outcrop-slot` dengan progres `{hits,depleted}`.
+
+### Distribusi item dan rarity
+
+- Profil resource diturunkan dari `biomeArchitectureProfile()`, descriptor biome, bentuk/landform pulau, `rareIslandProfile()`, dan `volcanicProfile()`. Bobot item memanfaatkan affinity resource bioma; affinity kerang ikut mempertimbangkan coral, atoll/crescent, dan mangrove.
+- Pemilihan reward memakai hash/seed yang stabil per world identity, island, slot, dan salt. Tidak memakai `Math.random()` global, tidak mengonsumsi random stream generator pulau, serta tidak mengubah koordinat/slot deposit.
+- Pool reward hanya memakai ID item existing: `batu`, `tanahliat`, `bijihbesi`, `bijihtembaga`, dan `kerang`. Tidak ada item catalog atau loot ID baru.
+- Setiap node v17 mendapat tier deterministik `common`, `uncommon`, `rare`, atau `epic` beserta score. Pulau rare/mythic mendapat discovery tier lebih tinggi secara terkontrol pada slot prospek pertama; pulau volcanic mendapat bias kecil. Tier tinggi dapat menambah hit requirement dan quantity dengan batas 7 hit/5 item.
+- Renderer menampilkan label rarity dan tint emissive rendah pada mesh node yang sama. Tidak menambah geometri atau mesh batch baru untuk tier rarity; biaya render tambahan dibatasi ke perubahan material/warna node yang sudah ada.
+
+### Runtime, transaksi, dan pengujian
+
+- Cache bust diperbarui untuk `index.html`, `startup-auth.js`, `open-world-generator-core.js`, `resource-node-core.js`, dan `raft.js` dengan marker `f1196=resource-distribution-rarity`.
+- Welcome server/client memeriksa marker `resourceDistributionVersion`, kemudian hydrate node dari snapshot server. Mining tetap memakai transaksi server F11.95, validasi lokasi/jarak/tool/cooldown, inventory ledger, persistence dan broadcast multiplayer yang sudah ada.
+- Tes baru `tests/raft-f1196-resource-distribution-rarity.test.js` memeriksa identity v17, compatibility v16, determinisme distribusi, item ID existing, posisi yang tidak bergeser, empat tier rarity, dan perlakuan discovery pada pulau rare/mythic.
+- Sampel deterministik tes mencakup **1.057 node**; sebaran pada sample tersebut: 382 common, 484 uncommon, 179 rare, dan 12 epic. Angka ini hanya hasil fixture/sample tes, bukan target balance final untuk keseluruhan dunia.
+- Total **143** perintah tes tercatat di `package.json`. **142 lulus** bila dijalankan individual/berkelompok, termasuk tes world identity, startup auth, resource node lama/baru, item transaction, cave mining, server procedural integration, vessel integration, climate dan hook-rope 6.000-frame. `tests/server-integration.test.js` belum dapat dihitung lulus pada verifikasi akhir ini karena proses tidak menghasilkan output terminal dan melewati batas timeout 25 detik; tes ini perlu diulang pada runtime Node yang memenuhi `engines` proyek. Satu pemanggilan gabungan `npm test` juga tidak diklaim berhasil sebagai satu proses.
+- `node --check` lulus untuk 276 file JavaScript di luar `node_modules/`. Smoke test server lokal memakai direktori data sementara dan menghasilkan HTTP 200 pada `/game/raft/`, `startup-auth.js`, `open-world-generator-core.js`, `island-world-core.js`, `resource-node-core.js`, dan `raft.js`; proses server dihentikan dan direktori sementara dibersihkan.
+
+### Preservasi dan langkah berikutnya
+
+- Baseline F11.95.1 memiliki 1.099 file. Seluruhnya tetap ada; 52 file lama berubah dan satu file JavaScript tes F11.96 ditambahkan. Tidak ada file lama yang dihapus. `data/`, `backup/`, `node_modules/`, `public/`, dan `package-lock.json` byte-identik dengan baseline. Hanya `PROJECT_STATUS.md` yang berubah di antara file Markdown; tidak ada Markdown baru.
+- **Arsip lengkap:** `raft-survival-F11.96-resource-distribution-rarity-full.zip`; berisi 1.100 file. ZIP CRC, SHA-256, jumlah entri, serta perbandingan isi setiap file dengan folder kerja telah diperiksa setelah pengemasan. Checksum SHA-256 tersedia pada sidecar `.zip.sha256`.
+- **Langkah berikutnya:** F11.97 — Environmental Objects & Props. Fokus pada penempatan props/landmark yang mengikuti bioma dan clearance terrain, dengan slot harvest serta identitas dunia lama tetap stabil.
+
+## F11.97 — Environmental Objects & Props
+
+**Status: SELESAI — incremental dari F11.96, tanpa rebuild proyek.**
+
+### Baseline dan cakupan
+
+- **Baseline input:** `raft-survival-F11.96-resource-distribution-rarity-full.zip`; SHA-256 `245f04aa3917f8b4d712096f66a9b032b48ab4362d7898f42c5b3e50ecadb1ae`.
+- F11.97 menambahkan pass dekorasi lingkungan deterministik untuk kayu hanyut/fallen log, kumpulan cangkang/karang, rubble/litter, puing kapal/struktur, pecahan es, dan batu lapuk. Profil dipilih dari biome, transisi/shoreline, wetland, zona gunung, rare island, dan volcanic surface.
+- Kandidat hanya diletakkan pada daratan, di luar danau, di bawah batas kemiringan, serta menjaga jarak dari tree slots, batu yang sudah ada, deposit resource, dan village clearance. ID `env-slot` berasal dari urutan layout deterministik per pulau/seed.
+- Semua prop bersifat dekoratif: `decorativeOnly: true`, `harvestable: false`, `collidable: false`. Tidak ada penambahan item, loot, hit target, inventory slot, harvest key, resource-node ID, physics collider, atau save-state.
+
+### Identitas dan kompatibilitas
+
+- World baru memakai identity **v18** dengan marker kumulatif `environmentalPropsVersion: 2`.
+- World F11.96 v17 juga mendapatkan pass visual baru secara deterministik tanpa memutasi/migrasi identity yang tersimpan. Marker v18 diwajibkan pada identity v18; identitas v17 lama tetap memiliki field/shape aslinya.
+- Identity v1–v16 tetap valid dan tidak mengaktifkan environmental props F11.97. Tidak ada save lama yang dipaksa dimigrasikan.
+- Generator mempertahankan posisi dan slot layout lama. Tes membandingkan `treeLayout`, `treeGenerationLayout`, `treeStructureLayout`, `rockLayout`, `geologyDepositLayout`, dan `plantGroundCoverLayout` antara v17 dan v18; semuanya byte/value-equivalent untuk seed dan pulau yang sama.
+- Rope/viewmodel world-space F11.95.1, climate scope hotfix F11.94.2, resource node F11.95, dan rarity F11.96 tetap dipertahankan.
+
+### Renderer dan performa
+
+- Renderer memakai enam bucket `InstancedMesh` Three.js r128: wood, shell, rubble, debris, ice, dan stone. Warna per-instance menambah variasi tanpa membuat mesh individual untuk tiap objek.
+- Batas per pulau: desktop maksimum 44 instance; coarse/touch maksimum 18. Tiap family dibatch menjadi maksimal satu mesh per pulau. Props tidak cast/receive shadow dan tidak menambah collision.
+- Cache-busting `index.html`, `startup-auth.js`, `open-world-generator-core.js`, dan `raft.js` diperbarui dengan `f1197=environmental-objects-props`.
+- Diagnostik baru tersedia melalui `RAFT_ENVIRONMENTAL_PROPS_DIAGNOSTICS` dan metadata `q.g.userData.raftEnvironmentalProps`.
+- Tidak ada dependency baru atau perubahan pada `data/`, `backup/`, `node_modules/`, `public/`, maupun `package-lock.json`.
+
+### Pengujian dan batas verifikasi
+
+- Tes baru `tests/raft-f1197-environmental-objects-props.test.js` mencakup identity v18, aktivasi visual pada v17 tanpa migration, penolakan aktivasi pada v16, determinisme seed, batas instance normal/coarse, land/lake validation, enam family, sifat dekoratif non-harvest/non-collision, dan kestabilan layout lama.
+- Sampel F11.97 menghasilkan **929 props pada 64 pulau**; semua enam family muncul. Tes membangun batch InstancedMesh dan instance colors menggunakan Three.js r128 yang dibundel proyek.
+- Seluruh **144/144** perintah tes yang terdaftar pada `package.json` lulus ketika dijalankan individual/berkelompok. `server-integration.test.js` sempat melewati batas proses 30 detik pada batch; ketika dijalankan tersendiri, tes lulus (sekitar 34 detik). Ini bukan klaim satu invocation gabungan `npm test` selesai dalam satu proses.
+- `node --check` lulus untuk **277 file JavaScript** di luar `node_modules/`. Smoke test server lokal mengembalikan HTTP **200** untuk `/game/raft/`, `startup-auth.js`, `open-world-generator-core.js`, dan `raft.js` dengan cache key F11.97.
+- Runner pada container adalah Node **v22.16.0**, lebih rendah dari rentang engine proyek (`^22.23.4 || ^24.22.1 || ^26.12.1`). Semua tes di atas tetap berjalan dan lulus pada runner tersebut, tetapi validasi final pada versi Node minimum yang didukung belum dilakukan.
+- Belum ada browser visual QA manual/screenshot, multiplayer lintas perangkat, benchmark FPS aktual atau pengukuran suhu/baterai pada Mali-G615 MC2. Batas instance dan draw-call batching adalah kebijakan/struktur renderer, bukan klaim peningkatan FPS yang terukur.
+
+### Preservasi dan rilis
+
+- Baseline F11.96 berisi **1.100 file**; seluruh file baseline tetap ada. F11.97 menambahkan satu file tes baru dan tidak menghapus file lama.
+- Sebanyak **52 file baseline berubah**, termasuk renderer, generator, bootstrap/identity, test expectations dan `package.json`. `data/` (4 file), `backup/` (115), `node_modules/` (566), dan `public/` (12) terverifikasi byte-identik dengan baseline.
+- `PROJECT_STATUS.md` yang sama ini adalah satu-satunya file catatan status proyek yang diperbarui. Tidak ada file Markdown baru atau yang dihapus.
+- **Arsip lengkap F11.97:** `raft-survival-F11.97-environmental-objects-props-full.zip`; mencakup seluruh 1.100 file baseline, satu tes baru, dan semua perubahan F11.97. Arsip menyertakan file `PROJECT_STATUS.md` yang sama; checksum SHA-256 disediakan pada sidecar `.zip.sha256`.
+
+**Tahap berikutnya:** F11.98 — Environmental Interaction & Ambient Events.
+
+
+## F11.98 — Environmental Interaction & Ambient Events
+
+**Status: SELESAI — incremental dari F11.97.**
+
+### Cakupan
+
+- Menambahkan `game/raft/js/environmental-events-core.js`, director event ambient kosmetik yang dibuat setelah Three.js r128 dan scene siap. Runtime mengaktifkannya melalui loop render utama.
+- Event visual mencakup debu/partikel halus, daun terbawa angin, semprotan pantai ketika kondisi hujan, dan kunang-kunang pada fase malam. Pemilihan mode berganti pada interval jarang dan menggunakan seed/hash lokal, bukan `Math.random()` global.
+- Partikel memakai satu `THREE.Points` dengan BufferGeometry dinamis, jumlah dibatasi 42 desktop / 18 coarse-touch, tanpa shadow pass, tanpa collider, tanpa raycast, dan tanpa physics. Posisi partikel di-refresh di sekitar kamera agar tidak membentuk sistem world-state persisten.
+- Event hanya visual: tidak memengaruhi inventory, item, resource node, tree/flora harvest, NPC/fauna AI, vessel, combat, multiplayer authority, atau data save. Jika reduced-motion terdeteksi melalui graphics state, emitter dinonaktifkan.
+- Runtime cache key diperbarui ke `f1198=ambient-events` pada entrypoint, startup loader, dan raft renderer. Modul dimuat sebelum `raft.js`. `package.json` menyertakan tes F11.98 pada urutan suite.
+
+### Pengujian
+
+- `tests/raft-f1198-environmental-events.test.js` memeriksa factory, pembuatan Points, 2.400 update frame, finite particle coordinates, jumlah coarse 18, pergantian mode valid, dan disposal tanpa objek scene tertinggal. PASS.
+- Tes F11.97 environmental props: 929 props/64 pulau dan keenam family tetap PASS. Tes F11.96 resource rarity: 476 node fixture, empat tier rarity, item ID existing dan kompatibilitas v16 PASS. Tes server integration umum dan F11.71 vessel integration PASS ketika dijalankan tersendiri. Hook rope F11.95.1 6.000 frame PASS.
+- Seluruh 145 tes yang terdaftar telah dieksekusi secara terpisah/berkelompok; tes berat server integration, resource distribution dan session recovery lulus setelah dipisahkan. Satu rangkaian batch besar melewati batas waktu tool, sehingga hasil tersebut tidak dipakai sebagai bukti kegagalan suite gabungan `npm test`.
+- `node --check` lulus untuk **279 file JavaScript** di luar `node_modules/`. Smoke test server lokal mengembalikan HTTP **200** untuk `/game/raft/`, `startup-auth.js`, `environmental-events-core.js`, dan `raft.js` menggunakan direktori data sementara. Tidak ada klaim visual QA browser atau benchmark FPS fisik Mali-G615 pada rilis ini.
+
+### Preservasi dan rilis
+
+- Tidak ada perubahan pada format world identity, item IDs, save data, harvest slots, node IDs, atau server-authoritative gameplay. F11.97 props dan semua sistem sebelumnya tetap dipertahankan.
+- Arsip lengkap berisi **1.103 file**; ZIP CRC dan perbandingan isi setiap entry dengan folder kerja lulus. Tidak ada file baseline F11.97 yang dihapus.
+- Tidak ada file Markdown baru. `PROJECT_STATUS.md` ini tetap satu-satunya catatan status proyek yang diperbarui.
+
+**Tahap berikutnya:** F11.99 — Ambient Audio & Spatial Sound Polish (tetap non-gameplay dan harus punya kontrol aksesibilitas/volume).
+
+
+## F11.99 — Ambient Audio & Spatial Sound Polish
+
+**Status: SELESAI — incremental dari F11.98; tidak melakukan rebuild proyek.**
+
+### Cakupan audio
+
+- Menambahkan `game/raft/js/ambient-audio-core.js` sebagai modul Web Audio API mandiri. Seluruh suara dibuat secara prosedural dari buffer noise pink, filter, oscillator dan envelope; tidak mengunduh/menggunakan rekaman musik atau audio pihak ketiga.
+- Tujuh lapisan ambience yang dibuat saat pengguna memulai permainan: ocean/wave wash, wind, rain, forest bed, night insects, cave rumble, dan volcanic low rumble. Kicau burung malam/hutan dijadwalkan jarang sebagai oscillator singkat; tidak dibuat ulang setiap frame.
+- Profil mix diturunkan dari biome, intensitas hujan, kekuatan angin, fase siang/malam, kondisi darat/laut, dan kondisi cave. Profil cave meredam suara luar. Forest/insects aktif sesuai biome dan fase waktu; volcanic low rumble hanya aktif pada biome volcanic.
+- Sumber ocean ditempatkan di shoreline pulau terdekat; forest/insects ditempatkan di bagian dalam pulau. Panner mengikuti koordinat world-space kamera/pemain dan memakai inverse distance attenuation. Desktop memakai HRTF; coarse/touch memakai equal-power panning untuk mengurangi biaya pemrosesan.
+- Listener orientation mengikuti kamera. Mix diperbarui maksimum sekitar 10 Hz, semua perubahan gain memakai ramp/target smoothing, dan nilai target yang sama tidak dijadwalkan ulang. Output master memakai DynamicsCompressor dengan level ambient rendah.
+- AudioContext hanya dibuat/dibuka dari interaksi pengguna (sesudah validasi multiplayer saat tombol Mulai), sehingga mematuhi pembatasan autoplay browser. Jika Web Audio API tidak tersedia, modul gagal secara aman tanpa menghentikan render game.
+
+### Pengaturan dan aksesibilitas
+
+- Panel Pengaturan mendapat kontrol Audio Lingkungan ON/OFF, Volume Utama, Volume Ambience, dan Mode Suara Lembut. Semua kontrol memiliki label aksesibel dan nilai disimpan pada localStorage key `raft.ambientAudio.v1`; tidak ditulis ke save/world server.
+- Mode suara lembut memakai batas gain lebih rendah dan transisi lebih panjang untuk mengurangi perubahan loudness mendadak. Audio diredam ketika game dijeda/menu terbuka atau dokumen disembunyikan.
+- Engine tidak menyentuh inventory, resource/harvest, physics, item IDs, server authority, multiplayer messages, world identity, atau struktur save.
+- Tidak ada dependency baru; `package-lock.json` tetap identik.
+
+### Integrasi dan cache
+
+- `ambient-audio-core.js` dimuat setelah `environmental-events-core.js` dan sebelum `raft.js`. Runtime membuat satu engine lalu mengirim listener/camera, biome pulau terdekat, shoreline/forest positions, weather, time-of-day, cave state, dan pause/visibility state.
+- Tombol Mulai membuka AudioContext setelah online gate berhasil, menggunakan user activation yang sama. Tidak ada suara yang diputar sebelum pengguna memulai permainan.
+- Cache-busting ditambahkan sebagai `f1199=spatial-ambient-audio` pada halaman/bootstrap dan URL runtime `raft.js`; ekspektasi dua tes lama yang mengunci URL versi sebelumnya diperbarui.
+
+### Pengujian dan batas verifikasi
+
+- Menambahkan `tests/raft-f1199-spatial-ambient-audio.test.js`. Tes memakai mock Web Audio API untuk memverifikasi pengaturan/clamping, kebijakan mix biome-cuaca-malam, cave attenuation, pembuatan graph, posisi listener/panner world-space, chirp procedural, mute/enable, persistence pengaturan, unsupported-browser fallback, urutan module loader, cache key dan kontrol UI. PASS.
+- Seluruh **146/146** perintah tes yang terdaftar pada `package.json` lulus ketika dijalankan individual/berkelompok. `server-integration.test.js` lulus ketika dijalankan tersendiri. Dua tes cache expectation yang masih mengunci versi sebelumnya diperbarui dan lulus setelah pembaruan. Ini bukan klaim bahwa satu invocation gabungan `npm test` selesai sebagai satu proses; beberapa batch besar melewati batas waktu runner sehingga tes dijalankan terpisah.
+- `node --check` lulus untuk **281 file JavaScript** di luar `node_modules/`.
+- Smoke test server lokal dengan direktori data sementara mengembalikan HTTP **200** untuk `/game/raft/`, `startup-auth.js`, `ambient-audio-core.js`, dan `raft.js`. Cache key halaman dan pemuatan dinamis modul audio diverifikasi secara statis.
+- Runner lokal memakai Node **v22.16.0**, di bawah `engines` proyek (`^22.23.4 || ^24.22.1 || ^26.12.1`). Syntax, unit tests, dan smoke test di atas berhasil pada runner tersebut; verifikasi ulang pada versi Node minimum proyek belum dilakukan.
+- Belum ada pengujian mendengar audio secara langsung pada browser/HP, QA visual manual, autoplay/resume behavior lintas browser, tes multiplayer lintas perangkat, benchmark CPU/FPS, atau pengukuran suhu/baterai Mali-G615 MC2. Mock Web Audio membuktikan pemetaan node/parameter, bukan kualitas audio subjektif atau kompatibilitas semua browser.
+
+### Preservasi dan rilis
+
+- Baseline F11.98 berisi **1.103 file** dengan SHA-256 arsip `3c8dd1ab9b6cd69754db01ff3d3e6e3da275ae30fd8b09e2fc1618f0868558e0`. Semua file baseline tetap ada; tidak ada file lama yang dihapus. F11.99 menambah dua file JavaScript (`ambient-audio-core.js` dan tes F11.99), serta mengubah enam file baseline (halaman, bootstrap, runtime, package scripts, dua tes cache expectation).
+- `data/` (4 file), `backup/` (115), `node_modules/` (566), `public/` (12), dan `package-lock.json` terverifikasi byte-identik dengan baseline.
+- `PROJECT_STATUS.md` yang sama ini tetap satu-satunya catatan status proyek yang diperbarui. Tidak ada file Markdown baru atau dihapus. File ini dimasukkan ke arsip lengkap dan juga disediakan terpisah.
+- Arsip F11.99 harus berisi **1.105 file**. ZIP CRC, jumlah file, perbandingan byte semua entry dengan folder kerja, dan SHA-256 diverifikasi sebelum distribusi.
+
+**Baseline terbaru:** F11.99 — Ambient Audio & Spatial Sound Polish.
+
+**Tahap berikutnya:** F12.00 — Environmental Audio Events & Gameplay Sound Cues. Lanjutkan dengan event suara situasional yang tidak spam (langkah kaki, interaksi air/kail, ambience fauna), tetap prosedural dan dengan kontrol volume/aksesibilitas; pertahankan sistem F11.99 dan satu catatan status ini.
+
+
+## F12.00 — Environmental Audio Events & Gameplay Sound Cues
+
+**Status: SELESAI — incremental dari F11.99; tidak rebuild proyek.**
+
+### Cakupan gameplay audio
+
+- Memperluas `game/raft/js/ambient-audio-core.js` dengan bank cue prosedural terpisah dari lapisan ambience F11.99. Setiap cue memakai oscillator, filter, envelope, dan transient pink-noise pendek yang dibuat dari buffer internal yang sudah ada; tidak ada file audio eksternal atau dependency baru.
+- Menyediakan 12 cue: langkah kaki kayu, pasir, rumput, dan batu; gerakan berenang; masuk air; lempar kail; kail menyentuh air; menarik kail; mengambil item dengan kail; panggilan fauna; serta bunyi kayu/perahu saat bergerak.
+- Langkah kaki hanya dibuat ketika pemain bergerak dan grounded. Jenis permukaan diambil dari kondisi goa, dek rakit, biome pulau, serta area pantainya. Saat berenang, cue gerakan air diberi interval; saat transisi masuk air, splash hanya dipicu sekali per transisi.
+- Kail mengeluarkan cue saat dilempar, menyentuh air, dan selesai ditarik (berbeda antara mengambil item dan menarik kail kosong). Audio memakai koordinat world-space kamera/kail/tangan. Perahu menghasilkan bunyi creak berkala hanya saat bergerak.
+- Fauna yang berada pada jarak lokal 5–26 unit dapat mengeluarkan panggilan spasial. Cooldown memakai identitas pulau+spesies agar update snapshot multiplayer yang berulang tidak membuat suara bertumpuk. Event ini sepenuhnya lokal di client; tidak menambah pesan server atau state dunia.
+- Efek memakai panner yang sama dengan ambience: HRTF desktop dan equal-power untuk coarse/touch. Semua cue memiliki cooldown per sumber, batas global maksimum 5 event per detik, dan batas 6 suara pendek aktif. Event dibuat saat dibutuhkan, bukan dengan membuat audio node setiap frame.
+
+### Pengaturan dan kompatibilitas
+
+- Panel Pengaturan menambahkan slider `Volume efek gameplay` terpisah dari Volume Ambience. Nilai disimpan pada key localStorage yang sama (`raft.ambientAudio.v1`) dengan default 68%, clamp 0–100, dan kompatibel dengan preferensi F11.99 yang belum memiliki field tersebut.
+- Tombol Audio Lingkungan ON/OFF, Volume Utama, Volume Ambience, dan Mode Suara Lembut tetap bekerja. Master mute dan efek volume nol memblokir event; mode lembut menurunkan peak cue serta mempertahankan transisi gain yang lebih halus.
+- Cue hanya bisa dimainkan setelah AudioContext dibuka melalui interaksi pengguna dan ketika permainan aktif. Pause/menu/tab tersembunyi/unsupported Web Audio tidak membuat suara gameplay baru.
+- Tidak ada perubahan world identity, save schema, inventory, item IDs, resource/harvest slots, physics, combat logic, server authority, multiplayer protocol, atau file data. Tidak ada dependency baru; `package-lock.json` tetap identik.
+
+### Integrasi runtime dan cache
+
+- Integrasi langkah kaki/berenang/boat creak ditambahkan pada `updateAmbientAudio`; event kail terhubung ke `launchHook`/`hookStep`; panggilan fauna terhubung ke snapshot fauna di `MON.sync`.
+- Cache key dinaikkan menjadi `f1200=gameplay-audio-cues` di halaman dan bootstrap, core audio memakai query `f1200-gameplay-audio-cues`, dan URL runtime `raft.js` mendapat token F12.00. Core tetap dimuat sebelum renderer.
+- `package.json` menambahkan `tests/raft-f1200-gameplay-audio-cues.test.js` di akhir urutan suite. Tes lama F11.99 dan dua ekspektasi loader/cache yang terdampak diperbarui untuk identitas F12.00.
+
+### Pengujian dan batas verifikasi
+
+- Tes baru F12.00 memeriksa loader order/cache, semua cue dan runtime trigger, pengaturan efek, clamp/persistence, posisi panner world-space, cooldown, gating saat pause/mute, pembatasan cue dan fallback tanpa Web Audio. PASS.
+- Seluruh **147/147** perintah tes yang terdaftar pada `package.json` telah dieksekusi individual/berkelompok dan lulus, termasuk server integration, world-authority, vessel integration, climate, biome, hook rope 6.000 frame, resource node/rarity, props, ambient events, F11.99 audio, dan F12.00 audio. Beberapa batch besar melewati batas waktu tool; tes yang belum mengeluarkan hasil pada batch dipisahkan dan lulus ketika diisolasi. Ini bukan klaim satu proses gabungan `npm test` selesai sekaligus.
+- `node --check` lulus untuk **282 file JavaScript** di luar `node_modules/`.
+- Smoke test server lokal memakai direktori data sementara dan mengembalikan HTTP **200** untuk `/game/raft/`, `startup-auth.js`, `ambient-audio-core.js`, dan `raft.js`; tidak ada write ke folder data proyek.
+- Runner menggunakan Node **v22.16.0**, sedangkan `engines` proyek meminta `^22.23.4 || ^24.22.1 || ^26.12.1`. Pengujian ini lulus pada runner yang tersedia, tetapi validasi ulang pada versi minimum yang didukung belum dilakukan.
+- Belum ada uji dengar audio langsung/manual pada browser atau HP, QA visual manual, pemeriksaan resume/autoplay lintas-browser, pengujian multiplayer lintas perangkat, atau benchmark CPU/FPS/temperatur/baterai Mali-G615 MC2. Mock Web Audio memverifikasi graph, parameter, gating, panning, dan lifecycle node; kualitas dengar subjektif dan perilaku semua browser masih perlu QA langsung.
+
+### Preservasi dan rilis
+
+- Baseline F11.99 berisi **1.105 file**; semua 1.105 file tetap ada. F12.00 menambahkan satu file tes baru dan mengubah delapan file baseline: `game/raft/index.html`, `game/raft/js/ambient-audio-core.js`, `game/raft/js/raft.js`, `game/raft/js/startup-auth.js`, `package.json`, dan tiga file tes/ekspektasi loader yang sudah ada.
+- `data/` (4 file), `backup/` (115), `node_modules/` (566), `public/` (12), serta `package-lock.json` terverifikasi byte-identik dengan baseline.
+- `PROJECT_STATUS.md` yang sama tetap menjadi satu-satunya catatan status proyek yang diperbarui. Tidak ada file Markdown status baru atau penghapusan catatan lama. File ini disertakan di ZIP lengkap dan disediakan terpisah.
+- Arsip F12.00 harus berisi **1.106 file**; CRC ZIP, setiap entry terhadap folder kerja, jumlah file, dan SHA-256 diverifikasi sebelum distribusi.
+
+**Baseline saat catatan dasar F12.00:** Environmental Audio Events & Gameplay Sound Cues. Tahap F12.01 telah direkonsiliasi dan dilengkapi di F12.02; lihat catatan rilis F12.01/F12.02 di bawah.
+
+
+## F12.01 — Audio Mixing & Surface Material Refinement (rekonsiliasi arsip)
+
+**Status: IMPLEMENTASI YANG DIKLAIM PADA RINGKASAN SEBELUMNYA DILENGKAPI DAN DIVERIFIKASI DI F12.02.**
+
+- Audit ulang arsip `raft-survival-F12.01-audio-mixing-surface-refinement-full.zip` menemukan `PROJECT_STATUS.md` di dalam ZIP tersebut masih mencatat F12.00 sebagai rilis terakhir. Source `ambient-audio-core.js` pada baseline yang diperiksa juga belum memiliki underwater ambience/filter terpisah dan surface cue basah/lumpur/kerikil/salju yang disebutkan pada ringkasan rilis sebelumnya.
+- Agar riwayat tidak mengklaim fitur yang tidak ditemukan pada artefak baseline, pekerjaan F12.01 tersebut tidak dibackdate sebagai implementasi yang sudah tervalidasi saat itu. Fitur yang terlewat kini benar-benar ditambahkan sebagai lapisan kompatibilitas/mixing dan diuji melalui `tests/raft-f1201-audio-mixing-surface-refinement.test.js` pada rilis F12.02.
+- Tidak ada perubahan setting key: preferensi lama tetap memakai `raft.ambientAudio.v1`; efek gameplay dan ambience masih menggunakan kontrol volume terpisah.
+- Tes F12.01 rekonsiliasi memeriksa lima surface cue baru, underwater/cave mix, penurunan cutoff saat underwater/occlusion, dan pilihan surface runtime. PASS.
+
+## F12.02 — Acoustic Propagation & Biome Audio Signatures
+
+**Status: SELESAI — incremental dari arsip F12.01; koreksi riwayat F12.01 ikut dibawa.**
+
+### Cakupan akustik
+
+- `ambient-audio-core.js` kini menambahkan 11 signature bioma immutable: tropical, lush, mangrove, coral, rocky, cold, wreck, urban, oasis, volcanic, dan mysterious. Tiap profil memberi cutoff global, filter frequency ambience, gain relatif per layer, rolloff, serta level pantulan yang berbeda.
+- Underwater menggunakan ambience noise layer tersendiri. Saat depth pemain lebih dari 1.05 unit di bawah permukaan air, runtime memberi status underwater; layer hutan/serangga dimatikan, suara angin/hujan/ombak ditekan, dan global low-pass menurunkan cutoff output.
+- Gua memberi low-pass dan early reflection lebih kuat sambil mengurangi suara luar. Occlusion canopy ringan digunakan pada biome berhutan. Parameter `occlusion` dapat menerima nilai 0–1 agar sistem bisa dikembangkan saat data geometry/visibility tersedia.
+- Panner spasial tetap menggunakan inverse distance model. `refDistance`, `maxDistance`, dan `rolloffFactor` disesuaikan dengan biome/underwater/occlusion; posisi underwater layer mengikuti posisi pemain.
+- Desktop non-coarse dapat memakai satu shared delay 82 ms sebagai early reflection pendek, low-pass, tanpa feedback; perangkat coarse/touch tidak membuat delay graph. Ini sengaja bukan simulasi reverb konvolusi.
+- Footstep surface mengenali wood, wet wood, sand, wet sand, grass, mud, gravel, snow, dan stone. Runtime mengklasifikasikan cave, deck, wet deck saat hujan, mangrove, cold, rocky/volcanic, serta beach edge tanpa mengubah movement/physics.
+- Pembaruan akustik tetap dibatasi update tick audio (sekitar 95 ms); tidak menambah raycast per-frame, pesan multiplayer, save writes, world identity, item ID, inventory, resource/harvest slots, atau dependency.
+
+### Integrasi/cache
+
+- Cache bootstrap dinaikkan sampai `f1202=acoustic-propagation-biome-signatures`; core audio dimuat sebelum `raft.js` dan URL core memakai query F12.02.
+- `package.json` memasukkan tes rekonsiliasi F12.01 dan tes F12.02 di akhir suite. Ekspektasi loader F11.99/F12.00 serta startup/preloader diperbarui mengikuti cache key baru.
+
+### Pengujian dan batas verifikasi
+
+- Seluruh **149/149** test command di `package.json` lulus secara individual atau dalam kelompok kecil. Beberapa batch berat melewati batas waktu runner; tes yang tertahan (world-authority, procedural server integration, plants/ground cover, environmental props, dan lainnya) dijalankan terpisah dan PASS. Ini bukan klaim bahwa satu proses `npm test` gabungan selesai sekaligus.
+- Tes audio F11.99, F12.00, rekonsiliasi F12.01, dan F12.02 semuanya PASS. Tes F12.02 memeriksa 11 signature berbeda, pengaruh occlusion, underwater cutoff, reflection desktop, dan graph yang lebih ringan pada coarse/touch.
+- `node --check` lulus untuk **284 file JavaScript** di luar `node_modules/`.
+- Smoke test server lokal menggunakan direktori data sementara; `/game/raft/`, `startup-auth.js`, `ambient-audio-core.js`, dan `raft.js` merespons HTTP **200**. Folder data proyek asli tidak digunakan untuk smoke test.
+- Runner menggunakan Node **v22.16.0**, sementara `engines` proyek meminta `^22.23.4 || ^24.22.1 || ^26.12.1`. Tes lulus pada runtime runner yang tersedia; validasi ulang pada versi minimum yang didukung belum dilakukan.
+- Belum ada QA browser visual/manual, uji dengar audio langsung lintas-browser/perangkat, uji occlusion fisik mesh/line-of-sight, benchmark CPU/FPS/temperatur/baterai Mali-G615 MC2, atau tes multiplayer fisik lintas perangkat. Mock Web Audio memvalidasi graph/parameter/lifecycle, bukan mutu persepsi suara.
+
+### Preservasi dan rilis
+
+- Baseline arsip F12.01 berisi **1.106 file**. Semua 1.106 file dipertahankan; tidak ada file baseline yang hilang. F12.02 menambahkan dua file tes JavaScript dan mengubah sembilan file kode/konfigurasi/tes baseline: `game/raft/index.html`, `game/raft/js/ambient-audio-core.js`, `game/raft/js/raft.js`, `game/raft/js/startup-auth.js`, `package.json`, `tests/raft-f1199-spatial-ambient-audio.test.js`, `tests/raft-f1200-gameplay-audio-cues.test.js`, `tests/raft-shader-preloader.test.js`, dan `tests/raft-startup-auth-gate.test.js`. Selain itu satu file tracker `PROJECT_STATUS.md` yang sudah ada diperbarui; total sepuluh file baseline berubah, tanpa penghapusan file.
+- `data/` (4 file), `backup/` (115), `node_modules/` (566), `public/` (12), dan `package-lock.json` identik dengan baseline F12.01.
+- `PROJECT_STATUS.md` ini tetap satu-satunya catatan status proyek yang diperbarui. Tidak ada file Markdown baru atau penghapusan file lama. File ini disertakan dalam ZIP lengkap dan disediakan terpisah.
+- Arsip F12.02 harus berisi **1.108 file**; ZIP CRC, jumlah file, dan isi setiap entry dibandingkan dengan folder kerja sebelum distribusi.
+
+**Baseline terbaru:** F12.02 — Acoustic Propagation & Biome Audio Signatures.
+
+**Tahap berikutnya:** F12.03 — Spatial Wildlife Audio Behaviour (actual release roadmap). Fokusnya perilaku panggilan fauna yang lebih sesuai spesies/habitat, arah/gerak sumber suara, cooldown populasi, serta pengujian biaya audio. Nomor tahap fauna D/F12.03 pada rancangan 40 tahap tetap kode roadmap, bukan otomatis nomor rilis aktual.
+
+
+## F12.03 — Spatial Wildlife Audio Behaviour
+
+**Status: SELESAI — incremental dari arsip F12.02.**
+
+### Cakupan perilaku suara fauna
+
+- `ambient-audio-core.js` menambahkan 28 procedural voice profile yang cocok dengan semua ID spesies katalog `fauna-database.js`: masing-masing profile membawa rentang pitch, durasi, waveform, filter/cutoff, level, noise transient, max distance, interval, dan stagger tersendiri. Suara dibuat menggunakan Web Audio oscillator/filter/envelope; tidak menambah rekaman eksternal atau dependency.
+- `faunaCallProfile()` dan `isFaunaActivityActive()` menjadi helper murni untuk mengevaluasi spesies, waktu harian, habitat, biome compatibility, serta ukuran kelompok. Jadwal `day`, `night`, `dawn-dusk`, dan `always` menggunakan fase waktu dunia `tod` yang sama dengan gameplay.
+- `playFaunaCall()` melakukan spatial placement di world position mob, per-mob stable source key (`island:<index>:mob:<id>`), deterministic stagger untuk menghindari chorus serentak saat snapshot pertama, cooldown individu, global fauna-call interval, range culling sebelum membuat voice, dan cleanup/batas map scheduler.
+- Group size sedikit memengaruhi gain dan call interval; panggilan shy/skittish direndahkan ketika dekat dengan pemain, sedangkan style predator/charge/heavy/venom sedikit dinaikkan. Habitat bawah air/darat/udara memengaruhi level dan jarak dengar sesuai status underwater listener.
+- `MON.sync()` menghitung jumlah mob hidup per spesies sekali per snapshot dan memakai metadata activity/style/family/habitat/biomes, posisi server mob, world biome pulau, day phase, dan mob ID saat memanggil `playFaunaCall()`. Tidak menambah polling per-frame atau pesan multiplayer baru.
+- `fauna-database.js::clientMetadata()` menambahkan immutable `biomes` dan `group` untuk context audio; species IDs, loot, hp/damage, spawn populations, server AI, save identity, item IDs, dan world-state schema tidak diubah.
+
+### Integrasi/cache
+
+- Cache audio core dinaikkan menjadi `f1203-spatial-wildlife-audio-behaviour`; `startup-auth.js`, URL `raft.js`, dan bootstrap `game/raft/index.html` membawa token `f1203=spatial-wildlife-audio-behaviour`.
+- `package.json` menambahkan `tests/raft-f1203-spatial-wildlife-audio.test.js` sebagai tes ke-150 pada suite.
+
+### Pengujian dan batas verifikasi
+
+- Seluruh **150/150** test command yang tercantum pada `package.json` lulus ketika dijalankan secara individual atau dalam kelompok kecil. Batch gabungan beberapa kali mencapai batas waktu proses; pengujian yang belum terjangkau batch dilanjutkan dari indeks berikutnya atau diisolasi, dan tidak ada assertion failure yang tersisa. Ini bukan klaim bahwa satu proses `npm test` gabungan selesai sekaligus.
+- `node --check` lulus untuk **285 file JavaScript** di luar `node_modules/`.
+- Smoke test server lokal memakai direktori `RAFT_DATA_DIR` sementara dan port terpisah; `/game/raft/`, `startup-auth.js`, `ambient-audio-core.js?v=f1203...`, serta `raft.js` memberi HTTP **200**. Direktori `data/` asli tidak digunakan untuk smoke test. Server log berada dalam mode pengujian yang memang sudah disetel oleh proyek; ini bukan security audit konfigurasi produksi.
+- Runner menggunakan Node **v22.16.0**, sedangkan `engines` proyek meminta `^22.23.4 || ^24.22.1 || ^26.12.1`. Seluruh tes lulus pada runner yang tersedia; validasi ulang pada versi minimum yang didukung belum dilakukan.
+- Tes F12.03 memeriksa seluruh **28/28** fauna punya profile, perbedaan profil burung/mamalia/marine, jadwal day/night/dawn-dusk, gain/cadence group, biome compatibility, metadata client immutable, range culling, deterministic stagger, per-mob cooldown, world-space panner placement, dan cache loader. PASS.
+- Tes fauna database/population/integration, ecosystem core/integration, accent regression, dan audio F11.99–F12.02 lulus setelah metadata client diperluas.
+- **Catatan batas pengujian:** pengujian audio memakai mock Web Audio untuk memverifikasi graph, parameter, cooldown, spatial panner, dan lifecycle; bukan uji dengar langsung. Belum ada QA browser lintas platform, uji speaker/headphone, latensi autoplay/resume, atau benchmark audio/CPU/baterai fisik Mali-G615.
+
+### Preservasi dan rilis
+
+- Baseline arsip F12.02 berisi **1.108 file**. Seluruh 1.108 file baseline tetap ada; tidak ada file baseline yang hilang. F12.03 menambahkan tepat satu file (`tests/raft-f1203-spatial-wildlife-audio.test.js`) dan memodifikasi 13 file baseline: `game/raft/index.html`, `game/raft/js/ambient-audio-core.js`, `game/raft/js/fauna-database.js`, `game/raft/js/raft.js`, `game/raft/js/startup-auth.js`, `package.json`, empat tes audio milestone F11.99–F12.02, `tests/raft-shader-preloader.test.js`, dan `tests/raft-startup-auth-gate.test.js`, selain tracker `PROJECT_STATUS.md` yang sama. Arsip akhir berisi **1.109 file**.
+- `data/` (4 file), `backup/` (115), `node_modules/` (566), `public/` (12), dan `package-lock.json` byte-identik dengan baseline F12.02.
+- Baseline dan hasil akhir masing-masing memiliki **203 file Markdown**; tidak ada file Markdown baru atau hilang. Hanya `PROJECT_STATUS.md` berubah dari semua file Markdown baseline. File ini disertakan di ZIP lengkap dan juga disediakan terpisah.
+
+**Baseline terbaru:** F12.03 — Spatial Wildlife Audio Behaviour.
+
+**Tahap berikutnya:** F12.04 — Wildlife Acoustic Events & Ecosystem Response (actual release roadmap). Fokus: event suara yang terkait perubahan kelompok/fauna di ekosistem tanpa mengubah otoritas AI/server, lalu menguji jumlah event dan stabilitas audio saat fauna ramai.
+
+
+## F12.04 — Wildlife Acoustic Events & Ecosystem Response
+
+**Status: SELESAI — incremental dari arsip F12.03.**
+
+### Cakupan event akustik ekosistem
+
+- `ambient-audio-core.js` menambahkan empat event procedural singkat: `group_growth`, `group_decline`, `dawn_chorus`, dan `dusk_chorus`. Event menggambarkan perubahan populasi yang teramati dan transisi waktu dunia, bukan sebab spesifik yang tidak tersedia pada data server.
+- Setiap event memiliki envelope oscillator, waveform, cutoff, transient-noise, loudness, jarak dengar, dan cooldown yang dibatasi. Habitat `land`, `shore`, `surface`, `underwater`, serta `air` memiliki tuning pitch/filter/gain/jarak yang berbeda; underwater lebih teredam dan coarse/touch memperoleh level serta radius yang lebih rendah.
+- `createFaunaEventObserver()` menyimpan snapshot lokal per pulau dengan batas maksimum delapan pulau. Snapshot awal hanya menjadi baseline; perubahan populasi yang tidak berubah tidak menimbulkan event; snapshot yang berumur lebih dari 5 detik di-rebaseline untuk mencegah false event saat pemain berpindah pulau/terputus.
+- Observer membandingkan jumlah fauna hidup per spesies dari snapshot server yang sudah ada, memilih sumber fauna terdekat, dan menghasilkan event saat jumlah naik/turun. Pada pergantian period dunia night/day, observer dapat menghasilkan dawn/dusk chorus dari fauna terdekat yang jadwal aktivitasnya sesuai.
+- Runtime `MON.sync()` mengumpulkan nearest world-space position dan habitat/aktivitas dari baris fauna yang sudah diterima; hasil observer langsung diberikan ke `playEcosystemEvent()`. Tidak menambah polling, timer, WebSocket message, server simulation, save write, raycast, atau alokasi event per-frame.
+- `playEcosystemEvent()` melakukan culling berdasarkan jarak sebelum membuat voice, menjaga jeda global minimum sekitar 2.6 detik, cooldown per event-source 18–45 detik, dan memakai batas graph audio yang sudah ada (maksimum 6 voice aktif serta maksimum 5 cue per 1 detik). Event ikut tunduk pada pengaturan efek, AudioContext unlock, mute, pause, dan visibility yang sama dengan suara lain. Disposal membersihkan scheduler event.
+- Data paket fauna server saat ini hanya mengirim identitas/spesies/posisi/HP/rotasi/tinggi; tidak ada indikator eksplisit bahwa hewan sedang makan, diburu, kawin, atau menghindar. Karena itu F12.04 hanya menyuarakan perubahan jumlah populasi dan batas waktu siang/malam yang benar-benar dapat diamati; tidak mengklaim peristiwa penyebab yang tidak dikirim server.
+- Tidak ada perubahan pada fauna species IDs, item/loot IDs, world identity/schema, population save fields, authoritative AI, predation/breeding/respawn rules, vessel state, atau inventory.
+
+### Integrasi/cache
+
+- Cache bootstrap dinaikkan ke `f1204=wildlife-ecosystem-acoustic-events`; audio core memakai `ambient-audio-core.js?v=f1204-wildlife-ecosystem-acoustic-events`. Runtime `raft.js` juga mendapat token `f1204` pada URL yang dimuat startup.
+- `package.json` menambahkan `tests/raft-f1204-wildlife-ecosystem-acoustic-events.test.js` sebagai test command ke-151. `package-lock.json` tidak berubah karena tidak ada dependency baru.
+
+### Pengujian dan batas verifikasi
+
+- Seluruh **151/151** test command terdaftar lulus saat dieksekusi individual atau dalam batch kecil. Batch panjang sempat mencapai batas waktu tool; tes pada rentang yang belum tercapai kemudian dijalankan terpisah. Satu tes fauna accent regression awalnya mengandalkan pemisah baris sumber lama; struktur baris kompatibilitas dipertahankan kembali dan tes tersebut PASS. Ini bukan klaim bahwa satu proses `npm test` gabungan selesai sekaligus.
+- Tes baru F12.04 memeriksa empat event profile, batas envelope/loudness/range/cooldown, perbedaan tuning habitat, coarse mode, baseline dan transisi snapshot, growth/decline, dawn/dusk, silent distant changes, stale rebaseline, reset observer, spatial panner, global/per-source throttling, pause suppression, disposal, dan cache/runtime wiring. PASS.
+- Tes F11.99–F12.03, fauna database/population/integration, fauna ecosystem, accent regression, server/world authority, vessel, island/biome, tree/resource/harvesting, dan graphics regressions juga PASS.
+- `node --check` lulus untuk **286 file JavaScript** di luar `node_modules/`.
+- Smoke test memakai `RAFT_DATA_DIR` sementara dan port lokal terpisah; `/game/raft/`, `startup-auth.js`, `ambient-audio-core.js?v=f1204`, dan `raft.js?v=f1204` memberi HTTP **200**. Isi respons mengonfirmasi token cache F12.04 dan observer event tersedia. Data proyek asli tidak disentuh.
+- Runner menggunakan Node **v22.16.0**, sedangkan `engines` proyek meminta `^22.23.4 || ^24.22.1 || ^26.12.1`; verifikasi pada versi Node minimum yang didukung belum dilakukan.
+- Belum ada browser visual QA/manual, uji dengar suara langsung pada speaker/headphone dan lintas browser, multiplayer fisik lintas perangkat, atau benchmark CPU/FPS/temperatur/baterai pada Mali-G615 MC2. Tes mock membuktikan aturan event/audio graph/lifecycle, bukan mutu akustik subjektif atau performa perangkat fisik.
+
+### Preservasi dan rilis
+
+- Baseline F12.03 berisi **1.109 file**. Semua 1.109 file baseline tetap ada; tidak ada file yang hilang. F12.04 menambahkan tepat satu file (`tests/raft-f1204-wildlife-ecosystem-acoustic-events.test.js`) dan mengubah 12 file baseline: `game/raft/index.html`, `game/raft/js/ambient-audio-core.js`, `game/raft/js/raft.js`, `game/raft/js/startup-auth.js`, `package.json`, tes audio F11.99/F12.00/F12.01/F12.02/F12.03, `tests/raft-shader-preloader.test.js`, dan `tests/raft-startup-auth-gate.test.js`. Selain itu `PROJECT_STATUS.md` yang sama diperbarui; total 13 file baseline berubah, tanpa penghapusan file. Arsip akhir berisi **1.110 file**.
+- `data/` (4 file), `backup/` (115), `node_modules/` (566), `public/` (12), dan `package-lock.json` byte-identik dengan baseline F12.03.
+- Baseline dan hasil akhir masing-masing memiliki **203 file Markdown**. Tidak ada file Markdown baru atau hilang; hanya `PROJECT_STATUS.md` yang berubah. File status yang sama disertakan di ZIP dan disediakan terpisah.
+
+**Baseline terbaru:** F12.04 — Wildlife Acoustic Events & Ecosystem Response.
+
+**Tahap berikutnya:** F12.05 — Wildlife Habitat Acoustic Zones & Occlusion Refinement. Fokus: memanfaatkan zona habitat/kanopi yang sudah tersedia untuk memperhalus ruang akustik tanpa raycast per-frame, serta meningkatkan validasi edge-case spatial audio pada perangkat coarse.

@@ -20,7 +20,7 @@ const generated = Identity.resolveWorldIdentity({ stored: undefined, rawWorld: b
 assert.deepEqual({ id: generated.id, seed: generated.seed, createdAt: generated.createdAt, source: generated.source },
   { id: '0123456789abcdef0123456789abcdef', seed: 0x12345678, createdAt: 1760000000000, source: 'generated' },
   'blank packaged template receives a new persistent identity');
-assert.equal(generated.version, 16, 'new F11.94 worlds use the server-authoritative tree interaction schema');
+assert.equal(generated.version, 18, 'new F11.97 worlds retain tree interaction and add environmental props');
 assert.equal(generated.plantVersion, 2, 'new identities retain the F11.93 plantVersion marker');
 assert.equal(generated.treeInteractionVersion, 2, 'new identities include F11.94 tree interaction metadata');
 assert.equal(generated.biomeBlendVersion, 2, 'new identities include the F11.91 biomeBlendVersion marker');

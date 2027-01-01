@@ -101,7 +101,8 @@ function clientMetadata() {
   for (const [id, row] of Object.entries(SPECIES)) out[id] = Object.freeze({
     n:row.n,e:row.e,hp:row.hp,c:row.c,sc:row.sc,family:row.family,accent:row.accent,
     habitat:row.habitat,height:row.height === undefined ? (row.habitat === 'air' ? 5 : row.habitat === 'underwater' ? -2.5 : row.habitat === 'surface' ? .4 : row.habitat === 'shore' ? .8 : 1.6) : row.height,
-    activity:row.activity,rarity:row.rarity,flee:row.flee||0,style:row.style,d:row.d
+    activity:row.activity,rarity:row.rarity,flee:row.flee||0,style:row.style,d:row.d,
+    biomes:row.biomes,group:row.group
   });
   return Object.freeze(out);
 }

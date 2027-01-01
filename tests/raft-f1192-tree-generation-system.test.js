@@ -23,7 +23,7 @@ const makeCrypto = () => ({ randomBytes(size) {
 } });
 
 const generated = Identity.generatedIdentity(makeCrypto(), createdAt);
-assert.equal(generated.version, 16, 'fresh worlds preserve F11.93 and add F11.94 identity v16');
+assert.equal(generated.version, 18, 'fresh worlds activate the cumulative F11.97 identity v18');
 assert.equal(generated.treeVersion, 2, 'fresh worlds store tree-generation version 2');
 assert.equal(Identity.isValidIdentity(generated), true);
 assert.equal(Identity.normalizeIdentity(generated).treeVersion, 2);
@@ -33,6 +33,8 @@ assert.equal(Identity.isValidIdentity({ ...generated, treeVersion: undefined }),
 const legacyV14 = { ...generated, version: 14 };
 delete legacyV14.plantVersion;
 delete legacyV14.treeInteractionVersion;
+delete legacyV14.resourceDistributionVersion;
+delete legacyV14.environmentalPropsVersion;
 assert.equal(Identity.isValidIdentity(legacyV14), true, 'F11.92 identity v14 remains valid');
 const legacyV13 = { ...legacyV14, version: 13 };
 delete legacyV13.treeVersion;
@@ -139,7 +141,7 @@ const renderer = fs.readFileSync(rendererPath, 'utf8');
 const server = fs.readFileSync(serverPath, 'utf8');
 const pkg = require(path.join(root, 'package.json'));
 assert.match(identitySource, /IDENTITY_KEYS_V15/);
-assert.match(identitySource, /version: 16, id, seed[\s\S]*treeVersion: 2, plantVersion: 2, treeInteractionVersion: 2/);
+assert.match(identitySource, /version: 18, id, seed[\s\S]*treeVersion: 2, plantVersion: 2, treeInteractionVersion: 2/);
 assert.match(startup, /identity\.version === 16[\s\S]*identity\.treeVersion === 2[\s\S]*identity\.plantVersion === 2/);
 assert.match(startup, /treeVersion: 2[\s\S]*plantVersion: 2/);
 assert.match(generatorSource, /const TREE_GENERATION_VERSION[\s\S]*configuredIdentity\.treeVersion === 2/);

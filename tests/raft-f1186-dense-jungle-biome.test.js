@@ -25,7 +25,7 @@ assert.equal(Identity.isValidIdentity({ ...v7, jungleVersion: 2 }), false, 'jung
 const fresh = Identity.generatedIdentity({ randomBytes(size) {
   return Buffer.from(size === 16 ? 'abcdef0123456789abcdef0123456789' : '6a84f186', 'hex');
 } }, createdAt);
-assert.equal(fresh.version, 16);
+assert.equal(fresh.version, 18);
 assert.equal(fresh.biomeBlendVersion, 2, 'fresh worlds include the cumulative biome blending version');
 assert.equal(fresh.tropicalVersion, 2);
 assert.equal(fresh.jungleVersion, 2);
@@ -95,7 +95,7 @@ const startup = fs.readFileSync(startupPath, 'utf8');
 const renderer = fs.readFileSync(rendererPath, 'utf8');
 const html = fs.readFileSync(htmlPath, 'utf8');
 assert.match(identitySource, /const IDENTITY_KEYS_V8/);
-assert.match(identitySource, /version: 16, id, seed, shapeVersion: 2, terrainVersion: 2, coastVersion: 2, geologyVersion: 2, biomeVersion: 2, tropicalVersion: 2, jungleVersion: 2, mountainVersion: 2, swampVersion: 2, volcanoVersion: 2, rareVersion: 2, biomeBlendVersion: 2, treeVersion: 2, plantVersion: 2, treeInteractionVersion: 2/);
+assert.match(identitySource, /version: 18, id, seed, shapeVersion: 2, terrainVersion: 2, coastVersion: 2, geologyVersion: 2, biomeVersion: 2, tropicalVersion: 2, jungleVersion: 2, mountainVersion: 2, swampVersion: 2, volcanoVersion: 2, rareVersion: 2, biomeBlendVersion: 2, treeVersion: 2, plantVersion: 2, treeInteractionVersion: 2/);
 assert.match(startup, /identity\.version === 8 && identity\.shapeVersion === 2 && identity\.terrainVersion === 2 && identity\.coastVersion === 2 && identity\.geologyVersion === 2 && identity\.biomeVersion === 2 && identity\.tropicalVersion === 2 && identity\.jungleVersion === 2/);
 assert.match(generatorSource, /function denseJungleLayout/);
 assert.match(renderer, /RAFT_OPEN_WORLD_GENERATOR\?\.denseJungleLayout/);

@@ -19,7 +19,7 @@ const makeCrypto = () => ({ randomBytes(size) {
   throw new Error('unexpected random byte request');
 } });
 const generated = Identity.generatedIdentity(makeCrypto(), 1767400000000);
-assert.equal(generated.version, 16, 'fresh worlds retain F11.93 and opt into F11.94 identity v16');
+assert.equal(generated.version, 18, 'fresh worlds use cumulative F11.97 identity v18 with plant metadata');
 assert.equal(generated.plantVersion, 2, 'fresh worlds persist plant/ground-cover v2');
 assert.equal(Identity.isValidIdentity(generated), true);
 assert.equal(Identity.normalizeIdentity(generated).plantVersion, 2);
@@ -28,6 +28,8 @@ assert.equal(Identity.isValidIdentity({ ...generated, plantVersion: undefined })
 const legacyV14 = { ...generated, version: 14 };
 delete legacyV14.plantVersion;
 delete legacyV14.treeInteractionVersion;
+delete legacyV14.resourceDistributionVersion;
+delete legacyV14.environmentalPropsVersion;
 assert.equal(Identity.isValidIdentity(legacyV14), true, 'F11.92 identity v14 remains valid');
 const legacyV13 = { ...legacyV14, version: 13 };
 delete legacyV13.treeVersion;
@@ -57,7 +59,7 @@ for (let index = 0; index < 16; index++) {
 
 const current = load(generated);
 for (const key of ['MANGROVE_SWAMP_VERSION', 'VOLCANIC_VERSION', 'RARE_ISLAND_VERSION', 'BIOME_BLEND_VERSION', 'TREE_GENERATION_VERSION', 'PLANT_GROUND_COVER_VERSION']) {
-  assert.equal(current[key], 2, `identity v16 retains cumulative ${key}`);
+  assert.equal(current[key], 2, `identity v18 retains cumulative ${key}`);
 }
 assert.equal(current.islandIdentity(0, seed).plantVersion, 2);
 assert.equal(current.WORLD_ID, generated.id);
@@ -125,7 +127,7 @@ const server = fs.readFileSync(serverPath, 'utf8');
 const authority = fs.readFileSync(authorityPath, 'utf8');
 const pkg = require(path.join(root, 'package.json'));
 assert.match(identitySource, /IDENTITY_KEYS_V15/);
-assert.match(identitySource, /version: 16, id, seed[\s\S]*treeVersion: 2, plantVersion: 2, treeInteractionVersion: 2/);
+assert.match(identitySource, /version: 18, id, seed[\s\S]*treeVersion: 2, plantVersion: 2, treeInteractionVersion: 2/);
 assert.match(startup, /identity\.version === 16[\s\S]*identity\.plantVersion === 2/);
 assert.match(startup, /plantVersion: 2/);
 assert.match(generatorSource, /const PLANT_GROUND_COVER_VERSION[\s\S]*configuredIdentity\.plantVersion === 2/);
