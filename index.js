@@ -27,6 +27,8 @@ const { isRaft, isPlayerState } = require('./game/raft/js/server-validation-core
 const MPSEC = require('./game/raft/js/multiplayer-security-core.js');
 const WebSocketFrames = require('./game/raft/js/websocket-frame-core.js');
 const IslandWorld = require('./game/raft/js/island-world-core.js');
+IslandWorld.useSceneryTerrain(require('./game/raft/js/island-terrain-core.js'));
+const IslandCatalog = require('./game/raft/js/island-catalog-core.js');
 const CaveCore = require('./game/raft/js/cave-mining-core.js');
 const ResourceNodeCore = require('./game/raft/js/resource-node-core.js');
 const ACTIVE_ISLAND_COUNT = IslandWorld.ACTIVE_ISLAND_COUNT || 5;
@@ -954,7 +956,9 @@ function msg(c, t) {
     if (!offset || Math.hypot(island.x - offset.x, island.z - offset.z) > 3.2) return tx(c, { t: 'ED', i, c: cache, m: 'Dekati peti untuk membukanya.' });
     const alreadyClaimed = isLegacyCache ? !!world.e[i * 3 + cache] : ProceduralCaches.isClaimed(world.proceduralCaches, i, cache);
     if (alreadyClaimed) return tx(c, { t: 'ED', i, c: cache, m: 'Peti ini sudah dibuka oleh pemain lain.' });
-    const reward = isLegacyCache ? IslandWorld.cacheReward(i, cache) : ProceduralCaches.reward(i, cache);
+    const baseReward = isLegacyCache ? IslandWorld.cacheReward(i, cache) : ProceduralCaches.reward(i, cache);
+    const kind = IslandCatalog.classify(info, IslandWorld.DEFAULT_SEED);
+    const reward = baseReward && IslandCatalog.withBonus(baseReward, kind, cache);
     if (!reward) return tx(c, { t: 'ED', i, c: cache, m: 'Peti tidak ditemukan.' });
     const profile = players[c.uid];
     // A newly registered profile may not have sent its first validated P snapshot yet.
@@ -969,7 +973,7 @@ function msg(c, t) {
     save();
     bc({ t: 'E', i, c: cache, dynamic: !isLegacyCache });
     const rewardPacket = { t: 'L', it: reward, inventory: ItemInventory.toLegacy(granted.ledger.state, profile.me.inventory || {}), inventoryState: granted.ledger.state,
-      revision: granted.ledger.state.revision, m: '🎒 Perbekalan ' + (info.name || 'pulau') + ':' };
+      revision: granted.ledger.state.revision, m: '🎒 Perbekalan ' + (info.name || 'pulau') + ' (' + kind.name + ' · ' + kind.size + ' · ' + '★'.repeat(kind.difficulty) + '):' };
     if (!ok(c)) console.warn('[Raft Cache] Reward packet deferred: client socket is not writable.', c.uid);
     else tx(c, rewardPacket);
   } else if (m.t === 'IT') {                            // item ledger: revision checks, idempotency, and server-owned inventory

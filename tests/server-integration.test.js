@@ -210,6 +210,7 @@ async function nextJson(reader, predicate, timeout = 5000) {
     const generatorPath = require.resolve('../game/raft/js/open-world-generator-core.js');
     delete require.cache[generatorPath];
     const ServerIslandWorld = require(generatorPath);
+    ServerIslandWorld.useSceneryTerrain(require(path.join(path.dirname(generatorPath), 'island-terrain-core.js')));
     assert.equal(ServerIslandWorld.SHAPE_VERSION, httpWorldIdentity.shapeVersion, 'test calculations use the same per-world shape version as the server');
     assert.ok(httpWorldIdentity && Number.isInteger(httpWorldIdentity.seed), 'endpoint mengirim seed integer tersimpan');
     assert.equal(httpWorldIdentity.source, 'generated', 'save template kosong memulai seed dunia baru');
@@ -360,7 +361,8 @@ async function nextJson(reader, predicate, timeout = 5000) {
     b.sendJson({ t: 'E', i: 0, c: 0 });
     await nextJson(b, m => m.t === 'E' && m.i === 0 && m.c === 0);
     const chestLoot = await nextJson(b, m => m.t === 'L' && m.it && m.m && /Perbekalan/.test(m.m));
-    assert.deepEqual(chestLoot.it, ServerIslandWorld.cacheReward(0, 0, serverWorldSeed), 'loot peti sama dengan hasil generator server deterministik');
+    const IslandCatalog = require('../game/raft/js/island-catalog-core.js');
+    assert.deepEqual(chestLoot.it, IslandCatalog.withBonus(ServerIslandWorld.cacheReward(0, 0, serverWorldSeed), IslandCatalog.classify(ServerIslandWorld.getIsland(0), ServerIslandWorld.DEFAULT_SEED), 0), 'loot peti = hasil generator deterministik + bonus jenis pulau');
     assert.ok(chestLoot.inventoryState && Number.isSafeInteger(chestLoot.revision), 'loot peti mengirim ledger item otoritatif');
     // B2.1-B2.4: server-authoritative crop, station, and storage transactions.
     b.sendJson({ t: 'm', i: -1 });

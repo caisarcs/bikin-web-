@@ -1683,3 +1683,8 @@ Status per 1 Januari 2027. Fondasi yang sudah ditemukan tidak otomatis berarti t
 **Baseline terbaru:** F12.12 — Flora Bootstrap Isolation & Diagnostic Recovery.
 
 **Langkah berikutnya:** pasang F12.12, lakukan hard refresh, lalu jalankan `/tes`. Pastikan `Flora & panen` menunjukkan PASS dan jumlah tanaman runtime bukan nol. Jika masih WARNING, ambil console error pertama sebelum warning tersebut.
+
+## Bagian 5 — Katalog pulau dan bioma (fondasi)
+`game/raft/js/island-catalog-core.js`: 13 jenis pulau, dipilih deterministik dari seed, ID, dan bioma pulau; geometri lama tidak berubah.
+Aktif di game: bonus loot peti pertama dan nama jenis, ukuran, serta tingkat kesulitan pada pesan peti (server-authoritative).
+Belum aktif: bentuk, vegetasi, mineral, fauna, makanan, lingkungan, pemukiman, dan ciri unik masih berupa data katalog. Tes: `tests/raft-island-catalog.test.js`.

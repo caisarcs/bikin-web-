@@ -564,7 +564,34 @@
     });
     return cacheSet(SHAPE_CACHE, key, shape, 512);
   }
+  // Medan pulau baru: aktif bila server/klien memanggil useSceneryTerrain.
+  let sceneryModule = null;
+  const sceneryCache = new Map();
+  function useSceneryTerrain(module) { sceneryModule = module || null; sceneryCache.clear(); }
+  function sceneryFor(index, seed = DEFAULT_SEED) {
+    const island = sceneryModule && getIsland(index, seed);
+    if (!island) return null;
+    const key = seed + ':' + index;
+    let entry = sceneryCache.get(key);
+    if (!entry) {
+      const terrain = sceneryModule.create((Math.imul(Number(seed) | 0, 31) + Math.imul(index + 1, 2654435761)) >>> 0);
+      const k = island.radius / (terrain.radius * 1.12);
+      entry = { terrain, k, ky: Math.max(k, .45), coast: new Map() };
+      sceneryCache.set(key, entry);
+    }
+    return entry;
+  }
   function coastRadius(index, angle, seed = DEFAULT_SEED) {
+    const s = sceneryFor(index, seed);
+    if (s && Number.isFinite(angle)) {
+      const bucket = Math.round(angle * 60);
+      let r = s.coast.get(bucket);
+      if (r === undefined) {
+        for (r = s.terrain.radius * 1.3; r > 8 && s.terrain.height(Math.cos(bucket / 60) * r, Math.sin(bucket / 60) * r) < .4; r -= 2);
+        s.coast.set(bucket, r);
+      }
+      return r * s.k;
+    }
     const island = getIsland(index, seed), shape = islandShape(index, seed);
     if (!island || !shape || !Number.isFinite(angle)) return 0;
     const a = angle - shape.rotation, ca = Math.cos(a), sa = Math.sin(a);
@@ -2491,6 +2518,8 @@
     return cacheSet(BIOME_FIELD_CACHE, key, frozen, 512);
   }
   function terrainHeight(index, x, z, seed = DEFAULT_SEED) {
+    const s = sceneryFor(index, seed);
+    if (s) return s.terrain.height(x / s.k, z / s.k) * s.ky;
     return terrainHeightBase(index, x, z, seed);
   }
   function riverSurfaceHeight(index, x, z, seed = DEFAULT_SEED) {
@@ -3540,7 +3569,7 @@
     LARGE_ISLAND_OCCUPANCY, LARGE_ISLAND_MIN_RADIUS, LARGE_ISLAND_MAX_RADIUS,
     pairWorldCell, unpairWorldCell, pairLargeWorldCell, unpairLargeWorldCell,
     infiniteIslandForWorldCell, largeIslandForWorldCell, nearbyWorldIslands,
-    generateExtras, allIslands, getIsland, pairCell, unpairCell, infiniteIslandForCell, nearbyInfiniteIslands, radii, islandShape, coastRadius, coastlineLayout, landAreaEstimate, totalTreeCount, dockClearance, dockingProgress, migrateStory, legacyRadii, landscapeLayout, lakeInfo, isLake, naturalLakeLayout, waterwayLayout, riverSample, isRiver, caveLayout, coastProfile, beachProfile, beachSample, beachLayout, biomeTransitionLayout, biomeTransition, biomeBlendLayout, biomeBlendSample, biomeArchitectureProfile, biomeFieldSample, tropicalHabitatLayout, tropicalUnderstoryLayout, denseJungleLayout, mountainProfile, mountainLayout, mountainSample, mountainReliefAt, mangroveWetlandProfile, mangroveWetlandLayout, wetlandSample, volcanicProfile, volcanicLayout, volcanicSample, volcanicReliefAt, rareIslandProfile, rareIslandLayout, rareIslandSample, riverSurfaceHeight, terrainHeight, terrainHeightBase, terrainHeightfield, sampleTerrainHeightfield, terrainSample, geologyProfile, geologySample, geologyDepositLayout, geologyPotential, sampleModelHeight, isLand, villageClearance, villageSegmentClearance, cacheOffsets, cacheReward, treeCount, treeLayout, treeGenerationLayout, treeSpeciesProfile, treeGrowthProfile, treeStructureLayout, rockLayout, floraLayout, shrubLayout, environmentalPropsProfile, environmentalPropsLayout, plantGroundCoverProfile, plantGroundCoverLayout, plantGroundCoverSample, PLANT_GROUND_COVER_SPECIES, FLORA_BY_BIOME, SHRUB_DENSITY_BY_BIOME, HABITAT_ECOSYSTEM, ecosystemProfile, ISLAND_SIZE_THRESHOLDS, islandSize, isVillageEligible, routeOrder, adjacentIslands, withinTravelWindow, hashSeed, deriveIslandSeed, modelShapeFactors, deformModelPoint });
+    generateExtras, allIslands, getIsland, pairCell, unpairCell, infiniteIslandForCell, nearbyInfiniteIslands, radii, islandShape, coastRadius, useSceneryTerrain, sceneryFor, coastlineLayout, landAreaEstimate, totalTreeCount, dockClearance, dockingProgress, migrateStory, legacyRadii, landscapeLayout, lakeInfo, isLake, naturalLakeLayout, waterwayLayout, riverSample, isRiver, caveLayout, coastProfile, beachProfile, beachSample, beachLayout, biomeTransitionLayout, biomeTransition, biomeBlendLayout, biomeBlendSample, biomeArchitectureProfile, biomeFieldSample, tropicalHabitatLayout, tropicalUnderstoryLayout, denseJungleLayout, mountainProfile, mountainLayout, mountainSample, mountainReliefAt, mangroveWetlandProfile, mangroveWetlandLayout, wetlandSample, volcanicProfile, volcanicLayout, volcanicSample, volcanicReliefAt, rareIslandProfile, rareIslandLayout, rareIslandSample, riverSurfaceHeight, terrainHeight, terrainHeightBase, terrainHeightfield, sampleTerrainHeightfield, terrainSample, geologyProfile, geologySample, geologyDepositLayout, geologyPotential, sampleModelHeight, isLand, villageClearance, villageSegmentClearance, cacheOffsets, cacheReward, treeCount, treeLayout, treeGenerationLayout, treeSpeciesProfile, treeGrowthProfile, treeStructureLayout, rockLayout, floraLayout, shrubLayout, environmentalPropsProfile, environmentalPropsLayout, plantGroundCoverProfile, plantGroundCoverLayout, plantGroundCoverSample, PLANT_GROUND_COVER_SPECIES, FLORA_BY_BIOME, SHRUB_DENSITY_BY_BIOME, HABITAT_ECOSYSTEM, ecosystemProfile, ISLAND_SIZE_THRESHOLDS, islandSize, isVillageEligible, routeOrder, adjacentIslands, withinTravelWindow, hashSeed, deriveIslandSeed, modelShapeFactors, deformModelPoint });
   root.RAFT_OPEN_WORLD_GENERATOR = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

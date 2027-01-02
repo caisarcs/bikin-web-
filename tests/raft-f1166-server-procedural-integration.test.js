@@ -7,6 +7,7 @@ const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
 const IslandWorld = require('../game/raft/js/island-world-core.js');
+IslandWorld.useSceneryTerrain(require('../game/raft/js/island-terrain-core.js'));
 const ProceduralCaches = require('../game/raft/js/procedural-cache-core.js');
 const FaunaPopulation = require('../game/raft/js/fauna-population-core.js');
 const MPSEC = require('../game/raft/js/multiplayer-security-core.js');
